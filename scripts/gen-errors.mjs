@@ -162,13 +162,30 @@ lines.push(`export const ERROR_REGISTRY_SOURCE = ${JSON.stringify(sourceKind)};`
 lines.push('');
 
 const generated = lines.join('\n');
+
+// Provenance comments record which registry revision produced the file, so they
+// change whenever the registry is regenerated, even when no selector moved.
+// A check should fail on the map, not on that bookkeeping.
+const mapOnly = (text) =>
+  text
+    .split('\n')
+    .filter(
+      (line) =>
+        !/^\/\/ (Source|Registry revision):/.test(line) &&
+        !/^export const ERROR_REGISTRY_SOURCE = /.test(line),
+    )
+    .join('\n');
+
 if (check) {
-  if (readFileSync(outputPath, 'utf8') !== generated) {
+  const existing = mapOnly(readFileSync(outputPath, 'utf8'));
+  if (existing !== mapOnly(generated)) {
     throw new Error(
       '[errors] generated catalog differs from the registry or copy. Run pnpm gen:errors.',
     );
   }
-  console.log(`[errors] ${entries.length} selector(s) and registry revision match (${revision})`);
+  console.log(
+    `[errors] ${entries.length} selector(s) match the registry map; recorded revision is ${revision}`,
+  );
 } else {
   writeFileSync(outputPath, generated, 'utf8');
   console.log(`[errors] wrote ${entries.length} selector(s) to src/config/errors.generated.ts`);
