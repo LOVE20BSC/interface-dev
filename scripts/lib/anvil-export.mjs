@@ -135,6 +135,23 @@ const SHA256 = /^[0-9a-f]{64}$/;
 
 export class ExportError extends Error {}
 
+/**
+ * Canonical serialization of an ABI array. The anvil exporter writes each
+ * `export/abis/<Contract>.json` as exactly this text (2-space JSON + trailing
+ * newline) and the deployment provenance hashes those bytes with sha256, so
+ * this is the single definition of "ABI content fingerprint" in the repo:
+ * `loadAnvilExport` and the offline conformance test both go through it instead
+ * of keeping a second JSON.stringify/sha256 implementation that could drift.
+ */
+export function canonicalAbiText(abi) {
+  return `${JSON.stringify(abi, null, 2)}\n`;
+}
+
+/** sha256 of {@link canonicalAbiText}(abi) — the value in `manifest.sources.*.abis.*.sha256`. */
+export function abiSha256(abi) {
+  return createHash('sha256').update(canonicalAbiText(abi)).digest('hex');
+}
+
 function fail(message) {
   throw new ExportError(message);
 }
@@ -287,11 +304,10 @@ export function loadAnvilExport() {
   for (const contract of Object.values(REPO_ABIS).flat()) {
     const path = resolve(ABIS_DIR, `${contract}.json`);
     const text = readJsonText(path, `ABI ${contract}`);
-    const hash = createHash('sha256').update(text).digest('hex');
-    if (provenance.abiSha256?.[contract] !== hash) {
+    const abi = parseJson(text, path, `ABI ${contract}`);
+    if (provenance.abiSha256?.[contract] !== abiSha256(abi)) {
       fail(`ABI ${contract} does not match the deployment provenance: ${path}`);
     }
-    const abi = parseJson(text, path, `ABI ${contract}`);
     if (!Array.isArray(abi) || abi.length === 0) {
       fail(`ABI ${contract} must be a non-empty array (${path})`);
     }

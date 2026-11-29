@@ -1,5 +1,6 @@
 #!/bin/sh
-# Pre-commit gate: check staged ABI provenance and run the fast checks that CI also runs
+# Pre-commit gate: check staged ABI provenance, run the full ABI/address-book/airdrop export
+# comparison when the sibling anvil export is present, then the fast checks CI also runs
 # (`pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test`).
 #
 # Deliberately NOT included: `pnpm e2e` (needs a bootstrapped anvil chain on :8555,
@@ -33,5 +34,12 @@ if ! command -v pnpm >/dev/null 2>&1; then
 fi
 
 pnpm -s abis:check --staged
+# Full export comparison (ADR-0002/ADR-0004): regenerates every artifact `pnpm sync:anvil` owns in
+# memory and compares it byte-for-byte with the committed files, including the address book **by
+# slot** — the staged check above only validates manifest provenance and cannot see a stake↔vote
+# swap. A frontend-only clone has no `../anvil/export`, where the script prints "not found;
+# skipping export comparison" and exits 0; CI (which only checks out this repo) runs
+# `abis:check --sources-only`, so cross-repo drift stays a local-workspace gate (ADR-0015).
+pnpm -s abis:check
 echo "pre-commit: pnpm check (typecheck + lint + unit tests)…" >&2
 pnpm -s check
