@@ -53,6 +53,15 @@ export interface MyVotesOptions {
   readonly pageSize?: number;
 }
 
+/**
+ * `useReadContracts` 默认 `allowFailure: true`：单条子调用失败时整批不会 `isError`，
+ * 失败只体现在该项的 `status === 'failure'`。只看整批 `isError` 会静默少显示一整轮
+ * 投票记录而状态仍是 ready（W-IF-10）；这里与 `use-proposal-votes` 同一口径。
+ */
+function hasFailure(results: readonly { readonly status: string }[] | undefined): boolean {
+  return results?.some((result) => result.status === 'failure') ?? false;
+}
+
 export function useMyVotes(tokenAddress: HexAddress | undefined, options: MyVotesOptions): MyVotes {
   const voteAddress = configuredAddress('vote');
   const submitAddress = configuredAddress('submit');
@@ -194,12 +203,21 @@ export function useMyVotes(tokenAddress: HexAddress | undefined, options: MyVote
 
   const lowestScanned = rounds.length > 0 ? rounds[rounds.length - 1] : undefined;
   const hasMore = lowestScanned !== undefined && lowestScanned > 1n;
+  // 任一子调用失败都不能显示 ready：否则 `perRound` 直接跳过失败的轮次，
+  // 用户会以为「那几轮我没投过票」（未知被渲染成缺失，违反 §5 共享约定）。
+  const readsFailed =
+    votes.isError ||
+    infos.isError ||
+    proposalTotals.isError ||
+    hasFailure(votes.data) ||
+    hasFailure(infos.data) ||
+    hasFailure(proposalTotals.data);
   const status: MyVotesStatus =
     voteAddress === undefined || submitAddress === undefined || tokenAddress === undefined
       ? 'unconfigured'
       : memberId === undefined || currentPhase === undefined
         ? 'loading'
-        : votes.isError || infos.isError || proposalTotals.isError
+        : readsFailed
           ? 'error'
           : votes.isLoading || infos.isLoading || proposalTotals.isLoading
             ? 'loading'

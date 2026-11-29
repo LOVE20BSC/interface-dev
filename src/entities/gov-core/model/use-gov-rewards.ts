@@ -48,6 +48,15 @@ export interface GovRewardsOptions {
   readonly pageSize?: number;
 }
 
+/**
+ * `useReadContracts` 默认 `allowFailure: true`：单条子调用失败时整批不会 `isError`，
+ * 失败只体现在该项的 `status === 'failure'`。只看整批 `isError` 会静默少显示一行
+ * 激励记录而状态仍是 ready（W-IF-10）；这里与 `use-proposal-votes` 同一口径。
+ */
+function hasFailure(results: readonly { readonly status: string }[] | undefined): boolean {
+  return results?.some((result) => result.status === 'failure') ?? false;
+}
+
 export function useGovRewards(
   tokenAddress: HexAddress | undefined,
   options: GovRewardsOptions,
@@ -129,12 +138,15 @@ export function useGovRewards(
 
   const oldestLoadedRound = rows.length > 0 ? rows[rows.length - 1]?.round : undefined;
   const hasMore = oldestLoadedRound !== undefined && oldestLoadedRound > 1n;
+  // 任一子调用失败都不能显示 ready：`rows` 会直接跳过读不全的轮次，
+  // 用户会以为「那一轮没有激励」（未知被渲染成缺失）。
+  const readsFailed = reads.isError || hasFailure(reads.data);
   const status: GovRewardsStatus =
     mintAddress === undefined || voteAddress === undefined || tokenAddress === undefined
       ? 'unconfigured'
       : memberId === undefined || newestRound === undefined
         ? 'loading'
-        : reads.isError
+        : readsFailed
           ? 'error'
           : reads.isLoading
             ? 'loading'

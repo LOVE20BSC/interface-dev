@@ -1,6 +1,8 @@
 import { useReadContract } from 'wagmi';
 import { mintAbi, stakeAbi, submitAbi, voteAbi } from '@/config/abis';
+import { CONTRACT_ERROR_CATALOG } from '@/config/errors.generated';
 import { configuredAddress, type HexAddress } from '@/config/networks';
+import { extractRevertData } from '@/shared/lib/errors';
 import { useProposalVotes } from './use-proposal-votes';
 
 /**
@@ -9,6 +11,28 @@ import { useProposalVotes } from './use-proposal-votes';
  * 提案正文与本轮推举状态决定能否投票。票数与激励数据可以独立重试。
  */
 export type ProposalDetailStatus = 'unconfigured' | 'loading' | 'error' | 'not-found' | 'ready';
+
+/**
+ * `Submit.proposalInfosByProposalIds` 对不存在的提案直接 revert `ProposalNotFound`
+ * （`_checkExistingProposal`：`proposalId == 0 || proposalId > count`）。selector 从错误
+ * 目录按 name 取，不手写死值（目录由 `pnpm gen:errors` 从 registry 生成）。
+ */
+export const PROPOSAL_NOT_FOUND_SELECTOR: string | undefined = CONTRACT_ERROR_CATALOG.find(
+  (entry) => entry.name === 'ProposalNotFound',
+)?.selector.toLowerCase();
+
+/**
+ * 读失败是否就是「没有这个提案」。
+ *
+ * 数字但越界的 `proposalId` 会让 wagmi 把 revert 包成 `info.error`，旧代码把它一律当
+ * 「这个提案暂时读不到 + 重试」——但重试永远不会成功，且暗示是网络问题。命中
+ * `ProposalNotFound` 时页面应显示「没有找到这个提案」而不是错误态。
+ */
+export function isProposalNotFoundRevert(error: unknown): boolean {
+  if (PROPOSAL_NOT_FOUND_SELECTOR === undefined) return false;
+  const data = extractRevertData(error);
+  return data !== null && data.slice(0, 10).toLowerCase() === PROPOSAL_NOT_FOUND_SELECTOR;
+}
 
 export interface ProposalDetail {
   readonly proposalId: bigint;
@@ -128,7 +152,12 @@ export function useProposalDetail(
     return empty(proposalId ?? 0n, 'unconfigured', refetch);
   }
   if (proposalId === undefined) return empty(0n, 'unconfigured', refetch);
-  if (info.isError || (submitterEnabled && submitter.isError)) {
+  if (info.isError) {
+    // `ProposalNotFound` 是「这个提案不存在」（错误链接/编号越界），不是读失败：
+    // 给 not-found 卡（无重试按钮），其余错误仍走通用 error + 重试。
+    return empty(proposalId, isProposalNotFoundRevert(info.error) ? 'not-found' : 'error', refetch);
+  }
+  if (submitterEnabled && submitter.isError) {
     return empty(proposalId, 'error', refetch);
   }
   if (info.isPending || !submitterEnabled || submitter.isPending) {
