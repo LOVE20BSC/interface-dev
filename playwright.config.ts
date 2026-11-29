@@ -51,6 +51,26 @@ const E2E_ANVIL_RPC = resolveE2eAnvilRpc();
 process.env.E2E_ANVIL_RPC = E2E_ANVIL_RPC;
 
 // ------------------------------------------------------------------------------------------------
+// short transaction deadline: same build for `pnpm e2e` and a direct `playwright test`
+// ------------------------------------------------------------------------------------------------
+/**
+ * `tx-replaced.spec.ts` / `tx-recovery.spec.ts` need a short `VITE_TX_DEADLINE_MS` baked into the
+ * test build (production default is 90 s, longer than the spec timeout). `pnpm e2e` injects 4 s
+ * (`scripts/e2e-chain.mjs` DEFAULT_E2E_TX_DEADLINE_MS) so they run there; a direct
+ * `playwright test` used to leave the variable unset, which made the specs silently `test.skip` —
+ * a "177/177 green" that included an unexecuted critical case (W-IF-07). Inject the same default
+ * here; an explicit caller value still wins. Like the e2e-chain value this is test-build only.
+ */
+const DEFAULT_E2E_TX_DEADLINE_MS = '4000';
+if ((process.env.VITE_TX_DEADLINE_MS ?? '').trim() === '') {
+  process.env.VITE_TX_DEADLINE_MS = DEFAULT_E2E_TX_DEADLINE_MS;
+  console.log(
+    `[playwright] VITE_TX_DEADLINE_MS=${DEFAULT_E2E_TX_DEADLINE_MS} (test build only; shipped default is 90 s)`,
+  );
+}
+const E2E_TX_DEADLINE_MS = process.env.VITE_TX_DEADLINE_MS ?? DEFAULT_E2E_TX_DEADLINE_MS;
+
+// ------------------------------------------------------------------------------------------------
 // stale-preview guard: only reuse a `vite preview` whose served build id matches this run
 // ------------------------------------------------------------------------------------------------
 // Files whose content can change the bundle. The generated build id itself is ignored by git and
@@ -309,6 +329,9 @@ export default defineConfig({
       VITE_ENV: 'dev',
       // Bake the resolved suite endpoint into the bundle; e2e/chain.ts uses the same value.
       VITE_ANVIL_RPC: E2E_ANVIL_RPC,
+      // Short deadline for the stuck/replaced specs; the same value reaches the spec process
+      // through the inherited environment. See the block above.
+      VITE_TX_DEADLINE_MS: E2E_TX_DEADLINE_MS,
       // Make gen-build-id deterministic so the id served by a preview and the id this run builds
       // are comparable. See computeRunBuildId().
       E2E_BUILD_ID,

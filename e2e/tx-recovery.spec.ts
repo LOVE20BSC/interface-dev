@@ -18,10 +18,11 @@ import { expect, test, type Page } from '@playwright/test';
  *
  * DEADLINE — production ships the 90 s default from `tx-watch.ts`. The 4 s value
  * is a TEST-BUILD override only: `VITE_TX_DEADLINE_MS` is baked into the bundle at
- * build time, so users never wait 4 s. `pnpm e2e` supplies it automatically
- * (scripts/e2e-chain.mjs); a direct `playwright test` without it fails loudly
- * instead of silently losing this P0 coverage, unless `E2E_ALLOW_DEFAULT_DEADLINE=1`
- * opts into the skip (the skip message reports that the coverage was skipped).
+ * build time, so users never wait 4 s. Both entry points supply it automatically
+ * (`pnpm e2e` via scripts/e2e-chain.mjs, a direct `playwright test` via
+ * playwright.config.ts), so this P0 coverage runs either way. An explicit
+ * oversized value fails loudly instead of silently losing the coverage, unless
+ * `E2E_ALLOW_DEFAULT_DEADLINE=1` opts into the skip.
  */
 
 const SHORT_DEADLINE_MS = Number(process.env.VITE_TX_DEADLINE_MS ?? '');
@@ -172,7 +173,8 @@ test(
     if (!HAS_SHORT_DEADLINE) {
       throw new Error(
         'This build has no short VITE_TX_DEADLINE_MS, so the bounded-wait path cannot be exercised. ' +
-          'Run `pnpm e2e` (it exports VITE_TX_DEADLINE_MS=4000), or set E2E_ALLOW_DEFAULT_DEADLINE=1 ' +
+          'Run `pnpm e2e` / `playwright test` (playwright.config.ts injects VITE_TX_DEADLINE_MS=4000), ' +
+          'or set E2E_ALLOW_DEFAULT_DEADLINE=1 ' +
           'to skip the P0 recovery coverage explicitly.',
       );
     }

@@ -115,11 +115,15 @@ automine=true 而不是套件默认的 interval mining），后续 spec 的交�
 **泄漏的那个文件**里以 `[chain] mining mode not restored …` 失败，而不是让下一个文件神秘超时。
 手工抢救：`pnpm e2e:reset-chain`（或 `cast rpc anvil_setIntervalMining 1 --rpc-url http://127.0.0.1:8555`）。
 
-5. **改了 `e2e/chain.ts` 里的 hook 注册后，先跑 `pnpm exec playwright test --list`**（应报 175 条）：
+5. **改了 `e2e/chain.ts` 里的 hook 注册后，先跑 `pnpm exec playwright test --list`**（应报 177 条 / 23 文件）：
    Playwright 要求 `beforeEach` / `afterEach` 的**首参必须是对象解构**。把它改成 `_fixtures`
    之类的普通形参，整套 23 个 spec 会在**收集阶段**就变成 0 条（报 `First argument must use
 the object destructuring pattern`），而 `tsc` / `eslint` / 单测全绿、发现不了
    （2026-11-27 复核时踩到）。`playwright test --list` 是这一步唯一可靠的检查。
+   注意 `--list` 只证明「收集到了」不等于「会执行」：spec 内的 `test.skip` 仍计入总数。
+   依赖短截止的 `tx-replaced.spec.ts` / `tx-recovery.spec.ts` 由 `playwright.config.ts`
+   统一注入 `VITE_TX_DEADLINE_MS=4000`（与 `scripts/e2e-chain.mjs` 同值），所以
+   `pnpm e2e` 和直接 `playwright test` 两个入口都会真跑它们（W-IF-07）。
 
 不隔离的东西：浏览器 local storage（每个测试有独立 context）、`docs/product/screenshots/` 里的截图文件、构建产物、**挖矿模式**（靠上面的约定恢复，不靠快照）。截图是幂等覆盖写，不会跨运行累积。
 

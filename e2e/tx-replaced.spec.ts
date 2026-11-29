@@ -42,6 +42,15 @@ test.use({
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 isolateChain();
 
+if (!HAS_SHORT_DEADLINE) {
+  // 显式告警而不是静默 skip：`--list` 仍会计入这条用例（W-IF-07）。
+  // 正常入口（`pnpm e2e` 与直接 `playwright test`）都由 config/脚本注入 4 秒测试值，
+  // 只有人显式传了过大/非法值才会走到这里。
+  console.warn(
+    `[tx-replaced] VITE_TX_DEADLINE_MS=${JSON.stringify(process.env.VITE_TX_DEADLINE_MS)} 不是 1–20000 ms 的短值，本用例将跳过；正常入口会注入 4 秒测试值。`,
+  );
+}
+
 interface StubSend {
   readonly hash: string;
   readonly pinnedNonce: number | null;
@@ -68,7 +77,7 @@ async function waitForReceipt(hash: string, timeoutMs = 20_000): Promise<void> {
 test('交易被同 nonce 替换：页面给纯提示卡、不重复提交、旧哈希永不出收据', async ({ page }) => {
   test.skip(
     !HAS_SHORT_DEADLINE,
-    'VITE_TX_DEADLINE_MS 未设置：生产版 90 秒截止会超出测试时长（`pnpm e2e` 会自动注入 4 秒测试值）。',
+    'VITE_TX_DEADLINE_MS 未设置或过大：生产版 90 秒截止会超出测试时长（`playwright.config.ts` 与 `scripts/e2e-chain.mjs` 都会注入 4 秒测试值）。',
   );
 
   await installWallet(page, SENDER);

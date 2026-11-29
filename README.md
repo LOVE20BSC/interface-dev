@@ -36,6 +36,11 @@ pnpm hooks:install  # 一次性：把 git 钩子指向仓库内的 .githooks/（
 pnpm gen:errors     # regenerate src/config/errors.generated.ts
 ```
 
+**环境（W-IF-09）**：单测需要 Node < 25，或显式 `NODE_OPTIONS=--no-experimental-webstorage`——Node ≥ 25
+自带的实验性 WebStorage 全局会遮蔽 jsdom 的 `localStorage`，默认跑会大面积红。`src/test/setup.ts`
+已在 Node ≥ 25 时绑定内存版 DOM 存储兜底（Node 26.13.1 实测默认 `pnpm test` 全绿）；CI 固定 Node 24
+不受影响。细节见 [ADR-0015](docs/adr/0015-test-strategy.md)。
+
 ## 开发规范（人或 AI 代理都从这里进）
 
 规则只有一个出处：根目录 [AGENTS.md](AGENTS.md)（必读顺序 / 十条硬规则 / 命令 / 文档路由）
@@ -58,9 +63,11 @@ pnpm gen:errors     # regenerate src/config/errors.generated.ts
 ### Pre-commit 门禁
 
 `pnpm hooks:install` 把本 clone 的 `core.hooksPath` 指向仓库内的 `.githooks/`（git 配置不入库，
-换机器要重跑一次）。钩子调 `pnpm check`（格式 + typecheck + lint + 单测），**不跑** `pnpm build` 与
-`pnpm e2e`（慢、要链）。只改文档的提交自动跳过；逃生口 `SKIP_PRE_COMMIT=1 git commit …`
-（用过请在提交信息里说明）。CI 仍是最终底线，钩子只是把反馈提前。
+换机器要重跑一次）。钩子先跑 `abis:check --staged`，有兄弟 anvil 导出时再跑**完整** `abis:check`
+（逐字节重建 ABI/manifest/地址簿/空投快照，能抓地址槽位互换；无兄弟仓时脚本打印 skip 并 exit 0），
+然后调 `pnpm check`（格式 + typecheck + lint + 单测）；**不跑** `pnpm build` 与 `pnpm e2e`（慢、要链）。
+只改文档的提交自动跳过；逃生口 `SKIP_PRE_COMMIT=1 git commit …`（用过请在提交信息里说明）。
+CI 仍是最终底线，钩子只是把反馈提前。
 
 `pnpm build` also runs `scripts/check-bundle.mjs`, which:
 
