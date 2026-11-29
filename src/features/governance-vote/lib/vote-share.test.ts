@@ -25,13 +25,22 @@ describe('votesForPercent', () => {
     expect(votesForPercent(ONE / 2n, 25)).toBe(125000000000000000n);
     // 恰好 1 票：100% 就是 1 票
     expect(votesForPercent(ONE, 100)).toBe(ONE);
-    // 只有 1 wei 时任何比例都会截断成 0 → 不给数字（否则合约零票报错）
+    // 只有 1 wei 时 25% 整数除法为 0 → 不给数字（否则合约零票报错）
     expect(votesForPercent(1n, 25)).toBeUndefined();
   });
 
-  it('余量大于 1 票但百分比截断为 0 时兜底 1 票（例如 3 票的 25% = 0.75 票）', () => {
+  it('百分比截断为 0 时返回 undefined（没有「补 1 票」的兜底）', () => {
+    // 1–3 wei 的 25% 都是 0：补 1 票会超过用户声明的额度，所以页面禁用快捷按钮。
+    for (const tiny of [1n, 2n, 3n]) {
+      expect(votesForPercent(tiny, 25)).toBeUndefined();
+    }
+    // 50% 同理：1 wei 截断为 0；2 wei 起才是 1 wei。
+    expect(votesForPercent(1n, 50)).toBeUndefined();
+    expect(votesForPercent(2n, 50)).toBe(1n);
+    // 100% 恒等于余量本身（余量 > 0 时永不为 0）。
+    expect(votesForPercent(3n, 100)).toBe(3n);
+    // 正常额度下比例截断仍非 0（3 票的 25% = 0.75 票），行为不变。
     expect(votesForPercent(3n * ONE, 25)).toBe(750000000000000000n);
-    // 极小余量（1.5 票）的 25% = 0.375 票 → 截断不为 0，不触发兜底
     expect(votesForPercent(ONE + ONE / 2n, 25)).toBe(375000000000000000n);
   });
 });
