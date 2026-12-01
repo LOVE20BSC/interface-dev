@@ -6,14 +6,14 @@ import { configuredAddress, type HexAddress } from '@/config/networks';
  * 一轮里**已被推举**的提案（`Submit.submitInfos`），再批量补上正文
  * （`Submit.proposalInfosByProposalIds`）。
  *
- * 为什么要两次读：`submitInfos` 只返回 `{submitterId, proposalId}`，标题/详情/目标要去
+ * 为什么要两次读：`submitInfos` 只返回 `{submitterId, proposalId}`，标题/详情/执行地址要去
  * `ProposalInfo` 里拿；链上没有「按轮拿到提案正文」的合并 view，只能分两步。
  *
  * 语义提醒（与合约一致，页面不要自行假设）：
  * - 列表是**推举顺序**（`Submit._recordSubmission` 的 push 顺序），合约不排序；
  * - `totalCount` 是这一轮的推举总数，分页按 `offset/limit`；
- * - 提案属于哪个目标（`target`）只有正文里才有，所以投票页要等第二步读完才能判断
- *   该提案是「无回调」（可以直接投）还是「回调」（应在目标页投票）。
+ * - 提案使用哪个执行地址与模式（`executor` / `executorMode`）只有正文里才有，所以
+ *   投票页要等第二步读完才能判断该提案能否在通用治理页投票。
  */
 
 export const ROUND_PROPOSALS_PAGE_SIZE = 20;
@@ -25,9 +25,9 @@ export interface RoundProposal {
   readonly authorId: bigint;
   readonly title: string;
   readonly details: string;
-  readonly target: HexAddress;
-  /** 0 = NoCallback，1 = Callback（`ISubmit.TargetMode`）。 */
-  readonly targetMode: number;
+  readonly executor: HexAddress;
+  /** 0 = NoCallback，1 = Callback（`ISubmit.ExecutorMode`）。 */
+  readonly executorMode: number;
 }
 
 export interface RoundProposals {
@@ -89,8 +89,8 @@ export function useRoundProposals(
         authorId: info.head.author,
         title: info.body.title,
         details: info.body.details,
-        target: info.body.target,
-        targetMode: Number(info.body.targetMode),
+        executor: info.body.executor,
+        executorMode: Number(info.body.executorMode),
       });
     }
   }

@@ -22,8 +22,8 @@ describe('about address groups', () => {
     const keys = ABOUT_ADDRESS_GROUPS.flatMap((group) => group.entries);
 
     expect(new Set(keys).size).toBe(keys.length);
-    // 走查 2026-11-21（P3-3）：补了「批量转账」「一键加池」，22 → 24。
-    expect(keys).toHaveLength(24);
+    // Action 已迁移为 ProposalExecutor，不再有中心化 ActionTarget 地址槽。
+    expect(keys).toHaveLength(23);
     expect(ABOUT_ADDRESS_GROUPS.map((group) => group.key)).toEqual([
       'core',
       'tokenIdentity',
@@ -38,7 +38,7 @@ describe('about address groups', () => {
     const groups = resolveAboutAddressGroups(book, 'https://bscscan.com');
 
     const rows = groups.flatMap((group) => group.rows);
-    expect(rows).toHaveLength(24);
+    expect(rows).toHaveLength(23);
     const member = rows.find((row) => row.key === 'memberNFT');
     const airdrop = rows.find((row) => row.key === 'airdropDistributor');
     expect(member?.address).toBeUndefined();

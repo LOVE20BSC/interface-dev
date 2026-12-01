@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { VOTE_DECIMALS } from '@/domain/gov-core';
+import { VOTE_DECIMALS, classifyExecutorMode } from '@/domain/gov-core';
 import { copy } from '@/shared/config/copy-pages';
 import { formatTokenAmount } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
@@ -12,7 +12,7 @@ import type { RoundProposal } from '@/entities/gov-core/model/use-round-proposal
  * 本轮提案列表（`/vote`）：只做「选哪个提案去投」，不再在列表里放输入框
  * （owner 2026-11-22：点任意提案进入独立投票详情页）。
  *
- * 回调提案（`targetMode == 1`）不在这一页投：列出但标原因，不可点进详情。
+ * Callback 与未知执行模式的提案仍显示票数，但不在这一页提供通用投票入口。
  */
 export function RoundProposalList({
   proposals,
@@ -62,7 +62,8 @@ export function RoundProposalList({
         {proposals.map((proposal) => {
           const id = proposal.proposalId.toString();
           const count = votes.byId.get(proposal.proposalId);
-          const callback = proposal.targetMode !== 0;
+          const executorMode = classifyExecutorMode(proposal.executorMode);
+          const noCallback = executorMode === 'no-callback';
           return (
             <li key={id}>
               <Card data-testid={`gov-vote-proposal-${id}`}>
@@ -91,22 +92,23 @@ export function RoundProposalList({
                     </p>
                   </div>
                 )}
-                {callback ? (
+                {!noCallback ? (
                   <p
                     className="mt-3 text-xs leading-5 text-muted"
-                    data-testid={`gov-vote-proposal-target-${id}`}
+                    data-testid={`gov-vote-proposal-executor-${id}`}
                   >
-                    {copy.gov.vote.targetUnsupported}
+                    {executorMode === 'callback'
+                      ? copy.gov.vote.callbackReadOnly
+                      : copy.gov.executorMode.unsupportedReadOnly}
                   </p>
-                ) : (
-                  <Link
-                    to={`/vote/${id}?symbol=${encodeURIComponent(symbol)}`}
-                    data-testid={`gov-vote-open-${id}`}
-                    className="mt-4 inline-flex h-11 items-center justify-center rounded-2xl border border-line bg-surface px-4 text-sm font-medium text-foreground hover:bg-elevated"
-                  >
-                    {copy.gov.vote.openProposal}
-                  </Link>
-                )}
+                ) : null}
+                <Link
+                  to={`/vote/${id}?symbol=${encodeURIComponent(symbol)}`}
+                  data-testid={noCallback ? `gov-vote-open-${id}` : `gov-vote-view-${id}`}
+                  className="mt-4 inline-flex h-11 items-center justify-center rounded-2xl border border-line bg-surface px-4 text-sm font-medium text-foreground hover:bg-elevated"
+                >
+                  {noCallback ? copy.gov.vote.openProposal : copy.gov.vote.viewProposal}
+                </Link>
               </Card>
             </li>
           );

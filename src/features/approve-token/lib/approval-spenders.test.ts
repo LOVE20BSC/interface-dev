@@ -24,7 +24,6 @@ function book(overrides: Partial<Record<keyof AddressBook, string>>): AddressBoo
         'mint',
         'phase',
         'launch',
-        'actionTarget',
         'groupActionExecutor',
         'groupServiceExecutor',
         'lpExecutor',

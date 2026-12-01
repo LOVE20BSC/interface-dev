@@ -40,9 +40,9 @@ export interface ProposalDetail {
   readonly authorId: bigint | undefined;
   readonly title: string | undefined;
   readonly details: string | undefined;
-  readonly target: HexAddress | undefined;
-  /** 0 = NoCallback，1 = Callback（`ISubmit.TargetMode`）。 */
-  readonly targetMode: number | undefined;
+  readonly executor: HexAddress | undefined;
+  /** 0 = NoCallback，1 = Callback（`ISubmit.ExecutorMode`）。 */
+  readonly executorMode: number | undefined;
   /** 我在这个提案上已投的票数（`voteAmountByMemberIdByProposalId`）。 */
   readonly mine: bigint | undefined;
   /** 这个提案当轮收到的票数（`voteAmountByProposalId`）。 */
@@ -184,8 +184,8 @@ export function useProposalDetail(
     authorId: entry.head.author,
     title: entry.body.title,
     details: entry.body.details,
-    target: entry.body.target,
-    targetMode: Number(entry.body.targetMode),
+    executor: entry.body.executor,
+    executorMode: Number(entry.body.executorMode),
     mine: proposalVotes?.mine,
     total: proposalVotes?.total,
     submitterId: submitter.data,
@@ -209,8 +209,8 @@ function empty(
     authorId: undefined,
     title: undefined,
     details: undefined,
-    target: undefined,
-    targetMode: undefined,
+    executor: undefined,
+    executorMode: undefined,
     mine: undefined,
     total: undefined,
     submitterId: undefined,

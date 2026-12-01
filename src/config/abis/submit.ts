@@ -188,6 +188,35 @@ export const submitAbi = [
   },
   {
     type: 'function',
+    name: 'proposalExecutor',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'proposalId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [
+      {
+        name: 'executor',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'executorMode',
+        type: 'uint8',
+        internalType: 'enum ExecutorMode',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'proposalIdBySubmitterId',
     inputs: [
       {
@@ -300,7 +329,7 @@ export const submitAbi = [
   },
   {
     type: 'function',
-    name: 'proposalIdsByAuthorByTarget',
+    name: 'proposalIdsByAuthorByExecutor',
     inputs: [
       {
         name: 'tokenAddress',
@@ -313,7 +342,7 @@ export const submitAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'target',
+        name: 'executor',
         type: 'address',
         internalType: 'address',
       },
@@ -349,7 +378,7 @@ export const submitAbi = [
   },
   {
     type: 'function',
-    name: 'proposalIdsByTarget',
+    name: 'proposalIdsByExecutor',
     inputs: [
       {
         name: 'tokenAddress',
@@ -357,7 +386,7 @@ export const submitAbi = [
         internalType: 'address',
       },
       {
-        name: 'target',
+        name: 'executor',
         type: 'address',
         internalType: 'address',
       },
@@ -450,14 +479,14 @@ export const submitAbi = [
                 internalType: 'string',
               },
               {
-                name: 'target',
+                name: 'executor',
                 type: 'address',
                 internalType: 'address',
               },
               {
-                name: 'targetMode',
+                name: 'executorMode',
                 type: 'uint8',
-                internalType: 'enum TargetMode',
+                internalType: 'enum ExecutorMode',
               },
               {
                 name: 'creationData',
@@ -467,35 +496,6 @@ export const submitAbi = [
             ],
           },
         ],
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'proposalTarget',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'proposalId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'target',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'targetMode',
-        type: 'uint8',
-        internalType: 'enum TargetMode',
       },
     ],
     stateMutability: 'view',
@@ -586,7 +586,7 @@ export const submitAbi = [
   },
   {
     type: 'function',
-    name: 'submitInfosByTarget',
+    name: 'submitInfosByExecutor',
     inputs: [
       {
         name: 'tokenAddress',
@@ -599,7 +599,7 @@ export const submitAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'target',
+        name: 'executor',
         type: 'address',
         internalType: 'address',
       },
@@ -675,14 +675,14 @@ export const submitAbi = [
             internalType: 'string',
           },
           {
-            name: 'target',
+            name: 'executor',
             type: 'address',
             internalType: 'address',
           },
           {
-            name: 'targetMode',
+            name: 'executorMode',
             type: 'uint8',
-            internalType: 'enum TargetMode',
+            internalType: 'enum ExecutorMode',
           },
           {
             name: 'creationData',
@@ -758,16 +758,16 @@ export const submitAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'target',
+        name: 'executor',
         type: 'address',
         indexed: false,
         internalType: 'address',
       },
       {
-        name: 'targetMode',
+        name: 'executorMode',
         type: 'uint8',
         indexed: false,
-        internalType: 'enum TargetMode',
+        internalType: 'enum ExecutorMode',
       },
       {
         name: 'creationData',
@@ -823,10 +823,10 @@ export const submitAbi = [
   },
   {
     type: 'error',
-    name: 'CallbackTargetNotContract',
+    name: 'CallbackExecutorNotContract',
     inputs: [
       {
-        name: 'target',
+        name: 'executor',
         type: 'address',
         internalType: 'address',
       },
@@ -1003,7 +1003,7 @@ export const submitAbi = [
   },
   {
     type: 'error',
-    name: 'ZeroTargetAddress',
+    name: 'ZeroExecutorAddress',
     inputs: [],
   },
   {

@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { copy } from '@/shared/config/copy-pages';
-import { submitRatioPercent } from './submit-form';
+import { buildProposalBody, submitRatioPercent } from './submit-form';
 import { PRECISION } from '@/domain/gov-core';
+
+describe('buildProposalBody', () => {
+  it('组装 Core 的 executor / executorMode 形状，并固定使用 NoCallback', () => {
+    expect(
+      buildProposalBody({
+        title: '提案',
+        details: '正文',
+        executor: '0x0000000000000000000000000000000000000001',
+      }),
+    ).toEqual({
+      title: '提案',
+      details: '正文',
+      executor: '0x0000000000000000000000000000000000000001',
+      executorMode: 0,
+      creationData: '0x',
+    });
+  });
+});
 
 /**
  * 走查 2026-11-21（P1）：资格句曾经把 `SUBMIT_MIN_RATIO` 渲染成「0.5」，

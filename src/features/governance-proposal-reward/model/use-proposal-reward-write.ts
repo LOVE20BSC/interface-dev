@@ -17,7 +17,7 @@ import { useProposalRewardWriteAdapter } from './proposal-reward-write-adapter';
  * 所以回执里的数字只从事件取（`lib/proposal-reward-receipt`），拿不到就只显示标题；
  * 页面上的「销毁中…」只按 `activeProposalId` 标在正在提交的那一行。
  *
- * 达标提案的激励只能由提案目标合约铸造（`mintProposalReward` 的 `onlyProposalTarget`），
+ * 达标提案的激励只能由提案执行地址铸造（`mintProposalReward` 的 `onlyProposalExecutor`），
  * core 覆盖范围内这一页**不给铸造按钮**，只有这一笔写操作。
  *
  * 写链生命周期由 `useWriteAttempt` 纯核持有；这里只投影 `activeProposalId` 与面需要的字段。

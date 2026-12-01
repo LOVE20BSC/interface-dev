@@ -1,4 +1,4 @@
-import { proposalRewardShare } from '@/domain/gov-core';
+import { classifyExecutorMode, proposalRewardShare } from '@/domain/gov-core';
 import type { ProposalRewardRow } from '@/entities/gov-core/model/use-proposal-rewards';
 import { copy } from '@/shared/config/copy-pages';
 
@@ -18,22 +18,33 @@ export interface ProposalRewardRowView {
  * 只有「未结算 + 票数 > 0 + 票数 < 门槛」的提案实际会销毁：票数为 0 或票数到门槛时
  * 合约**静默返回**（无事件、状态不变），所以这两类不给按钮，只用说明写清原因
  * （`copy.gov.proposalRewards.noVoteHint` / `eligibleHint`）。已铸造 / 已销毁的提案
- * 也不再给按钮——达标提案的激励只能由提案目标合约铸造（`onlyProposalTarget`）。
+ * 也不再给按钮——达标提案的激励只能由提案执行地址铸造（`onlyProposalExecutor`）。
+ * Callback 与未知执行模式只展示结算事实，通用页不提供销毁入口。
  */
-export function proposalRewardRowView(row: ProposalRewardRow): ProposalRewardRowView {
+export function proposalRewardRowView(
+  row: ProposalRewardRow,
+  executorMode: number | undefined,
+): ProposalRewardRowView {
   const minted = row.settlement === 1;
   const burned = row.settlement === 2;
-  const canBurn = row.settlement === 0 && row.voteAmount > 0n && !row.eligible;
+  const executorModeKind = classifyExecutorMode(executorMode);
+  const noCallback = executorModeKind === 'no-callback';
+  const canBurn = noCallback && row.settlement === 0 && row.voteAmount > 0n && !row.eligible;
   const status = minted
     ? copy.gov.proposalRewards.statusMinted
     : burned
       ? copy.gov.proposalRewards.statusBurned
       : copy.gov.proposalRewards.statusPending;
-  const hint = row.eligible
-    ? copy.gov.proposalRewards.eligibleHint
-    : row.voteAmount === 0n
-      ? copy.gov.proposalRewards.noVoteHint
-      : copy.gov.proposalRewards.ineligibleHint;
+  const hint =
+    executorModeKind === 'no-callback'
+      ? row.eligible
+        ? copy.gov.proposalRewards.eligibleHint
+        : row.voteAmount === 0n
+          ? copy.gov.proposalRewards.noVoteHint
+          : copy.gov.proposalRewards.ineligibleHint
+      : executorModeKind === 'callback'
+        ? copy.gov.proposalRewards.callbackReadOnlyHint
+        : copy.gov.executorMode.unsupportedReadOnly;
   const tone: ProposalRewardTone = minted ? 'success' : burned ? 'danger' : 'neutral';
   return { status, hint, tone, canBurn };
 }

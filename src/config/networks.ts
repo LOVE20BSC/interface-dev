@@ -86,7 +86,6 @@ export const ADDRESS_BOOK_KEYS = [
   'mint',
   'phase',
   'launch',
-  'actionTarget',
   'groupActionExecutor',
   'groupServiceExecutor',
   'lpExecutor',

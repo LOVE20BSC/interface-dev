@@ -42,8 +42,8 @@ export const FRONTEND_AIRDROP_FILE = resolve(
 const PRETTIER_CONFIG = (await resolveConfig(resolve(ROOT, 'src/config/abis/index.ts'))) ?? {};
 
 /**
- * The app consumes these eleven ABI modules (`src/config/abis/index.ts` re-exports them). The export
- * also carries ABIs the app does not call today (ActionTarget, executors, ...): they stay in the
+ * The app consumes these ABI modules (`src/config/abis/index.ts` re-exports them). The export
+ * also carries ABIs the app does not call today (executors, ...): they stay in the
  * anvil export and in the manifest entry counts, but generating unused modules would only add dead
  * bytes. Add an entry here when a page starts using one.
  */
@@ -93,7 +93,7 @@ const REPO_ABIS = {
     'Mint',
     'AirdropDistributor',
   ],
-  action: ['ActionTarget', 'LpExecutor', 'GroupActionExecutor', 'GroupServiceExecutor'],
+  action: ['LpExecutor', 'GroupActionExecutor', 'GroupServiceExecutor'],
   'group-chat': ['GroupChat'],
   libs: [],
   dex: ['UniswapV2Factory', 'UniswapV2Router02', 'UniswapV2Pair'],
@@ -111,7 +111,6 @@ export const ADDRESS_KEYS = {
   mint: 'MINT_ADDRESS',
   phase: 'PHASE_ADDRESS',
   launch: 'LAUNCH_ADDRESS',
-  actionTarget: 'ACTION_TARGET_ADDRESS',
   groupActionExecutor: 'GROUP_ACTION_EXECUTOR_ADDRESS',
   groupServiceExecutor: 'GROUP_SERVICE_EXECUTOR_ADDRESS',
   lpExecutor: 'LP_EXECUTOR_ADDRESS',

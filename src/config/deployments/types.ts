@@ -16,7 +16,6 @@ export interface AddressBook {
   readonly mint: HexAddress;
   readonly phase: HexAddress;
   readonly launch: HexAddress;
-  readonly actionTarget: HexAddress;
   readonly groupActionExecutor: HexAddress;
   readonly groupServiceExecutor: HexAddress;
   readonly lpExecutor: HexAddress;
@@ -104,7 +103,6 @@ const ADDRESS_KEYS = [
   'mint',
   'phase',
   'launch',
-  'actionTarget',
   'groupActionExecutor',
   'groupServiceExecutor',
   'lpExecutor',

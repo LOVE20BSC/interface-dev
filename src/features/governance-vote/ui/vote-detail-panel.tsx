@@ -4,6 +4,8 @@ import type { HexAddress } from '@/config/networks';
 import { copy } from '@/shared/config/copy-pages';
 import {
   VOTE_DECIMALS,
+  classifyExecutorMode,
+  isNoCallbackExecutorMode,
   isProposalRewardEligible,
   minProposalVoteAmount,
   validateVoteAllocation,
@@ -61,7 +63,8 @@ export function VoteDetailPanel({
   const busy = write.stage !== 'idle' || write.receipt !== null;
   const parsed = parseVoteAmount(raw);
   const isSubmitted = detail.submitterId !== undefined && detail.submitterId > 0n;
-  const supportsVoting = detail.targetMode === 0;
+  const supportsVoting = isNoCallbackExecutorMode(detail.executorMode);
+  const executorMode = classifyExecutorMode(detail.executorMode);
   const allocationIssue =
     parsed.kind === 'ok'
       ? validateVoteAllocation(
@@ -163,7 +166,11 @@ export function VoteDetailPanel({
         </Card>
       ) : !supportsVoting ? (
         <Card>
-          <CardDescription>{copy.gov.vote.targetUnsupported}</CardDescription>
+          <CardDescription>
+            {executorMode === 'callback'
+              ? copy.gov.vote.callbackReadOnly
+              : copy.gov.executorMode.unsupportedReadOnly}
+          </CardDescription>
         </Card>
       ) : quota.status === 'error' || noPower ? (
         <VoteQuotaCard quota={quota} symbol={symbol} testId="gov-vote-detail-quota" />
@@ -252,7 +259,7 @@ export function VoteDetailPanel({
 
       <TxStuckHint watch={write.watch} />
 
-      {/* 1~3. 提案信息：编号 + 标题 + 内容 / 目标地址 + 创建人 + 本轮推举人 / 得票 + 两个占比 */}
+      {/* 1~3. 提案信息：编号 + 标题 + 内容 / 执行地址 + 创建人 + 本轮推举人 / 得票 + 两个占比 */}
       <ProposalInfoCard detail={detail} roundLabel={roundLabel} />
 
       <Sheet
@@ -302,7 +309,7 @@ export function VoteDetailPanel({
 /**
  * 提案信息卡（owner 2026-11-22 布局）：
  * 1. 提案编号 + 标题 + 内容
- * 2. 提案目标地址 + 提案创建人 + 提案本轮推举人
+ * 2. 提案执行地址 + 提案创建人 + 提案本轮推举人
  * 3. 当轮得票 + 「当轮总投票占比」+「总治理权占比」，并用徽标区分是否过了激励阈值
  *    （合约口径：`Mint._minProposalVoteAmount` = ceil(当轮总票数 × PROPOSAL_REWARD_MIN_VOTE_RATIO)，
  *    所以真正决定过线的是「当轮总投票占比」那一项；总治理权占比只作参考）。
@@ -345,17 +352,17 @@ function ProposalInfoCard({
         {detail.details ?? copy.common.unknown}
       </CardDescription>
 
-      {/* 2. 目标地址 + 创建人 + 本轮推举人 */}
+      {/* 2. 执行地址 + 创建人 + 本轮推举人 */}
       <dl className="mt-4 grid gap-2 text-xs leading-5 sm:grid-cols-3">
         <div>
-          <dt className="text-muted">{copy.gov.vote.detail.targetLabel}</dt>
-          <dd className="mt-0.5 font-medium text-foreground" data-testid="gov-vote-detail-target">
-            {detail.target === undefined ? (
+          <dt className="text-muted">{copy.gov.vote.detail.executorLabel}</dt>
+          <dd className="mt-0.5 font-medium text-foreground" data-testid="gov-vote-detail-executor">
+            {detail.executor === undefined ? (
               copy.common.unknown
             ) : (
               <CopyableAddress
-                address={detail.target}
-                label={copy.gov.vote.detail.targetLabel}
+                address={detail.executor}
+                label={copy.gov.vote.detail.executorLabel}
                 className="text-foreground"
               />
             )}

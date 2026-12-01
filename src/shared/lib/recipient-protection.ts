@@ -37,7 +37,6 @@ const KNOWN_CONTRACT_SLOTS: readonly {
   { slot: 'mint', labelKey: 'mint' },
   { slot: 'phase', labelKey: 'phase' },
   { slot: 'launch', labelKey: 'launch' },
-  { slot: 'actionTarget', labelKey: 'actionTarget' },
   { slot: 'groupActionExecutor', labelKey: 'groupActionExecutor' },
   { slot: 'groupServiceExecutor', labelKey: 'groupServiceExecutor' },
   { slot: 'lpExecutor', labelKey: 'lpExecutor' },

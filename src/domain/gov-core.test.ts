@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CALLBACK_EXECUTOR_MODE,
+  NO_CALLBACK_EXECUTOR_MODE,
   PRECISION,
+  classifyExecutorMode,
   govRewardPools,
   isGovRewardMintable,
   isProposalRewardEligible,
-  isProposalTargetValid,
+  isNoCallbackExecutorMode,
+  isProposalExecutorValid,
   minProposalVoteAmount,
   mintableRounds,
   proposalRewardShare,
@@ -135,7 +139,7 @@ describe('isGovRewardMintable / mintableRounds', () => {
   });
 });
 
-describe('utf8ByteLength / isProposalTargetValid', () => {
+describe('utf8ByteLength / isProposalExecutorValid', () => {
   it('按 UTF-8 字节数算，中文字符 3 字节', () => {
     expect(utf8ByteLength('abc')).toBe(3);
     expect(utf8ByteLength('中文')).toBe(6);
@@ -143,11 +147,24 @@ describe('utf8ByteLength / isProposalTargetValid', () => {
     expect(utf8ByteLength('🙂')).toBe(4);
   });
 
-  it('目标地址必须是 0x + 40 位十六进制且非零地址', () => {
-    expect(isProposalTargetValid('0x0000000000000000000000000000000000000001')).toBe(true);
-    expect(isProposalTargetValid('0x0000000000000000000000000000000000000000')).toBe(false);
-    expect(isProposalTargetValid('0x1234')).toBe(false);
-    expect(isProposalTargetValid('not-an-address')).toBe(false);
+  it('提案执行地址必须是 0x + 40 位十六进制且非零地址', () => {
+    expect(isProposalExecutorValid('0x0000000000000000000000000000000000000001')).toBe(true);
+    expect(isProposalExecutorValid('0x0000000000000000000000000000000000000000')).toBe(false);
+    expect(isProposalExecutorValid('0x1234')).toBe(false);
+    expect(isProposalExecutorValid('not-an-address')).toBe(false);
+  });
+
+  it('只有 NoCallback 开放通用治理写操作', () => {
+    expect(isNoCallbackExecutorMode(NO_CALLBACK_EXECUTOR_MODE)).toBe(true);
+    expect(isNoCallbackExecutorMode(CALLBACK_EXECUTOR_MODE)).toBe(false);
+    expect(isNoCallbackExecutorMode(undefined)).toBe(false);
+  });
+
+  it('Callback 与未知执行模式分开归类', () => {
+    expect(classifyExecutorMode(NO_CALLBACK_EXECUTOR_MODE)).toBe('no-callback');
+    expect(classifyExecutorMode(CALLBACK_EXECUTOR_MODE)).toBe('callback');
+    expect(classifyExecutorMode(2)).toBe('unsupported');
+    expect(classifyExecutorMode(undefined)).toBe('unsupported');
   });
 });
 
@@ -160,7 +177,7 @@ describe('validateProposalDraft', () => {
   const base = {
     title: '标题',
     details: '详情',
-    target: '0x0000000000000000000000000000000000000001',
+    executor: '0x0000000000000000000000000000000000000001',
     creationDataBytes: 0,
   };
 
@@ -175,10 +192,10 @@ describe('validateProposalDraft', () => {
     );
   });
 
-  it('标题空 / 超字节 / 目标非法逐项报出', () => {
+  it('标题空 / 超字节 / 执行地址非法逐项报出', () => {
     expect(validateProposalDraft({ ...base, title: '' }, limits)).toBe('title-empty');
     // 3 个中文 = 9 字节 > 8
     expect(validateProposalDraft({ ...base, title: '中文标题' }, limits)).toBe('title-too-long');
-    expect(validateProposalDraft({ ...base, target: '0xzz' }, limits)).toBe('target-invalid');
+    expect(validateProposalDraft({ ...base, executor: '0xzz' }, limits)).toBe('executor-invalid');
   });
 });

@@ -14,7 +14,7 @@ import { isProposalRewardEligible, minProposalVoteAmount } from '@/domain/gov-co
  * - 门槛 = `ceil(本轮总票数 * PROPOSAL_REWARD_MIN_VOTE_RATIO)`（`Mint.sol:416-419`），
  *   票数不到门槛的提案**铸不出来**，只能被任何人**销毁**（`burnProposalReward`，
  *   `Mint.sol:152-191`）；
- * - 到这里为止，**只有提案的目标合约**能铸（`mintProposalReward` 的 `onlyProposalTarget`，
+ * - 到这里为止，**只有提案执行地址**能铸（`mintProposalReward` 的 `onlyProposalExecutor`，
  *   `Mint.sol:207-217`）——所以在 core 覆盖范围内，这一页只做「看结算状态 + 清理不达标」。
  */
 

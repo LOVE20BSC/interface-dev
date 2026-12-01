@@ -17,7 +17,7 @@ import { GovAccessGate } from '@/widgets/gov-access-gate/gov-access-gate';
  * 治理·提案投票详情（owner 2026-11-22）：`/vote/:proposalId`。
  *
  * 列表页（`/vote`）只负责「点哪个提案」；这一页负责「投多少」——快捷 25% / 50% / 100%
- * 或自己填。独立成页也为后续接行动类投票留出位置（回调提案的投票载荷由目标合约定义）。
+ * 或自己填。Callback 提案的投票载荷由提案执行地址定义，通用页只保留只读展示。
  */
 export function VoteDetailPage() {
   const location = useLocation();

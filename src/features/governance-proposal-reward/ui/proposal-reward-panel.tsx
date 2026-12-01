@@ -52,8 +52,9 @@ export interface ProposalRewardPanelProps {
  *
  * 交互口径（UX spec §4 / 规范 §6.6.1）：
  * - 一页只有一个写操作：销毁在途时所有按钮禁用，并在选择器下方写明当前阶段；
- * - 达标提案不给铸造按钮（`onlyProposalTarget`，core 覆盖范围内铸不了），只写
+ * - 达标提案不给铸造按钮（`onlyProposalExecutor`，core 覆盖范围内铸不了），只写
  *   `eligibleHint`；票数 0 的提案不给销毁按钮（合约静默无操作），只写 `noVoteHint`；
+ * - Callback 与未知执行模式只保留票数和结算状态，不提供通用销毁入口；
  * - 数字走 `format.*`，未知值渲染「—」；回执金额只来自回执里的 `ProposalRewardBurned`。
  */
 export function ProposalRewardPanel({
@@ -93,8 +94,10 @@ export function ProposalRewardPanel({
       proposals.items.length !== rewards.rows.length);
   const empty = !reading && !failed && proposals.items.length === 0;
 
-  const titles = new Map<bigint, string>(
-    proposals.items.map((item): [bigint, string] => [item.proposalId, item.title]),
+  const proposalMeta = new Map(
+    proposals.items.map(
+      (item) => [item.proposalId, { title: item.title, executorMode: item.executorMode }] as const,
+    ),
   );
   const threshold =
     rewards.totalVoteAmount !== undefined && rewards.minVoteRatio !== undefined
@@ -230,7 +233,8 @@ export function ProposalRewardPanel({
                   <ProposalRewardRowItem
                     key={row.proposalId.toString()}
                     row={row}
-                    title={titles.get(row.proposalId) ?? copy.common.unknown}
+                    title={proposalMeta.get(row.proposalId)?.title ?? copy.common.unknown}
+                    executorMode={proposalMeta.get(row.proposalId)?.executorMode}
                     pool={rewards.roundPool}
                     totalVoteAmount={rewards.totalVoteAmount}
                     decimals={decimals}
@@ -315,6 +319,7 @@ function SummaryStat({
 function ProposalRewardRowItem({
   row,
   title,
+  executorMode,
   pool,
   totalVoteAmount,
   decimals,
@@ -324,6 +329,7 @@ function ProposalRewardRowItem({
 }: {
   readonly row: ProposalRewardRow;
   readonly title: string;
+  readonly executorMode: number | undefined;
   readonly pool: bigint | undefined;
   readonly totalVoteAmount: bigint | undefined;
   readonly decimals: number | undefined;
@@ -331,7 +337,7 @@ function ProposalRewardRowItem({
   readonly disabled: boolean;
   readonly onBurn: (proposalId: bigint) => void;
 }) {
-  const view = proposalRewardRowView(row);
+  const view = proposalRewardRowView(row, executorMode);
   const amount = proposalRewardRowAmount(row, pool, totalVoteAmount);
   const id = row.proposalId.toString();
   return (

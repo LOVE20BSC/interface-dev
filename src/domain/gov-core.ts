@@ -145,7 +145,7 @@ export interface ProposalLimits {
 export interface ProposalDraft {
   readonly title: string;
   readonly details: string;
-  readonly target: string;
+  readonly executor: string;
   readonly creationDataBytes: number;
 }
 
@@ -153,7 +153,7 @@ export type ProposalDraftIssue =
   | 'title-empty'
   | 'title-too-long'
   | 'details-too-long'
-  | 'target-invalid'
+  | 'executor-invalid'
   | 'creation-data-too-large';
 
 /**
@@ -178,9 +178,37 @@ export function utf8ByteLength(value: string): number {
 
 const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
 
-/** 目标地址必须是 0x 开头的 40 位十六进制（合约 `ZeroTargetAddress` 之外还要挡格式）。 */
-export function isProposalTargetValid(target: string): boolean {
-  return ADDRESS_PATTERN.test(target.trim()) && !/^0x0{40}$/i.test(target.trim());
+/** 提案执行地址必须是 0x 开头的 40 位十六进制（合约 `ZeroExecutorAddress` 之外还要挡格式）。 */
+export function isProposalExecutorValid(executor: string): boolean {
+  return ADDRESS_PATTERN.test(executor.trim()) && !/^0x0{40}$/i.test(executor.trim());
+}
+
+/** `ISubmit.ExecutorMode.NoCallback`。 */
+export const NO_CALLBACK_EXECUTOR_MODE = 0;
+
+/** `ISubmit.ExecutorMode.Callback`。 */
+export const CALLBACK_EXECUTOR_MODE = 1;
+
+export type ExecutorModeKind = 'no-callback' | 'callback' | 'unsupported';
+
+/**
+ * 把合约返回的执行模式收敛成 UI 能区分的三类。未知值必须单独成类，不能和 Callback
+ * 共用“回调提案”文案，否则用户会误以为这是已支持的回调业务。
+ */
+export function classifyExecutorMode(executorMode: number | undefined): ExecutorModeKind {
+  if (executorMode === NO_CALLBACK_EXECUTOR_MODE) return 'no-callback';
+  if (executorMode === CALLBACK_EXECUTOR_MODE) return 'callback';
+  return 'unsupported';
+}
+
+/**
+ * 通用治理页只写 NoCallback 提案。Callback 与未知模式都按只读处理，避免把应用自定义
+ * 的参与或回调载荷套进公共表单。
+ */
+export function isNoCallbackExecutorMode(
+  executorMode: number | undefined,
+): executorMode is typeof NO_CALLBACK_EXECUTOR_MODE {
+  return executorMode === NO_CALLBACK_EXECUTOR_MODE;
 }
 
 /**
@@ -195,7 +223,7 @@ export function validateProposalDraft(
   if (titleBytes === 0) return 'title-empty';
   if (titleBytes > Number(limits.maxTitleLength)) return 'title-too-long';
   if (utf8ByteLength(draft.details) > Number(limits.maxDetailsLength)) return 'details-too-long';
-  if (!isProposalTargetValid(draft.target)) return 'target-invalid';
+  if (!isProposalExecutorValid(draft.executor)) return 'executor-invalid';
   if (draft.creationDataBytes > Number(limits.maxCreationDataBytes))
     return 'creation-data-too-large';
   return null;

@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import type { ProposalRewardRow } from '@/entities/gov-core/model/use-proposal-rewards';
+import { copy } from '@/shared/config/copy-pages';
+import { proposalRewardRowView } from './proposal-reward-row';
+
+const pendingBelowThreshold: ProposalRewardRow = {
+  proposalId: 1n,
+  voteAmount: 10n,
+  minVoteAmount: 20n,
+  amount: 0n,
+  settlement: 0,
+  eligible: false,
+};
+
+describe('proposalRewardRowView', () => {
+  it('NoCallback 且符合条件时允许销毁', () => {
+    expect(proposalRewardRowView(pendingBelowThreshold, 0).canBurn).toBe(true);
+  });
+
+  it('Callback 保留结算状态，但不给通用销毁入口', () => {
+    const view = proposalRewardRowView(pendingBelowThreshold, 1);
+    expect(view.canBurn).toBe(false);
+    expect(view.hint).toBe(copy.gov.proposalRewards.callbackReadOnlyHint);
+  });
+
+  it('执行模式未知时同样只读', () => {
+    const view = proposalRewardRowView(pendingBelowThreshold, undefined);
+    expect(view.canBurn).toBe(false);
+    expect(view.hint).toBe(copy.gov.executorMode.unsupportedReadOnly);
+  });
+});

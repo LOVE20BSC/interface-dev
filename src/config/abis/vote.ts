@@ -437,6 +437,55 @@ export const voteAbi = [
   },
   {
     type: 'function',
+    name: 'votedProposalIdsByExecutor',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'executor',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'proposalIds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'votedProposalIdsByMemberId',
     inputs: [
       {
@@ -491,7 +540,7 @@ export const voteAbi = [
   },
   {
     type: 'function',
-    name: 'votedProposalIdsByMemberIdByTarget',
+    name: 'votedProposalIdsByMemberIdByExecutor',
     inputs: [
       {
         name: 'tokenAddress',
@@ -509,7 +558,7 @@ export const voteAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'target',
+        name: 'executor',
         type: 'address',
         internalType: 'address',
       },
@@ -537,55 +586,6 @@ export const voteAbi = [
       },
       {
         name: 'voteAmounts',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'votedProposalIdsByTarget',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'target',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'proposalIds',
         type: 'uint256[]',
         internalType: 'uint256[]',
       },

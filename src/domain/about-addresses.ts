@@ -26,7 +26,6 @@ export type AboutAddressKey =
   | 'groupChat'
   | 'groupChatMember'
   | 'groupChatAdmin'
-  | 'actionTarget'
   | 'groupActionExecutor'
   | 'groupServiceExecutor'
   | 'lpExecutor'
@@ -66,7 +65,6 @@ export const ABOUT_ADDRESS_GROUPS: readonly AboutAddressGroupDefinition[] = Obje
   {
     key: 'other',
     entries: [
-      'actionTarget',
       'groupActionExecutor',
       'groupServiceExecutor',
       'lpExecutor',

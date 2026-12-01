@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { HexAddress } from '@/config/networks';
+import { classifyExecutorMode } from '@/domain/gov-core';
 import { copy } from '@/shared/config/copy-pages';
 import { Button, buttonStyles } from '@/shared/ui/button';
 import { Card, CardDescription, CardTitle } from '@/shared/ui/card';
@@ -28,7 +29,7 @@ export interface SubmitHistoryPanelProps {
 /**
  * `/submit` 的历史提案列表（owner 2026-11-22：这一页默认就是列表，创建表单在 `/submit/new`）。
  *
- * - 行：`#编号 标题` + `提案人 #id`，右侧「推举」；
+ * - 行：`#编号 标题` + `提案人 #id`，NoCallback 右侧「推举」，Callback 与未知模式只读；
  * - 分页：每页 10 条（`Submit.proposalIds` 倒序 + `proposalInfosByProposalIds`），
  *   底部「上一页 / 第 N / M 页 / 下一页」；
  * - 右上「推举新提案」进创建页；本轮已经推举过（同一身份每轮一个）时整段只读：
@@ -134,6 +135,8 @@ export function SubmitHistoryPanel({
           <ul className="mt-3 space-y-2" data-testid="gov-submit-history-list">
             {history.items.map((proposal) => {
               const id = proposal.proposalId.toString();
+              const executorMode = classifyExecutorMode(proposal.executorMode);
+              const noCallback = executorMode === 'no-callback';
               const blocked = !canSubmit || proposal.submittedThisRound || busy;
               return (
                 <li
@@ -150,7 +153,16 @@ export function SubmitHistoryPanel({
                       {copy.gov.vote.detail.authorLabel} #{proposal.authorId.toString()}
                     </p>
                   </div>
-                  {alreadySubmitted ? (
+                  {!noCallback ? (
+                    <span
+                      data-testid={`gov-submit-history-action-${id}`}
+                      className="shrink-0 text-[11px] leading-4 text-muted"
+                    >
+                      {executorMode === 'callback'
+                        ? copy.gov.submit.historyCallbackReadOnly
+                        : copy.gov.executorMode.unsupportedReadOnly}
+                    </span>
+                  ) : alreadySubmitted ? (
                     <span
                       data-testid={`gov-submit-history-action-${id}`}
                       className="shrink-0 text-[11px] leading-4 text-muted"

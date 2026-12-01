@@ -74,7 +74,7 @@ import { ACCOUNTS, connect, installWallet, seedIdentity } from './wallet-stub';
  *   种子里流动性质押记在 memberId 1 上（`SEED_LIQUIDITY_MEMBER_INDEX=0`），所以这个身份
  *   一开始就有 4,472.1359 治理权，够推举门槛（社区总治理权的 0.5%）。
  * - `seedIdentity` 直接写身份选择缓存（不依赖页面点选），`connect` 走真实的钱包连接。
- * - 提案目标地址用部署地址簿里的 `weth`（非零地址；不回调的提案不要求它有代码）。
+ * - 提案执行地址用部署地址簿里的 `weth`（非零地址；NoCallback 不要求它有代码）。
  *
  * ## 截图（`docs/product/screenshots/`）
  *
@@ -181,7 +181,7 @@ const SUBMIT_ABI = parseAbi([
   'function isSubmitted(address tokenAddress, uint256 round, uint256 proposalId) view returns (bool)',
   'function submit(address tokenAddress, uint256 memberId, uint256 proposalId, bytes submitData)',
   'function proposalIds(address tokenAddress, uint256 offset, uint256 limit, bool reverse) view returns (uint256[] proposalIdList, uint256 totalCount)',
-  'function submitNewProposal(address tokenAddress, uint256 memberId, (string title, string details, address target, uint8 targetMode, bytes creationData) proposalBody, bytes submitData) returns (uint256)',
+  'function submitNewProposal(address tokenAddress, uint256 memberId, (string title, string details, address executor, uint8 executorMode, bytes creationData) proposalBody, bytes submitData) returns (uint256)',
   'function canSubmit(address tokenAddress, uint256 memberId) view returns (bool)',
   'function MAX_TITLE_LENGTH() view returns (uint256)',
   'function SUBMIT_MIN_RATIO() view returns (uint256)',
@@ -657,8 +657,8 @@ async function seedProposal(
     {
       title,
       details: '走查覆盖缺口：多提案 / 不达标分支的夹具提案。',
-      target: deployment.addresses.weth,
-      targetMode: 0 as const,
+      executor: deployment.addresses.weth,
+      executorMode: 0 as const,
       creationData: '0x' as const,
     },
     '0x' as const,
@@ -846,8 +846,8 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       `${utf8Bytes(TITLE)} / ${maxTitleLength.toString()} 字节`,
     );
     await page.getByTestId('gov-submit-details').fill(DETAILS);
-    // 目标地址用部署地址簿里的 WETH（非零；不回调的提案不要求它有代码）。
-    await page.getByTestId('gov-submit-target').fill(weth);
+    // 执行地址用部署地址簿里的 WETH（非零；NoCallback 不要求它有代码）。
+    await page.getByTestId('gov-submit-executor').fill(weth);
     await expect(page.getByTestId('gov-submit-submit')).toBeEnabled({ timeout: 20_000 });
     await page.getByTestId('gov-submit-submit').click();
 
@@ -907,12 +907,12 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     // 详情页的标题与列表同源（动态路由不能回落成「页面不存在」）。
     await expect(page.getByTestId('gov-vote-detail-title')).toHaveText('投票');
     await expect(page.getByTestId('gov-vote-detail-round')).toHaveText(roundLabelOf(phase));
-    // owner 2026-11-22 布局：0 投多少票 → 1 编号+标题+内容 → 2 目标/创建人/推举人 →
+    // owner 2026-11-22 布局：0 投多少票 → 1 编号+标题+内容 → 2 执行地址/创建人/推举人 →
     // 3 当轮得票 + 两个占比（阈值状态）。
     await expect(page.getByTestId('gov-vote-detail-id')).toHaveText(`#${proposalId.toString()}`);
     await expect(page.getByTestId('gov-vote-detail-proposal-title')).toHaveText(TITLE);
     await expect(page.getByTestId('gov-vote-detail-body')).toContainText('真实写链回归');
-    await expect(page.getByTestId('gov-vote-detail-target')).toContainText('0x');
+    await expect(page.getByTestId('gov-vote-detail-executor')).toContainText('0x');
     // G1 的提案由 member1 创建并推举 → 创建人 / 本轮推举人都是 #1。
     await expect(page.getByTestId('gov-vote-detail-author')).toHaveText(`#${MEMBER_ID}`);
     await expect(page.getByTestId('gov-vote-detail-submitter')).toHaveText(`#${MEMBER_ID}`);
@@ -1236,8 +1236,8 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     ).toHaveText('待结算');
     await expect(
       page.getByTestId(`gov-proposal-rewards-row-hint-${proposalId.toString()}`),
-    ).toHaveText('票数已过门槛，由提案目标合约铸造。');
-    // 达标提案只能由提案目标合约铸造 → 这一页不给按钮，也不该出现销毁按钮。
+    ).toHaveText('票数已过门槛，由提案执行地址铸造。');
+    // 达标提案只能由提案执行地址铸造 → 这一页不给按钮，也不该出现销毁按钮。
     await expect(
       page.getByTestId(`gov-proposal-rewards-burn-${proposalId.toString()}`),
     ).toHaveCount(0);
@@ -1535,7 +1535,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
         '待结算',
       );
       await expect(page.getByTestId(`gov-proposal-rewards-row-hint-${p1.toString()}`)).toHaveText(
-        '票数已过门槛，由提案目标合约铸造。',
+        '票数已过门槛，由提案执行地址铸造。',
       );
       await expect(page.getByTestId(`gov-proposal-rewards-burn-${p1.toString()}`)).toHaveCount(0);
 

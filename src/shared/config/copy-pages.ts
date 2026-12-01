@@ -1151,7 +1151,6 @@ export const copy = {
         mint: '铸造',
         phase: '阶段',
         launch: '发射',
-        actionTarget: '行动目标',
         groupActionExecutor: '链群行动执行器',
         groupServiceExecutor: '链群服务执行器',
         lpExecutor: 'LP 执行器',
@@ -1402,6 +1401,9 @@ export const copy = {
   // ───────────────────────────────────────────────────────────────────────────
   gov: {
     intro: '流动性质押决定你的治理权；加速质押不产生治理权，只决定加速激励里你能分到多少。',
+    executorMode: {
+      unsupportedReadOnly: '不支持的执行模式，只读。',
+    },
     gates: {
       connectTitle: '连接钱包后可以参与治理',
       connectBody: '治理权记在身份 NFT 上。先连接钱包，再选择一个身份 NFT。',
@@ -1813,7 +1815,7 @@ export const copy = {
       quotaReadFailed: '投票额度暂时读不到。',
       proposalVotesReadFailed: '提案票数暂时读不到。',
       retry: '重试',
-      targetUnsupported: '这个提案由目标合约处理，要在对应的行动页投票。',
+      callbackReadOnly: '这个提案由回调执行地址处理，通用治理页只展示记录；请在对应应用里参与。',
       amountLabel: '投多少票',
       amountPlaceholder: '0',
       amountInvalid: '请输入大于 0 的票数。',
@@ -1830,6 +1832,7 @@ export const copy = {
       /** 2026-11-22 owner：点列表里的提案进入独立的投票详情页。 */
       listHint: '点提案进入投票。可以按比例投，也可以自己填。同一个提案可以分多次加票。',
       openProposal: '去投票',
+      viewProposal: '查看记录',
       myVotesOn: (votes: string) => `我已投 ${votes} 票`,
       totalVotesOn: (votes: string) => `该提案本轮共 ${votes} 票`,
       detail: {
@@ -1837,7 +1840,7 @@ export const copy = {
         quickPercent: (percent: number) => `投 ${percent}%`,
         amountHint: (remaining: string) => `最多可投 ${remaining} 票`,
         proposalIdLabel: '提案编号',
-        targetLabel: '提案目标地址',
+        executorLabel: '提案执行地址',
         /**
          * 提案创建人。列表卡、详情页、`/submit` 历史行共用这一个键——同一概念只有一份文案
          * （旧键 `vote.proposalAuthor` 写「提案人」，与详情页「提案创建人」不一致，2026-11-22 收敛）。
@@ -1895,7 +1898,7 @@ export const copy = {
     },
     /**
      * 治理·提案（core `Submit`）。一个身份每轮只能推举一个提案；
-     * 本版本只做「不回调」的提案（回调数据由目标合约定义，属于行动域）。
+     * 通用页只新建、推举和投票 NoCallback 提案；Callback 提案只读展示。
      */
     submit: {
       title: '提案',
@@ -1920,6 +1923,7 @@ export const copy = {
       historyLoadingMore: '读取中…',
       historyTotal: (total: string) => `共 ${total} 个提案`,
       historyAction: '推举',
+      historyCallbackReadOnly: '回调提案，只读',
       historySubmittedBadge: '本轮已推举',
       /** 本轮已经推举过（同一身份每轮一个）时，历史段顶部换成这条说明、不再给按钮。 */
       historyBlockedSubmitted: (id: string) =>
@@ -1949,17 +1953,17 @@ export const copy = {
       titlePlaceholder: '一句话说清这个提案要做什么',
       detailsLabel: '详情',
       detailsPlaceholder: '背景、要做什么、期望的结果',
-      targetLabel: '提案目标',
-      targetPlaceholder: '0x 开头的 40 位地址',
-      targetHint: '提案目标决定这个提案由谁处理，投票和激励都记在它身上。',
-      noCallbackNote: '本版本只推举「不回调」的提案：目标合约不会被自动调用。',
+      executorLabel: '提案执行地址',
+      executorPlaceholder: '0x 开头的 40 位地址',
+      executorHint: '提案执行地址是提案奖励的授权铸造地址；这里创建的提案不会触发回调。',
+      noCallbackNote: '本版本只新建、推举和投票「不回调」的提案。',
       limitTitle: (title: string, details: string) =>
         `标题最多 ${title} 字节、详情最多 ${details} 字节（一个中文字算 3 字节）。`,
       counter: (used: string, max: string) => `${used} / ${max} 字节`,
       issueTitleEmpty: '标题不能为空。',
       issueTitleTooLong: (max: string) => `标题超过 ${max} 字节。`,
       issueDetailsTooLong: (max: string) => `详情超过 ${max} 字节。`,
-      issueTargetInvalid: '提案目标要填一个 0x 开头的 40 位地址，且不能是零地址。',
+      issueExecutorInvalid: '提案执行地址要填一个 0x 开头的 40 位地址，且不能是零地址。',
       submit: '推举提案',
       submitting: '提交中…',
       waitingWallet: '等待你在钱包确认',
@@ -2008,12 +2012,12 @@ export const copy = {
     },
     /**
      * 治理·提案激励结算（core `Mint` 的提案侧）。core 覆盖范围内**只有读取与销毁**：
-     * 达标提案的激励只能由提案目标合约铸造（`onlyProposalTarget`）。
+     * 达标提案的激励只能由提案执行地址铸造（`onlyProposalExecutor`）。
      */
     proposalRewards: {
       title: '提案激励',
       intro:
-        '提案激励按提案票数分配：票数达到本轮门槛的提案，由提案目标合约铸造；没到门槛的，任何人都可以销毁这部分激励。',
+        '提案激励按提案票数分配：票数达到本轮门槛的提案，由提案执行地址铸造；不回调提案没到门槛时，任何人都可以销毁这部分激励。',
       roundHint: '选一轮已经结束的治理轮次查看结算。',
       poolLabel: '本轮提案激励池',
       totalVotesLabel: '本轮总票数',
@@ -2031,7 +2035,8 @@ export const copy = {
       statusPending: '待结算',
       statusMinted: '已铸造',
       statusBurned: '已销毁',
-      eligibleHint: '票数已过门槛，由提案目标合约铸造。',
+      eligibleHint: '票数已过门槛，由提案执行地址铸造。',
+      callbackReadOnlyHint: '这个提案使用回调执行模式，通用治理页只展示结算状态。',
       ineligibleHint: '票数没到门槛，这部分激励可以被销毁。',
       noVoteHint: '这一轮它没有被投票，没有可销毁的激励。',
       burn: '销毁这部分',

@@ -129,7 +129,12 @@ describe('useProposalDetail — 不存在的提案', () => {
       readyRead([
         {
           head: { author: MEMBER },
-          body: { title: '提案一', details: '正文', target: TOKEN, targetMode: 0n },
+          body: {
+            title: '提案一',
+            details: '正文',
+            executor: TOKEN,
+            executorMode: 0n,
+          },
         },
       ]),
       readyRead(MEMBER),
@@ -140,6 +145,8 @@ describe('useProposalDetail — 不存在的提案', () => {
     const { result } = renderDetail();
     expect(result.current.status).toBe('ready');
     expect(result.current.title).toBe('提案一');
+    expect(result.current.executor).toBe(TOKEN);
+    expect(result.current.executorMode).toBe(0);
     expect(result.current.submitterId).toBe(MEMBER);
     expect(result.current.votesStatus).toBe('ready');
   });

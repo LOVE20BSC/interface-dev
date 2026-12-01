@@ -379,12 +379,12 @@ export const stakeAbi = [
     name: 'lastMajorStakeRound',
     inputs: [
       {
-        name: '',
+        name: 'tokenAddress',
         type: 'address',
         internalType: 'address',
       },
       {
-        name: '',
+        name: 'memberId',
         type: 'uint256',
         internalType: 'uint256',
       },

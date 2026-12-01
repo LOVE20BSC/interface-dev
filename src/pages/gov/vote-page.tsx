@@ -20,8 +20,8 @@ import { Card, CardDescription, CardTitle } from '@/shared/ui/card';
  * 治理·投票（core `Vote`）——**本轮提案列表**。
  *
  * owner 2026-11-22：列表只负责「点哪个提案」，投票动作在独立详情页 `/vote/:proposalId`
- * （快捷 25% / 50% / 100% + 自定义）。有目标合约回调的提案（`targetMode == 1`）不在
- * core 覆盖范围，列表里标原因、不给入口。
+ * （快捷 25% / 50% / 100% + 自定义）。Callback 与未知执行模式的提案不在 core 的通用
+ * 写入口范围内，列表里保留票数并标原因。
  */
 export function VotePage() {
   const { symbol } = useCommunityContext();

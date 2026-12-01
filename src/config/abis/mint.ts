@@ -882,7 +882,7 @@ export const mintAbi = [
   },
   {
     type: 'error',
-    name: 'NotProposalTarget',
+    name: 'NotProposalExecutor',
     inputs: [
       {
         name: 'caller',
@@ -890,7 +890,7 @@ export const mintAbi = [
         internalType: 'address',
       },
       {
-        name: 'expectedTarget',
+        name: 'expectedExecutor',
         type: 'address',
         internalType: 'address',
       },

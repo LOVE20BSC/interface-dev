@@ -22,7 +22,7 @@ import {
 import type { SubmitWrite } from '../model/use-submit-write';
 
 /**
- * 推举面板：资格 → 表单（标题 / 详情 / 目标）→ 提交 → 回执。
+ * 推举面板：资格 → 表单（标题 / 详情 / 提案执行地址）→ 提交 → 回执。
  *
  * 交互口径（UX spec §4）：
  * - 提交前先做本地校验（`lib/submit-form#submitDraftIssue`，对应合约的
@@ -88,7 +88,7 @@ export function SubmitPanel({
     }
     const body = buildProposalBody(draft);
     if (body === undefined) {
-      setLocalError(copy.gov.submit.issueTargetInvalid);
+      setLocalError(copy.gov.submit.issueExecutorInvalid);
       return;
     }
     setLocalError(null);
@@ -168,25 +168,25 @@ export function SubmitPanel({
                     )}
                   </span>
                 </label>
-                <label htmlFor="gov-submit-target" className="block">
+                <label htmlFor="gov-submit-executor" className="block">
                   <span className="text-xs font-medium text-muted">
-                    {copy.gov.submit.targetLabel}
+                    {copy.gov.submit.executorLabel}
                   </span>
                   <input
-                    id="gov-submit-target"
-                    data-testid="gov-submit-target"
+                    id="gov-submit-executor"
+                    data-testid="gov-submit-executor"
                     type="text"
                     className={INPUT_CLASS}
-                    placeholder={copy.gov.submit.targetPlaceholder}
-                    value={draft.target}
+                    placeholder={copy.gov.submit.executorPlaceholder}
+                    value={draft.executor}
                     disabled={busy}
                     autoComplete="off"
                     autoCapitalize="off"
                     spellCheck={false}
-                    onChange={(event) => update({ target: event.target.value })}
+                    onChange={(event) => update({ executor: event.target.value })}
                   />
                   <span className="mt-1 block text-[11px] leading-4 text-muted">
-                    {copy.gov.submit.targetHint}
+                    {copy.gov.submit.executorHint}
                   </span>
                 </label>
                 <p className="text-xs leading-5 text-muted" data-testid="gov-submit-no-callback">
@@ -378,7 +378,7 @@ function issueCopy(issue: SubmitDraftIssue, limits: SubmitLimits): string {
       return copy.gov.submit.issueTitleTooLong(limits.maxTitleLength.toString());
     case 'details-too-long':
       return copy.gov.submit.issueDetailsTooLong(limits.maxDetailsLength.toString());
-    case 'target-invalid':
-      return copy.gov.submit.issueTargetInvalid;
+    case 'executor-invalid':
+      return copy.gov.submit.issueExecutorInvalid;
   }
 }

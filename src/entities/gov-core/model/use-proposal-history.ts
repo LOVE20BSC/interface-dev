@@ -102,8 +102,8 @@ export function useProposalHistory(
     authorId: entry.head.author,
     title: entry.body.title,
     details: entry.body.details,
-    target: entry.body.target,
-    targetMode: Number(entry.body.targetMode),
+    executor: entry.body.executor,
+    executorMode: Number(entry.body.executorMode),
     submittedThisRound: submitted.data?.[index] ?? false,
   }));
   return { status: 'ready', items, total: ids.data?.[1], refetch };
