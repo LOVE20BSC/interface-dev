@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   createPublicClient,
   createWalletClient,
+  encodeAbiParameters,
   encodeFunctionData,
   formatUnits,
   http,
@@ -130,10 +131,13 @@ const deployment = JSON.parse(
     mint: `0x${string}`;
     phase: `0x${string}`;
     weth: `0x${string}`;
+    lpExecutor: `0x${string}`;
+    pair: `0x${string}`;
   };
 };
 
-const { tokenAddress, stake, vote, submit, mint, phase, weth } = deployment.addresses;
+const { tokenAddress, stake, vote, submit, mint, phase, weth, lpExecutor, pair } =
+  deployment.addresses;
 
 /**
  * 只读客户端直连同一条链（`ANVIL_RPC` 与页面里烘焙的 `VITE_ANVIL_RPC` 是同一个端点，
@@ -155,6 +159,7 @@ async function sendAs(from: `0x${string}`, to: `0x${string}`, data: `0x${string}
 }
 
 const PHASE_ABI = parseAbi([
+  'function ORIGIN_BLOCKS() view returns (uint256)',
   'function sync() returns (bool, uint256)',
   'function currentPhase() view returns (uint256)',
   'function phaseInfo(uint256 phaseNumber) view returns (uint256 startBlock, uint256 phaseBlocks)',
@@ -201,6 +206,9 @@ const TOKEN_ABI = parseAbi([
   'function balanceOf(address account) view returns (uint256)',
   'function symbol() view returns (string)',
   'function decimals() view returns (uint8)',
+]);
+const LP_EXECUTOR_ABI = parseAbi([
+  'function joinTokenAddress(address tokenAddress, uint256 actionId) view returns (address joinedTokenAddress)',
 ]);
 
 /**
@@ -294,6 +302,10 @@ function roundLabelOf(value: bigint): string {
 
 async function readPhase(): Promise<bigint> {
   return client.readContract({ address: phase, abi: PHASE_ABI, functionName: 'currentPhase' });
+}
+
+async function readPhaseOrigin(): Promise<bigint> {
+  return client.readContract({ address: phase, abi: PHASE_ABI, functionName: 'ORIGIN_BLOCKS' });
 }
 
 async function readPhaseInfo(target: bigint): Promise<{ startBlock: bigint; phaseBlocks: bigint }> {
@@ -497,6 +509,27 @@ async function readTokenSymbol(): Promise<string> {
 // ---------------------------------------------------------------------------------------------
 
 /**
+ * `Phase.currentPhase()` 在 `ORIGIN_BLOCKS` 之前返回 `0`，而 `0` 是“尚未开始”的哨兵，
+ * 不是有效的行动轮次。此时 `phaseInfo(0)` 与 `sync()` 都会回滚，所以先把链推到首个阶段，
+ * 再同步并确认返回值已经离开哨兵。
+ */
+async function ensurePhaseStarted(): Promise<bigint> {
+  let current = await readPhase();
+  if (current > 0n) return current;
+
+  const origin = await readPhaseOrigin();
+  const block = await client.getBlockNumber();
+  if (block < origin) await mine(origin - block);
+
+  await sendAs(ACCOUNT, phase, encodeFunctionData({ abi: PHASE_ABI, functionName: 'sync' }));
+  current = await readPhase();
+  if (current === 0n) {
+    throw new Error(`[gov-core] Phase 启动后仍返回 0（ORIGIN_BLOCKS=${origin}）`);
+  }
+  return current;
+}
+
+/**
  * 推 `blocks` 块。大数先暂停 interval mining、推完再恢复（`restoreMining` 会回读断言挖矿模式），
  * 并按 240 块分块——anvil 1.8.1 一次连挖 ~3,100 块会假死（2026-11-17 在 8555 / 8566 各复现一次）。
  */
@@ -525,6 +558,7 @@ async function mine(blocks: bigint): Promise<void> {
 async function mineToNextPhase(): Promise<bigint> {
   // `Phase.currentPhase()` 是缓存值：上一个用例 revert 回滚后缓存可能超前于块高，
   // 不同步就永远读不到新阶段（G8 顺跑时踩到）。先 sync 一次再算。
+  await ensurePhaseStarted();
   await sendAs(ACCOUNT, phase, encodeFunctionData({ abi: PHASE_ABI, functionName: 'sync' }));
   // 先停 interval mining 再算「还差几块」：否则读块号与被推块之间链自己又出块，
   // 会多跨一轮（G8 顺序执行时踩到过）。suspend 之后读-算-推是原子的。
@@ -551,6 +585,7 @@ async function mineToNextPhase(): Promise<bigint> {
 
 /** 本阶段剩余块数（1 块/秒，约等于剩余秒数）。 */
 async function blocksLeftInPhase(): Promise<bigint> {
+  await ensurePhaseStarted();
   const current = await readPhase();
   const info = await readPhaseInfo(current);
   const block = await client.getBlockNumber();
@@ -688,6 +723,69 @@ async function seedProposal(
     args: [tokenAddress, round, memberId],
   });
   expect(proposalId, `第 ${round} 轮 member${memberId} 的推举应当有提案编号`).toBeGreaterThan(0n);
+  return proposalId;
+}
+
+/**
+ * 用已部署的 LpExecutor 建一个真实 Callback 提案。creationData 是 LpExecutor 接受的三字段
+ * 结构，pair 必须由它当前使用的 factory 登记；这与 action 域的正常 LP 创建路径一致。
+ */
+async function seedCallbackProposal(
+  round: bigint,
+  account: `0x${string}`,
+  memberId: bigint,
+  title: string,
+): Promise<bigint> {
+  const creationData = encodeAbiParameters(
+    [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
+    [pair, 10n ** 18n, 0n],
+  );
+  const args = [
+    tokenAddress,
+    memberId,
+    {
+      title,
+      details: 'Callback chain → vote list → read-only detail 的正常路径夹具。',
+      executor: lpExecutor,
+      executorMode: 1 as const,
+      creationData,
+    },
+    '0x' as const,
+  ] as const;
+  try {
+    await client.simulateContract({
+      address: submit,
+      abi: SUBMIT_ABI,
+      functionName: 'submitNewProposal',
+      args,
+      account,
+    });
+  } catch (error) {
+    const reason = (error as { shortMessage?: string }).shortMessage ?? (error as Error).message;
+    throw new Error(`[seedCallbackProposal] Callback 推举模拟失败: ${reason}`);
+  }
+  const receipt = await sendAs(
+    account,
+    submit,
+    encodeFunctionData({ abi: SUBMIT_ABI, functionName: 'submitNewProposal', args }),
+  );
+  expect(receipt.status).toBe('success');
+  const proposalId = await client.readContract({
+    address: submit,
+    abi: SUBMIT_ABI,
+    functionName: 'proposalIdBySubmitterId',
+    args: [tokenAddress, round, memberId],
+  });
+  expect(proposalId, 'Callback 推举应当有提案编号').toBeGreaterThan(0n);
+  expect(
+    await client.readContract({
+      address: lpExecutor,
+      abi: LP_EXECUTOR_ABI,
+      functionName: 'joinTokenAddress',
+      args: [tokenAddress, proposalId],
+    }),
+    'LpExecutor.onProposalCreated 应当接受同一对地址',
+  ).toBe(pair);
   return proposalId;
 }
 
@@ -1236,8 +1334,8 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     ).toHaveText('待结算');
     await expect(
       page.getByTestId(`gov-proposal-rewards-row-hint-${proposalId.toString()}`),
-    ).toHaveText('票数已过门槛，由提案执行地址铸造。');
-    // 达标提案只能由提案执行地址铸造 → 这一页不给按钮，也不该出现销毁按钮。
+    ).toHaveText('票数已过门槛，由提案执行地址授权铸造并指定接收方。');
+    // 达标提案只能由提案执行地址授权铸造 → 这一页不给按钮，也不该出现销毁按钮。
     await expect(
       page.getByTestId(`gov-proposal-rewards-burn-${proposalId.toString()}`),
     ).toHaveCount(0);
@@ -1535,7 +1633,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
         '待结算',
       );
       await expect(page.getByTestId(`gov-proposal-rewards-row-hint-${p1.toString()}`)).toHaveText(
-        '票数已过门槛，由提案执行地址铸造。',
+        '票数已过门槛，由提案执行地址授权铸造并指定接收方。',
       );
       await expect(page.getByTestId(`gov-proposal-rewards-burn-${p1.toString()}`)).toHaveCount(0);
 
@@ -1894,6 +1992,94 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       await expect(detailError).toHaveCount(0);
     } finally {
       await revertChain(snapshot);
+    }
+  });
+
+  test('用例 G15 · Callback 提案从链上进入列表与只读详情', async ({ page }) => {
+    const snapshot = await snapshotChain();
+    let miningSuspended = false;
+    try {
+      await mineToNextPhase();
+      const callbackRound = await readPhase();
+      expect(callbackRound, 'Callback 提案必须落在已开始的真实轮次').toBeGreaterThan(0n);
+      const callbackTitle = 'Callback 提案只读回归';
+      const callbackProposalId = await seedCallbackProposal(
+        callbackRound,
+        ACCOUNT,
+        BigInt(MEMBER_ID),
+        callbackTitle,
+      );
+
+      await suspendMining();
+      miningSuspended = true;
+      await openPage(page, '/vote');
+      const row = page.getByTestId(`gov-vote-proposal-${callbackProposalId.toString()}`);
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      await expect(row).toContainText(callbackTitle);
+      await expect(
+        page.getByTestId(`gov-vote-proposal-executor-${callbackProposalId.toString()}`),
+      ).toHaveText('这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。');
+      await expect(page.getByTestId(`gov-vote-open-${callbackProposalId.toString()}`)).toHaveCount(
+        0,
+      );
+
+      const view = page.getByTestId(`gov-vote-view-${callbackProposalId.toString()}`);
+      await expect(view).toHaveText('查看记录');
+      await view.click();
+      await expect(page.getByTestId('gov-vote-detail-proposal')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('gov-vote-detail-proposal-title')).toHaveText(callbackTitle);
+      await expect(page.getByTestId('gov-vote-detail-executor-mode')).toHaveText(
+        '这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。',
+      );
+      await expect(page.getByTestId('gov-vote-detail-quota')).toHaveCount(0);
+      await expect(page.getByTestId('gov-vote-detail-quick')).toHaveCount(0);
+      await expect(page.getByTestId('gov-vote-detail-amount')).toHaveCount(0);
+      await expect(page.getByTestId('gov-vote-detail-submit')).toHaveCount(0);
+
+      await captureState(
+        page,
+        'gov-core-callback-list',
+        '/vote',
+        async (target) => {
+          const capturedRow = target.getByTestId(
+            `gov-vote-proposal-${callbackProposalId.toString()}`,
+          );
+          await expect(capturedRow).toContainText(callbackTitle, { timeout: 30_000 });
+          await expect(
+            target.getByTestId(`gov-vote-proposal-executor-${callbackProposalId.toString()}`),
+          ).toHaveText('这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。');
+          await expect(
+            target.getByTestId(`gov-vote-open-${callbackProposalId.toString()}`),
+          ).toHaveCount(0);
+        },
+        `gov-vote-proposal-${callbackProposalId.toString()}`,
+      );
+
+      await captureState(
+        page,
+        'gov-core-callback-detail',
+        `/vote/${callbackProposalId.toString()}`,
+        async (target) => {
+          await expect(target.getByTestId('gov-vote-detail-proposal-title')).toHaveText(
+            callbackTitle,
+            { timeout: 30_000 },
+          );
+          await expect(target.getByTestId('gov-vote-detail-executor-mode')).toHaveText(
+            '这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。',
+          );
+          await expect(target.getByTestId('gov-vote-detail-quota')).toHaveCount(0);
+          await expect(target.getByTestId('gov-vote-detail-quick')).toHaveCount(0);
+          await expect(target.getByTestId('gov-vote-detail-amount')).toHaveCount(0);
+          await expect(target.getByTestId('gov-vote-detail-submit')).toHaveCount(0);
+        },
+        'gov-vote-detail-proposal',
+      );
+    } finally {
+      try {
+        await revertChain(snapshot);
+      } finally {
+        if (miningSuspended) await restoreMining();
+      }
     }
   });
 

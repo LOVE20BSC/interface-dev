@@ -57,26 +57,30 @@
     },
     "action": {
       "kind": "commit",
-      "commit": "7a7f2a3dca7c9ba5eccfb31a780e5cff67e3fb5e",
+      "commit": "6f7259a9349c508ddf340f9aaed30114e0869f23",
       "abis": {
         "LpExecutor": {
-          "entries": 63,
-          "sha256": "ac9cec3272afaf6cc5598c24e8a0cd19fdb4e8bcbda825bf5c49a81efaefbbd9"
+          "entries": 64,
+          "sha256": "22db1ab7489a9a63566c7fbbf798477b1d2dd8dc9187dfcb66999451ae408499"
         },
         "GroupActionExecutor": {
-          "entries": 191,
-          "sha256": "0dafa4b88bdce7d789603d0526f184f5e217007a194730d4e0ecdf58622f6228"
+          "entries": 192,
+          "sha256": "a4f5b071e21006a54a08a862c5aed21255b29ab5e23ea205fa5a2666b2c7fa7d"
         },
         "GroupServiceExecutor": {
-          "entries": 104,
-          "sha256": "8bfd196e2e5ae2f71aab321c99f4b107145fa38a251464f194d9c5598a1eddfe"
+          "entries": 105,
+          "sha256": "1f742bed70dc8b113dab45e75413730f30b91abbcf602b12225f17f867f394e0"
         }
       }
     },
     "group-chat": {
       "kind": "commit",
-      "commit": "bd7f1d62924fd239d0468ea1871362027832b771",
+      "commit": "25bf03cef97304fddbe3257782c76f6744a9dd93",
       "abis": {
+        "GroupActionChatManager": {
+          "entries": 32,
+          "sha256": "151bed2dfc25b082be83166b3ad7e4b872593feeff7f1b155c1c615253a1cada"
+        },
         "GroupChat": {
           "entries": 67,
           "sha256": "82003b475605626172c9ac6132abf777acab2096704aec62db569efb762516d2"
@@ -108,7 +112,7 @@
     },
     "anvil": {
       "kind": "commit",
-      "commit": "7729bdab1edacfc58c0018b9da3cf0b7e5b2bba5",
+      "commit": "bec04f8d9cf41b9d07ae8f6073d96bb1c2c195f5",
       "abis": {
         "WETH9": {
           "entries": 16,

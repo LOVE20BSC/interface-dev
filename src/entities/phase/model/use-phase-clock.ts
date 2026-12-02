@@ -75,7 +75,10 @@ export function usePhaseClock(options: PhaseClockOptions = {}): PhaseClock {
   if (phase === undefined) {
     return { status: 'unconfigured', currentPhase: undefined, secondsPerPhase: undefined, refetch };
   }
-  if (currentRead.isError) {
+  if (
+    currentRead.isError ||
+    (currentRead.data === undefined && currentRead.fetchStatus === 'paused')
+  ) {
     return { status: 'error', currentPhase: undefined, secondsPerPhase: undefined, refetch };
   }
   if (currentRead.data === undefined) {

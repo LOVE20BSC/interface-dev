@@ -17,6 +17,7 @@ export interface ProposalRewardBurnedEvent {
 
 export function parseProposalRewardBurned(
   receipt: TransactionReceipt,
+  mintAddress: HexAddress,
   tokenAddress: HexAddress,
   round: bigint,
   proposalId: bigint,
@@ -27,6 +28,7 @@ export function parseProposalRewardBurned(
     logs: receipt.logs,
   });
   for (const log of logs) {
+    if (!isSameAddress(log.address, mintAddress)) continue;
     if (!isSameAddress(log.args.tokenAddress, tokenAddress)) continue;
     if (log.args.round !== round) continue;
     if (log.args.proposalId !== proposalId) continue;

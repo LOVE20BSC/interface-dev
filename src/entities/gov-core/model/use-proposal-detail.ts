@@ -2,6 +2,7 @@ import { useReadContract } from 'wagmi';
 import { mintAbi, stakeAbi, submitAbi, voteAbi } from '@/config/abis';
 import { CONTRACT_ERROR_CATALOG } from '@/config/errors.generated';
 import { configuredAddress, type HexAddress } from '@/config/networks';
+import { isNoCallbackExecutorMode } from '@/domain/gov-core';
 import { extractRevertData } from '@/shared/lib/errors';
 import { useProposalVotes } from './use-proposal-votes';
 
@@ -10,7 +11,8 @@ import { useProposalVotes } from './use-proposal-votes';
  *
  * 提案正文与本轮推举状态决定能否投票。票数与激励数据可以独立重试。
  */
-export type ProposalDetailStatus = 'unconfigured' | 'loading' | 'error' | 'not-found' | 'ready';
+export type ProposalDetailStatus =
+  'unconfigured' | 'loading' | 'paused' | 'error' | 'not-found' | 'ready';
 
 /**
  * `Submit.proposalInfosByProposalIds` 对不存在的提案直接 revert `ProposalNotFound`
@@ -55,7 +57,7 @@ export interface ProposalDetail {
   readonly roundGovPower: bigint | undefined;
   /** 提案激励门槛比例（`Mint.PROPOSAL_REWARD_MIN_VOTE_RATIO`，1e18 定点）。 */
   readonly minVoteRatio: bigint | undefined;
-  readonly votesStatus: 'loading' | 'error' | 'ready';
+  readonly votesStatus: 'loading' | 'paused' | 'error' | 'ready';
   readonly refetchVotes: () => void;
   readonly refetch: () => void;
 }
@@ -152,20 +154,32 @@ export function useProposalDetail(
     return empty(proposalId ?? 0n, 'unconfigured', refetch);
   }
   if (proposalId === undefined) return empty(0n, 'unconfigured', refetch);
+  if (info.data === undefined && info.fetchStatus === 'paused') {
+    return empty(proposalId, 'paused', refetch);
+  }
   if (info.isError) {
     // `ProposalNotFound` 是「这个提案不存在」（错误链接/编号越界），不是读失败：
     // 给 not-found 卡（无重试按钮），其余错误仍走通用 error + 重试。
     return empty(proposalId, isProposalNotFoundRevert(info.error) ? 'not-found' : 'error', refetch);
   }
-  if (submitterEnabled && submitter.isError) {
-    return empty(proposalId, 'error', refetch);
-  }
-  if (info.isPending || !submitterEnabled || submitter.isPending) {
+  if (info.isPending || info.data === undefined) {
     return empty(proposalId, 'loading', refetch);
   }
-
   const entry = info.data?.[0];
   if (entry === undefined) return empty(proposalId, 'not-found', refetch);
+  const executorMode = Number(entry.body.executorMode);
+  const requiresSubmitter = isNoCallbackExecutorMode(executorMode);
+  if (requiresSubmitter) {
+    if (submitterEnabled && submitter.data === undefined && submitter.fetchStatus === 'paused') {
+      return empty(proposalId, 'paused', refetch);
+    }
+    if (submitterEnabled && submitter.isError) {
+      return empty(proposalId, 'error', refetch);
+    }
+    if (!submitterEnabled || submitter.isPending) {
+      return empty(proposalId, 'loading', refetch);
+    }
+  }
 
   const proposalVotes = votes.byId.get(proposalId);
   const votesFailed =
@@ -178,6 +192,15 @@ export function useProposalDetail(
     (roundEnabled && roundVotes.isPending) ||
     (govPowerEnabled && roundGovPower.isPending) ||
     (mintAddress !== undefined && minVoteRatio.isPending);
+  const votesPaused =
+    votes.status === 'paused' ||
+    (roundEnabled && roundVotes.data === undefined && roundVotes.fetchStatus === 'paused') ||
+    (govPowerEnabled &&
+      roundGovPower.data === undefined &&
+      roundGovPower.fetchStatus === 'paused') ||
+    (mintAddress !== undefined &&
+      minVoteRatio.data === undefined &&
+      minVoteRatio.fetchStatus === 'paused');
   return {
     proposalId,
     status: 'ready',
@@ -185,14 +208,20 @@ export function useProposalDetail(
     title: entry.body.title,
     details: entry.body.details,
     executor: entry.body.executor,
-    executorMode: Number(entry.body.executorMode),
+    executorMode,
     mine: proposalVotes?.mine,
     total: proposalVotes?.total,
     submitterId: submitter.data,
     roundTotalVotes: roundVotes.isError ? undefined : roundVotes.data,
     roundGovPower: roundGovPower.isError ? undefined : roundGovPower.data,
     minVoteRatio: minVoteRatio.isError ? undefined : minVoteRatio.data,
-    votesStatus: votesFailed ? 'error' : votesLoading ? 'loading' : 'ready',
+    votesStatus: votesFailed
+      ? 'error'
+      : votesPaused
+        ? 'paused'
+        : votesLoading
+          ? 'loading'
+          : 'ready',
     refetchVotes,
     refetch,
   };

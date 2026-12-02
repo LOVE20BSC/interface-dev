@@ -66,8 +66,8 @@ export function useCommunityToken(symbol: string): CommunityToken {
   });
 
   const refetch = () => {
-    lookup.refetch();
-    metadataRead.refetch();
+    if (!useDefault && launchAddress !== undefined) void lookup.refetch();
+    if (metadataContracts.length > 0) void metadataRead.refetch();
   };
 
   const results = metadataRead.data;

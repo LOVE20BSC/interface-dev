@@ -2,11 +2,13 @@
 // 治理·core 合约线（三线校验 §2：推举 → 投票 → 推进阶段 → 铸造治理激励 → 提案激励结算/销毁）
 //
 //   node scripts/verify/gov-core-contract.mjs [--rpc http://127.0.0.1:8566]
+//   node scripts/verify/gov-core-contract.mjs --offline
 //
 // 链：**只连专用验证链**，默认 http://127.0.0.1:8566（`cd ../anvil && make bootstrap PORT=8566`
 // 起的那条；`--rpc` / `VERIFY_RPC` 可覆盖）。
-// **禁止 8545（人工链）与 8555（e2e 套件链）**：这两个端口在启动时直接被拒绝（见
+// **禁止 8545（人工链）、8555（e2e 套件链）与 8557（宿主保留链）**：这些端口在启动时直接被拒绝（见
 // `assertDedicatedChain`），任何交易与非只读 RPC 只会打到 --rpc 指向的链。
+// `--offline` 不连接任何链，只用同一份 Anvil ABI 编码关键调用并核对事件字段。
 //
 // 口径：期望值全部由「链上读回的读数 + core/src/{Submit,Vote,Mint}.sol 的整数公式」在脚本里
 // 现算（`Math.mulDiv` 即 floor；推举门槛/提案门槛是 `Math.Rounding.Ceil`，逐式照合约），
@@ -19,9 +21,8 @@
 // 状态卫生：两个用例组各包一次 snapshot/revert，跑完链上状态与跑前逐 wei 相同；采矿模式
 // （automine / interval mining）在 finally 里恢复原值。退出码非 0 = 失败。
 
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   createTestClient,
   decodeErrorResult,
@@ -59,9 +60,10 @@ function fail(message) {
   throw new FatalError(message);
 }
 
-function loadJson(file, what) {
+async function loadJson(file, what) {
   try {
-    return JSON.parse(readFileSync(file, 'utf8'));
+    const imported = await import(pathToFileURL(file).href, { with: { type: 'json' } });
+    return imported.default;
   } catch (error) {
     die(
       `读不到${what}（${file}）：${error instanceof Error ? error.message : error}\n` +
@@ -81,9 +83,16 @@ function parseArgs(argv) {
     } else if (arg.startsWith('--rpc=')) {
       options.rpc = arg.slice('--rpc='.length);
     } else if (arg === '--help' || arg === '-h') {
-      console.log('用法: node scripts/verify/gov-core-contract.mjs [--rpc http://127.0.0.1:8566]');
-      console.log('  专用验证链默认 8566；8545（人工链）/ 8555（e2e 链）会被拒绝。');
+      console.log(
+        '用法: node scripts/verify/gov-core-contract.mjs [--rpc http://127.0.0.1:8566 | --offline]',
+      );
+      console.log(
+        '  专用验证链默认 8566；8545（人工链）/ 8555（e2e 链）/ 8557（宿主保留链）会被拒绝。',
+      );
+      console.log('  --offline 只校验 Anvil ABI 编码与事件字段，不连接 RPC。');
       process.exit(0);
+    } else if (arg === '--offline') {
+      options.offline = true;
     } else {
       die(`未知参数 ${arg}（--help 看用法）`);
     }
@@ -111,15 +120,24 @@ function assertDedicatedChain(rpcUrl) {
         '  专用验证链：cd ../anvil && make bootstrap PORT=8566，然后 --rpc http://127.0.0.1:8566。',
     );
   }
+  if (port === '8557') {
+    die(
+      '拒绝在 8557 上运行：8557 是宿主环境保留链，自动化脚本不得连接。\n' +
+        '  专用验证链：cd ../anvil && make bootstrap PORT=8566，然后 --rpc http://127.0.0.1:8566。',
+    );
+  }
   return port;
 }
 
 const args = parseArgs(process.argv.slice(2));
 const RPC = (args.rpc ?? process.env.VERIFY_RPC ?? DEFAULT_RPC).replace(/\/+$/, '');
 const port = assertDedicatedChain(RPC);
+const OFFLINE_EXPORT_DIR = fileURLToPath(new URL('../../../anvil/export/', import.meta.url));
 const EXPORT_DIR = resolve(
   process.env.ANVIL_EXPORT_DIR ??
-    fileURLToPath(new URL(`../../../anvil/.anvil/${port}/export/`, import.meta.url)),
+    (args.offline
+      ? OFFLINE_EXPORT_DIR
+      : fileURLToPath(new URL(`../../../anvil/.anvil/${port}/export/`, import.meta.url))),
 );
 const NETWORK_FILE = resolve(EXPORT_DIR, 'deployments/anvil31337_dev.json');
 const ABI_DIR = resolve(EXPORT_DIR, 'abis');
@@ -136,13 +154,15 @@ const ABI_FILES = {
   WETH9: 'WETH9.json',
 };
 const ABIS = Object.fromEntries(
-  Object.entries(ABI_FILES).map(([name, file]) => [
-    name,
-    loadJson(resolve(ABI_DIR, file), ` ABI（${file}）`),
-  ]),
+  await Promise.all(
+    Object.entries(ABI_FILES).map(async ([name, file]) => [
+      name,
+      await loadJson(resolve(ABI_DIR, file), ` ABI（${file}）`),
+    ]),
+  ),
 );
 
-const network = loadJson(NETWORK_FILE, '部署地址簿');
+const network = await loadJson(NETWORK_FILE, '部署地址簿');
 const addresses = network?.addresses ?? {};
 const params = network?.coreParams ?? {};
 
@@ -191,7 +211,7 @@ const MEMBER5_TOKEN_IN = 1000000000000000000000n; // 成员5 流动性质押 100
 const MEMBER5_PARENT_IN = 1000000000000000000000n; // 成员5 先 deposit 1e18 TestWETH，池子只采用一半
 const MEMBER5_PHASES = 10n; // 成员5 承诺解锁期（与 gov-stake C1 同路径）
 
-const PROPOSAL_TARGET = CONTRACTS.token.address; // targetMode = 0（NoCallback），target 只要非 0
+const PROPOSAL_EXECUTOR = CONTRACTS.token.address; // NoCallback 允许 EOA；executor 只要非 0
 
 const client = createTestClient({ mode: 'anvil', transport: http(RPC) }).extend(publicActions);
 
@@ -408,10 +428,143 @@ function proposalBody(tag) {
   return {
     title: `gov-core contract line ${tag}`,
     details: `three-line verification (contract) ${tag}`,
-    target: PROPOSAL_TARGET,
-    targetMode: 0, // TargetMode.NoCallback
+    executor: PROPOSAL_EXECUTOR,
+    executorMode: 0, // ExecutorMode.NoCallback
     creationData: '0x',
   };
+}
+
+const OFFLINE_EVENT_FIELDS = {
+  Submit: {
+    ProposalCreated: [
+      'tokenAddress',
+      'proposalId',
+      'authorId',
+      'executor',
+      'executorMode',
+      'creationData',
+      'title',
+      'details',
+    ],
+    ProposalSubmitted: ['tokenAddress', 'round', 'submitterId', 'proposalId'],
+  },
+  Vote: {
+    VoteCast: [
+      'tokenAddress',
+      'round',
+      'voterId',
+      'proposalId',
+      'voteAmount',
+      'voteAmountTotal',
+      'totalVoteAmount',
+      'voterBoost',
+      'totalVoterBoost',
+    ],
+  },
+  Mint: {
+    RoundRewardReserved: [
+      'tokenAddress',
+      'round',
+      'govReward',
+      'proposalReward',
+      'totalRewardReserved',
+    ],
+    GovRewardMinted: [
+      'tokenAddress',
+      'round',
+      'memberId',
+      'voteReward',
+      'boostReward',
+      'totalRewardMinted',
+    ],
+    ProposalRewardBurned: ['tokenAddress', 'round', 'proposalId', 'amount', 'totalRewardBurned'],
+    RewardBurned: ['tokenAddress', 'round', 'amount', 'totalRewardBurned', 'reason'],
+  },
+};
+
+const OFFLINE_ERROR_NAMES = {
+  Submit: ['MemberAlreadySubmitted', 'CallbackExecutorNotContract', 'ZeroExecutorAddress'],
+  Vote: ['VoteLimitExceeded'],
+  Mint: ['MemberRewardAlreadyMinted', 'NotProposalExecutor', 'ZeroRecipientAddress'],
+};
+
+const OFFLINE_FUNCTION_NAMES = {
+  Submit: ['submitNewProposal', 'canSubmit', 'SUBMIT_MIN_RATIO'],
+  Vote: ['vote', 'maxVoteAmount', 'totalVoteAmount', 'totalVoterBoost'],
+  Mint: ['mintGovReward', 'mintProposalReward', 'burnProposalReward'],
+  Stake: ['stakeLiquidity', 'govPower', 'totalGovPower'],
+};
+
+/**
+ * Offline contract-line preflight. It exercises the same helpers as the live flow against the
+ * selected Anvil export, so renamed tuple members or events fail without an RPC or transaction.
+ */
+function validateOfflineAbi() {
+  const calls = [
+    [
+      'Submit',
+      'submitNewProposal',
+      [CONTRACTS.token.address, MEMBER, proposalBody('offline'), '0x'],
+    ],
+    ['Vote', 'vote', [CONTRACTS.token.address, MEMBER, [1n], [VOTE_AMOUNT], []]],
+    ['Mint', 'mintGovReward', [CONTRACTS.token.address, 1n, MEMBER, ACCOUNT_0]],
+    ['Mint', 'mintProposalReward', [CONTRACTS.token.address, 1n, 1n, ACCOUNT_0]],
+    [
+      'Stake',
+      'stakeLiquidity',
+      [
+        CONTRACTS.token.address,
+        MEMBER5_TOKEN_IN,
+        MEMBER5_PARENT_IN,
+        MEMBER5_PHASES,
+        MEMBER_5,
+        DEADLINE,
+      ],
+    ],
+  ];
+
+  for (const [abiName, functionName, callArgs] of calls) {
+    encodeCall(abiName, functionName, callArgs);
+    note(`[offline] encoded ${abiName}.${functionName}`);
+  }
+
+  for (const [abiName, events] of Object.entries(OFFLINE_EVENT_FIELDS)) {
+    const abi = ABIS[abiName];
+    for (const [eventName, expectedFields] of Object.entries(events)) {
+      const event = abi.find((entry) => entry.type === 'event' && entry.name === eventName);
+      if (event === undefined) fail(`ABI 里没有事件 ${abiName}.${eventName}（ABI 文件过期？）`);
+      const actualFields = event.inputs.map((input) => input.name);
+      if (actualFields.join(',') !== expectedFields.join(',')) {
+        fail(
+          `${abiName}.${eventName} 字段已变化：expected=${expectedFields.join(',')} ` +
+            `actual=${actualFields.join(',')}`,
+        );
+      }
+      note(`[offline] verified ${abiName}.${eventName}(${actualFields.join(',')})`);
+    }
+  }
+
+  for (const [abiName, functionNames] of Object.entries(OFFLINE_FUNCTION_NAMES)) {
+    const abi = ABIS[abiName];
+    for (const functionName of functionNames) {
+      if (!abi.some((entry) => entry.type === 'function' && entry.name === functionName)) {
+        fail(`ABI 里没有函数 ${abiName}.${functionName}（ABI 文件过期或字段已改名？）`);
+      }
+      note(`[offline] verified ${abiName}.${functionName}`);
+    }
+  }
+
+  for (const [abiName, errorNames] of Object.entries(OFFLINE_ERROR_NAMES)) {
+    const abi = ABIS[abiName];
+    for (const errorName of errorNames) {
+      if (!abi.some((entry) => entry.type === 'error' && entry.name === errorName)) {
+        fail(`ABI 里没有错误 ${abiName}.${errorName}（ABI 文件过期或错误已改名？）`);
+      }
+      note(`[offline] verified error ${abiName}.${errorName}`);
+    }
+  }
+
+  console.log('[gov-core-contract] offline ABI preflight PASS');
 }
 
 /** 交易的「本轮不变」守卫：阶段长度可被 `Phase.sync()` 调整，跨轮会让后续断言失去意义。 */
@@ -694,11 +847,15 @@ async function runGovFlow() {
   )[0];
   check('§2 ProposalCreated.authorId = 1', MEMBER, submitEvent.args.authorId);
   check(
-    '§2 ProposalCreated.target = 传入 target',
-    PROPOSAL_TARGET.toLowerCase(),
-    String(submitEvent.args.target).toLowerCase(),
+    '§2 ProposalCreated.executor = 传入 executor',
+    PROPOSAL_EXECUTOR.toLowerCase(),
+    String(submitEvent.args.executor).toLowerCase(),
   );
-  check('§2 ProposalCreated.targetMode = 0（NoCallback）', 0, Number(submitEvent.args.targetMode));
+  check(
+    '§2 ProposalCreated.executorMode = 0（NoCallback）',
+    0,
+    Number(submitEvent.args.executorMode),
+  );
   check('§2 ProposalCreated.creationData = 0x', '0x', submitEvent.args.creationData);
   // 同一身份同一轮再推举一次必须 revert：只走 eth_call，不发第二笔真交易
   await expectRevert(
@@ -1449,6 +1606,11 @@ async function runProposalRewardFlow() {
 // ─── 6. main ────────────────────────────────────────────────────────────────────
 
 async function main() {
+  if (args.offline) {
+    validateOfflineAbi();
+    return;
+  }
+
   // ── §0 链可用性 / 地址 / 代码 / 身份 ──
   let chainId;
   try {

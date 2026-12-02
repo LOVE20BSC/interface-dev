@@ -19,7 +19,10 @@ import {
   proposalRewardRowView,
   type ProposalRewardTone,
 } from '../lib/proposal-reward-row';
-import type { ProposalRewardWrite } from '../model/use-proposal-reward-write';
+import type {
+  ProposalRewardConfirmedBurn,
+  ProposalRewardWrite,
+} from '../model/use-proposal-reward-write';
 
 const TONE_CLASS: Readonly<Record<ProposalRewardTone, string>> = {
   neutral: 'text-muted',
@@ -39,11 +42,18 @@ export interface ProposalRewardPanelProps {
   readonly round: bigint | undefined;
   /** 最近一个已结束的轮次（`currentPhase - 1`），上界。 */
   readonly newestRound: bigint | undefined;
+  readonly page: number;
+  readonly totalPages: number | undefined;
+  readonly pageCorrectionPending: boolean;
+  readonly pageCorrectionPaused: boolean;
+  readonly phaseReadFailed: boolean;
+  readonly noSettledRound?: boolean;
   readonly proposals: RoundProposals;
   readonly rewards: ProposalRewards;
   readonly write: ProposalRewardWrite;
   readonly onPrev: () => void;
   readonly onNext: () => void;
+  readonly onProposalPageChange: (page: number) => void;
   readonly onRefetch: () => void;
 }
 
@@ -51,10 +61,11 @@ export interface ProposalRewardPanelProps {
  * 提案激励结算面板：轮次选择 → 汇总 → 逐提案结算表 → 销毁回执。
  *
  * 交互口径（UX spec §4 / 规范 §6.6.1）：
- * - 一页只有一个写操作：销毁在途时所有按钮禁用，并在选择器下方写明当前阶段；
+ * - 一页只有一个写操作：销毁在途时所有写按钮禁用，只读分页保持可用，并在选择器下方写明当前阶段；
  * - 达标提案不给铸造按钮（`onlyProposalExecutor`，core 覆盖范围内铸不了），只写
  *   `eligibleHint`；票数 0 的提案不给销毁按钮（合约静默无操作），只写 `noVoteHint`；
  * - Callback 与未知执行模式只保留票数和结算状态，不提供通用销毁入口；
+ * - 提案表每页 20 条，底部沿用「上一页 / 第 N / M 页 / 下一页」；切换轮次回到第一页；
  * - 数字走 `format.*`，未知值渲染「—」；回执金额只来自回执里的 `ProposalRewardBurned`。
  */
 export function ProposalRewardPanel({
@@ -64,11 +75,18 @@ export function ProposalRewardPanel({
   decimals,
   round,
   newestRound,
+  page,
+  totalPages,
+  pageCorrectionPending,
+  pageCorrectionPaused,
+  phaseReadFailed,
+  noSettledRound = false,
   proposals,
   rewards,
   write,
   onPrev,
   onNext,
+  onProposalPageChange,
   onRefetch,
 }: ProposalRewardPanelProps) {
   const busy = write.stage !== 'idle';
@@ -86,13 +104,30 @@ export function ProposalRewardPanel({
   const canNext = !busy && round !== undefined && newestRound !== undefined && round < newestRound;
 
   const reading =
-    round === undefined || proposals.status === 'loading' || rewards.status === 'loading';
+    !phaseReadFailed &&
+    !noSettledRound &&
+    (round === undefined ||
+      (pageCorrectionPending && !pageCorrectionPaused) ||
+      proposals.status === 'loading' ||
+      (proposals.isFetching && proposals.items.length === 0) ||
+      rewards.status === 'loading');
   const failed =
+    !phaseReadFailed &&
+    !noSettledRound &&
     !reading &&
+    !pageCorrectionPaused &&
     (proposals.status === 'error' ||
+      proposals.status === 'paused' ||
       rewards.status === 'error' ||
+      rewards.status === 'paused' ||
       proposals.items.length !== rewards.rows.length);
-  const empty = !reading && !failed && proposals.items.length === 0;
+  const empty =
+    !phaseReadFailed &&
+    !noSettledRound &&
+    !reading &&
+    !failed &&
+    !pageCorrectionPaused &&
+    proposals.items.length === 0;
 
   const proposalMeta = new Map(
     proposals.items.map(
@@ -103,49 +138,74 @@ export function ProposalRewardPanel({
     rewards.totalVoteAmount !== undefined && rewards.minVoteRatio !== undefined
       ? minProposalVoteAmount(rewards.totalVoteAmount, rewards.minVoteRatio)
       : rewards.rows[0]?.minVoteAmount;
+  const activeRows =
+    round === undefined ? [] : rewards.rows.map((row) => ({ row, activeRound: round }));
 
   const burn = (proposalId: bigint): void => {
     if (round === undefined) return;
-    write.submit({ mintAddress, tokenAddress, round, proposalId });
+    write.submit({ mintAddress, tokenAddress, round, proposalId, symbol, decimals });
   };
 
   return (
     <div className="space-y-4">
-      <Card>
-        <div className="flex items-center justify-between gap-3">
+      {phaseReadFailed ? (
+        <Card data-testid="gov-proposal-rewards-clock-error">
+          <CardTitle role="alert">{copy.gov.proposalRewards.phaseReadFailed}</CardTitle>
           <Button
             type="button"
             variant="secondary"
-            size="icon"
-            aria-label={prevLabel}
-            data-testid="gov-proposal-rewards-prev"
-            disabled={!canPrev}
-            onClick={onPrev}
+            size="md"
+            className="mt-3"
+            data-testid="gov-proposal-rewards-clock-retry"
+            onClick={onRefetch}
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {copy.gov.proposalRewards.retry}
           </Button>
-          <div className="min-w-0 text-center">
-            <p className="text-xs text-muted">{copy.gov.proposalRewards.roundHint}</p>
-            <p
-              className="mt-1 text-sm font-semibold text-foreground"
-              data-testid="gov-proposal-rewards-round"
+        </Card>
+      ) : noSettledRound ? (
+        <Card data-testid="gov-proposal-rewards-not-started">
+          <CardTitle>{copy.gov.proposalRewards.notStartedTitle}</CardTitle>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            {copy.gov.proposalRewards.notStartedBody}
+          </p>
+        </Card>
+      ) : (
+        <Card>
+          <div className="flex items-center justify-between gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              aria-label={prevLabel}
+              data-testid="gov-proposal-rewards-prev"
+              disabled={!canPrev}
+              onClick={onPrev}
             >
-              {roundText}
-            </p>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <div className="min-w-0 text-center">
+              <p className="text-xs text-muted">{copy.gov.proposalRewards.roundHint}</p>
+              <p
+                className="mt-1 text-sm font-semibold text-foreground"
+                data-testid="gov-proposal-rewards-round"
+              >
+                {roundText}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              aria-label={nextLabel}
+              data-testid="gov-proposal-rewards-next"
+              disabled={!canNext}
+              onClick={onNext}
+            >
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            aria-label={nextLabel}
-            data-testid="gov-proposal-rewards-next"
-            disabled={!canNext}
-            onClick={onNext}
-          >
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </Card>
+        </Card>
+      )}
 
       {busy ? (
         <p className="text-xs leading-5 text-muted" data-testid="gov-proposal-rewards-busy">
@@ -155,7 +215,21 @@ export function ProposalRewardPanel({
         </p>
       ) : null}
 
-      {reading ? (
+      {phaseReadFailed || noSettledRound ? null : pageCorrectionPaused ? (
+        <Card data-testid="gov-proposal-rewards-page-correction-error">
+          <CardTitle role="alert">{copy.gov.proposalRewards.readFailed}</CardTitle>
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            className="mt-3"
+            data-testid="gov-proposal-rewards-page-correction-retry"
+            onClick={onRefetch}
+          >
+            {copy.gov.proposalRewards.retry}
+          </Button>
+        </Card>
+      ) : reading ? (
         <div className="space-y-3" data-testid="gov-proposal-rewards-loading" aria-busy="true">
           <span className="sr-only" role="status">
             {copy.gov.proposalRewards.loading}
@@ -164,12 +238,28 @@ export function ProposalRewardPanel({
           <Skeleton className="h-48 w-full" />
         </div>
       ) : failed ? (
-        <Card data-testid="gov-proposal-rewards-read-error">
-          <CardTitle role="alert">{copy.gov.proposalRewards.readFailed}</CardTitle>
-          <Button type="button" variant="secondary" size="md" className="mt-3" onClick={onRefetch}>
-            {copy.gov.proposalRewards.retry}
-          </Button>
-        </Card>
+        <>
+          <Card data-testid="gov-proposal-rewards-read-error">
+            <CardTitle role="alert">{copy.gov.proposalRewards.readFailed}</CardTitle>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="mt-3"
+              data-testid="gov-proposal-rewards-read-retry"
+              onClick={onRefetch}
+            >
+              {copy.gov.proposalRewards.retry}
+            </Button>
+          </Card>
+          {page > 1 ? (
+            <ProposalRewardsPagination
+              page={page}
+              totalPages={totalPages}
+              onChange={onProposalPageChange}
+            />
+          ) : null}
+        </>
       ) : (
         <>
           <Card data-testid="gov-proposal-rewards-summary">
@@ -213,38 +303,60 @@ export function ProposalRewardPanel({
               </p>
             </div>
           ) : (
-            <div
-              className="overflow-hidden rounded-2xl border border-line bg-surface"
-              data-testid="gov-proposal-rewards-list"
-            >
+            <>
               <div
-                className={cn(
-                  COLUMNS,
-                  'items-center bg-elevated px-3 py-1.5 text-[11px] font-medium text-muted',
-                )}
+                className="overflow-hidden rounded-2xl border border-line bg-surface"
+                data-testid="gov-proposal-rewards-list"
               >
-                <span>{copy.gov.proposalRewards.tableProposal}</span>
-                <span className="text-right">{copy.gov.proposalRewards.tableVotes}</span>
-                <span className="text-right">{copy.gov.proposalRewards.tableAmount}</span>
-                <span className="text-right">{copy.gov.proposalRewards.tableStatus}</span>
+                <div
+                  className={cn(
+                    COLUMNS,
+                    'items-center bg-elevated px-3 py-1.5 text-[11px] font-medium text-muted',
+                  )}
+                >
+                  <span>{copy.gov.proposalRewards.tableProposal}</span>
+                  <span className="text-right">{copy.gov.proposalRewards.tableVotes}</span>
+                  <span className="text-right">{copy.gov.proposalRewards.tableAmount}</span>
+                  <span className="text-right">{copy.gov.proposalRewards.tableStatus}</span>
+                </div>
+                <ul className="divide-y divide-line">
+                  {activeRows.map(({ row, activeRound }) => (
+                    <ProposalRewardRowItem
+                      key={row.proposalId.toString()}
+                      row={row}
+                      title={proposalMeta.get(row.proposalId)?.title ?? copy.common.unknown}
+                      executorMode={proposalMeta.get(row.proposalId)?.executorMode}
+                      pool={rewards.roundPool}
+                      totalVoteAmount={rewards.totalVoteAmount}
+                      decimals={decimals}
+                      burning={
+                        busy &&
+                        write.activeBurn !== null &&
+                        write.activeBurn.tokenAddress.toLowerCase() ===
+                          tokenAddress.toLowerCase() &&
+                        write.activeBurn.round === round &&
+                        write.activeBurn.proposalId === row.proposalId
+                      }
+                      disabled={busy}
+                      confirmedBurn={write.getConfirmedBurn({
+                        mintAddress,
+                        tokenAddress,
+                        round: activeRound,
+                        proposalId: row.proposalId,
+                      })}
+                      onBurn={burn}
+                      onRetry={onRefetch}
+                    />
+                  ))}
+                </ul>
               </div>
-              <ul className="divide-y divide-line">
-                {rewards.rows.map((row) => (
-                  <ProposalRewardRowItem
-                    key={row.proposalId.toString()}
-                    row={row}
-                    title={proposalMeta.get(row.proposalId)?.title ?? copy.common.unknown}
-                    executorMode={proposalMeta.get(row.proposalId)?.executorMode}
-                    pool={rewards.roundPool}
-                    totalVoteAmount={rewards.totalVoteAmount}
-                    decimals={decimals}
-                    burning={busy && write.activeProposalId === row.proposalId}
-                    disabled={busy}
-                    onBurn={burn}
-                  />
-                ))}
-              </ul>
-            </div>
+
+              <ProposalRewardsPagination
+                page={page}
+                totalPages={totalPages}
+                onChange={onProposalPageChange}
+              />
+            </>
           )}
         </>
       )}
@@ -276,8 +388,8 @@ export function ProposalRewardPanel({
             >
               {copy.gov.proposalRewards.receiptLine(
                 write.receipt.proposalId.toString(),
-                formatTokenAmount(write.receipt.amount, decimals),
-                symbol,
+                formatTokenAmount(write.receipt.amount, write.receipt.decimals),
+                write.receipt.symbol,
               )}
             </p>
           ) : null}
@@ -293,6 +405,47 @@ export function ProposalRewardPanel({
           </Button>
         </div>
       </Sheet>
+    </div>
+  );
+}
+
+function ProposalRewardsPagination({
+  page,
+  totalPages,
+  onChange,
+}: {
+  readonly page: number;
+  readonly totalPages: number | undefined;
+  readonly onChange: (page: number) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        data-testid="gov-proposal-rewards-page-prev"
+        disabled={page <= 1}
+        onClick={() => onChange(page - 1)}
+      >
+        {copy.gov.proposalRewards.pagePrev}
+      </Button>
+      <span className="text-[11px] text-muted" data-testid="gov-proposal-rewards-page">
+        {copy.gov.proposalRewards.pageLabel(
+          page.toString(),
+          totalPages?.toString() ?? copy.common.unknown,
+        )}
+      </span>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        data-testid="gov-proposal-rewards-page-next"
+        disabled={totalPages === undefined || page >= totalPages}
+        onClick={() => onChange(page + 1)}
+      >
+        {copy.gov.proposalRewards.pageNext}
+      </Button>
     </div>
   );
 }
@@ -325,7 +478,9 @@ function ProposalRewardRowItem({
   decimals,
   burning,
   disabled,
+  confirmedBurn,
   onBurn,
+  onRetry,
 }: {
   readonly row: ProposalRewardRow;
   readonly title: string;
@@ -335,10 +490,15 @@ function ProposalRewardRowItem({
   readonly decimals: number | undefined;
   readonly burning: boolean;
   readonly disabled: boolean;
+  readonly confirmedBurn: ProposalRewardConfirmedBurn | undefined;
   readonly onBurn: (proposalId: bigint) => void;
+  readonly onRetry: () => void;
 }) {
-  const view = proposalRewardRowView(row, executorMode);
-  const amount = proposalRewardRowAmount(row, pool, totalVoteAmount);
+  const view = proposalRewardRowView(row, executorMode, confirmedBurn);
+  const amount =
+    confirmedBurn?.amount === null || confirmedBurn === undefined
+      ? proposalRewardRowAmount(row, pool, totalVoteAmount)
+      : confirmedBurn.amount;
   const id = row.proposalId.toString();
   return (
     <li
@@ -377,7 +537,19 @@ function ProposalRewardRowItem({
         >
           {view.hint}
         </p>
-        {view.canBurn ? (
+        {confirmedBurn !== undefined ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            data-testid={`gov-proposal-rewards-reconcile-${id}`}
+            disabled={disabled}
+            onClick={onRetry}
+          >
+            {copy.gov.proposalRewards.reconcileRetry}
+          </Button>
+        ) : view.canBurn ? (
           <div className="mt-2">
             <Button
               type="button"

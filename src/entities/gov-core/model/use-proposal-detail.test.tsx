@@ -35,6 +35,8 @@ interface ReadState {
   readonly error?: unknown;
   readonly isError: boolean;
   readonly isPending: boolean;
+  readonly fetchStatus?: 'idle' | 'fetching' | 'paused';
+  readonly refetch?: ReturnType<typeof vi.fn>;
 }
 
 function readyRead(data: unknown): ReadState {
@@ -64,6 +66,10 @@ function mockReads(states: readonly ReadState[]): void {
 }
 
 function mockVotesReady(): void {
+  mockVotesRead();
+}
+
+function mockVotesRead(overrides: Record<string, unknown> = {}): void {
   readContracts.mockReturnValue({
     data: undefined,
     isError: false,
@@ -71,6 +77,7 @@ function mockVotesReady(): void {
     isLoading: false,
     isFetching: false,
     refetch: vi.fn(),
+    ...overrides,
   } as unknown as ReturnType<typeof useReadContracts>);
 }
 
@@ -107,6 +114,159 @@ describe('isProposalNotFoundRevert', () => {
 });
 
 describe('useProposalDetail — 不存在的提案', () => {
+  it('body read paused without data is retryable instead of an endless skeleton', () => {
+    const retry = vi.fn();
+    mockReads([
+      {
+        isError: false,
+        isPending: true,
+        fetchStatus: 'paused',
+        refetch: retry,
+      },
+    ]);
+    const { result } = renderDetail();
+
+    expect(result.current.status).toBe('paused');
+    result.current.refetch();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('round submitter read paused without data is retryable after the body arrives', () => {
+    const retry = vi.fn();
+    mockReads([
+      readyRead([
+        {
+          head: { author: MEMBER },
+          body: {
+            title: '提案一',
+            details: '正文',
+            executor: TOKEN,
+            executorMode: 0n,
+          },
+        },
+      ]),
+      {
+        isError: false,
+        isPending: true,
+        fetchStatus: 'paused',
+        refetch: retry,
+      },
+    ]);
+    const { result } = renderDetail();
+
+    expect(result.current.status).toBe('paused');
+    result.current.refetch();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a Callback body readable when the write-side submitter read is paused', () => {
+    const submitterRetry = vi.fn();
+    const votesRetry = vi.fn();
+    mockReads([
+      readyRead([
+        {
+          head: { author: MEMBER },
+          body: {
+            title: '回调提案',
+            details: '回调正文',
+            executor: TOKEN,
+            executorMode: 1n,
+          },
+        },
+      ]),
+      {
+        isError: false,
+        isPending: true,
+        fetchStatus: 'paused',
+        refetch: submitterRetry,
+      },
+      readyRead(10n),
+      readyRead(1_000n),
+      readyRead(10n ** 16n),
+    ]);
+    mockVotesRead({
+      isPending: true,
+      isLoading: true,
+      fetchStatus: 'paused',
+      refetch: votesRetry,
+    });
+
+    const { result } = renderDetail();
+
+    expect(result.current.status).toBe('ready');
+    expect(result.current.title).toBe('回调提案');
+    expect(result.current.details).toBe('回调正文');
+    expect(result.current.submitterId).toBeUndefined();
+    expect(result.current.votesStatus).toBe('paused');
+    result.current.refetchVotes();
+    expect(votesRetry).toHaveBeenCalledOnce();
+  });
+
+  it.each([0n, 1n, 2n])(
+    'projects cold-paused detail vote reads as retryable for executor mode %s',
+    (executorMode) => {
+      mockReads([
+        readyRead([
+          {
+            head: { author: MEMBER },
+            body: {
+              title: '提案',
+              details: '正文',
+              executor: TOKEN,
+              executorMode,
+            },
+          },
+        ]),
+        readyRead(MEMBER),
+        readyRead(10n),
+        readyRead(1_000n),
+        readyRead(10n ** 16n),
+      ]);
+      mockVotesRead({
+        isPending: true,
+        isLoading: true,
+        fetchStatus: 'paused',
+      });
+
+      const { result } = renderDetail();
+
+      expect(result.current.status).toBe('ready');
+      expect(result.current.votesStatus).toBe('paused');
+    },
+  );
+
+  it('turns a cold-paused round denominator into a retryable votes section', () => {
+    mockReads([
+      readyRead([
+        {
+          head: { author: MEMBER },
+          body: { title: '提案', details: '正文', executor: TOKEN, executorMode: 0n },
+        },
+      ]),
+      readyRead(MEMBER),
+      {
+        isError: false,
+        isPending: true,
+        fetchStatus: 'paused',
+      },
+      readyRead(1_000n),
+      readyRead(10n ** 16n),
+    ]);
+    mockVotesRead({
+      data: [
+        { status: 'success', result: 0n },
+        { status: 'success', result: 0n },
+      ],
+    });
+
+    const { result } = renderDetail();
+
+    expect(result.current.status).toBe('ready');
+    expect(result.current.votesStatus).toBe('paused');
+    expect(result.current.roundTotalVotes).toBeUndefined();
+    expect(result.current.roundGovPower).toBe(1_000n);
+  });
+
   it('info 读失败是 ProposalNotFound → status=not-found（不是 error）', () => {
     mockReads([errorRead({ cause: { data: `${PROPOSAL_NOT_FOUND_SELECTOR}0000` } })]);
     const { result } = renderDetail();

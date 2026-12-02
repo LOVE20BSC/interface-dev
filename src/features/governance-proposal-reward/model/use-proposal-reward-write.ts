@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { HexAddress } from '@/config/networks';
+import { configuredAddress } from '@/config/networks';
 import { copy } from '@/shared/config/copy-pages';
+import { isSameAddress } from '@/shared/lib/format';
 import type { WriteStage } from '@/shared/lib/write-attempt';
 import type { TxWatch } from '@/shared/model/use-tx-watch';
 import { useWriteAttempt } from '@/shared/model/use-write-attempt';
+import { invalidateProposalRewardReads } from '../lib/proposal-reward-cache';
 import { useProposalRewardWriteAdapter } from './proposal-reward-write-adapter';
 
 /**
@@ -15,22 +19,30 @@ import { useProposalRewardWriteAdapter } from './proposal-reward-write-adapter';
  * - 真正销毁时发 `ProposalRewardBurned`，带本次金额。
  *
  * 所以回执里的数字只从事件取（`lib/proposal-reward-receipt`），拿不到就只显示标题；
- * 页面上的「销毁中…」只按 `activeProposalId` 标在正在提交的那一行。
+ * 页面上的「销毁中…」只按提交时的社区、轮次和提案编号标在源行。
  *
- * 达标提案的激励只能由提案执行地址铸造（`mintProposalReward` 的 `onlyProposalExecutor`），
- * core 覆盖范围内这一页**不给铸造按钮**，只有这一笔写操作。
+ * 达标提案的激励只能由提案执行地址授权铸造，接收方由它调用
+ * `mintProposalReward` 时另行指定；core 覆盖范围内这一页**不给铸造按钮**，只有这一笔写操作。
  *
- * 写链生命周期由 `useWriteAttempt` 纯核持有；这里只投影 `activeProposalId` 与面需要的字段。
+ * 写链生命周期由 `useWriteAttempt` 纯核持有；这里投影提交上下文与页面需要的字段。
  */
-export interface ProposalRewardBurnInput {
+export interface ProposalRewardBurnContext {
   readonly mintAddress: HexAddress;
   readonly tokenAddress: HexAddress;
   readonly round: bigint;
   readonly proposalId: bigint;
+  /** 提交时社区的显示口径，回执不随之后的社区切换变化。 */
+  readonly symbol: string;
+  readonly decimals: number | undefined;
 }
 
-export interface ProposalRewardReceipt {
-  readonly proposalId: bigint;
+export type ProposalRewardBurnInput = ProposalRewardBurnContext;
+export type ProposalRewardBurnScope = Pick<
+  ProposalRewardBurnContext,
+  'mintAddress' | 'tokenAddress' | 'round' | 'proposalId'
+>;
+
+export interface ProposalRewardReceipt extends ProposalRewardBurnContext {
   /** 回执里 `ProposalRewardBurned.amount`；解析不到时为 null（页面不编数字）。 */
   readonly amount: bigint | null;
 }
@@ -40,22 +52,79 @@ export interface ProposalRewardWrite {
   readonly error: string | null;
   readonly watch: TxWatch;
   readonly receipt: ProposalRewardReceipt | null;
-  /** 正在（或最近一次）提交销毁的提案，用来只把那一行显示成「销毁中…」。 */
-  readonly activeProposalId: bigint | null;
+  /** 正在（或最近一次）提交的完整上下文，用来只把源社区的那一行显示成「销毁中…」。 */
+  readonly activeBurn: ProposalRewardBurnContext | null;
+  /** 本页面生命周期内已确认的源行；`null` 表示回执没有 Burned 事件。 */
+  readonly getConfirmedBurn: (
+    scope: ProposalRewardBurnScope,
+  ) => ProposalRewardConfirmedBurn | undefined;
   readonly submit: (input: ProposalRewardBurnInput) => void;
   readonly closeReceipt: () => void;
 }
 
-export function useProposalRewardWrite(onConfirmed: () => void): ProposalRewardWrite {
-  const [activeProposalId, setActiveProposalId] = useState<bigint | null>(null);
+export interface ProposalRewardConfirmedBurn {
+  /** 精确匹配源 Mint 日志的真实金额，包括 `0n`；没有事件时为 `null`。 */
+  readonly amount: bigint | null;
+}
+
+export function useProposalRewardWrite(): ProposalRewardWrite {
+  const [activeBurn, setActiveBurn] = useState<ProposalRewardBurnContext | null>(null);
+  const confirmedBurns = useRef<
+    readonly {
+      readonly scope: ProposalRewardBurnScope;
+      readonly amount: bigint | null;
+    }[]
+  >([]);
+  const queryClient = useQueryClient();
+  const voteAddress = configuredAddress('vote');
+  const invalidatedReceipt = useRef<ProposalRewardReceipt | null>(null);
   const adapter = useProposalRewardWriteAdapter({
     reverted: copy.gov.proposalRewards.revert,
-    onConfirmed,
   });
   const write = useWriteAttempt(adapter);
 
+  useEffect(() => {
+    const receipt = write.receipt;
+    if (receipt === null) {
+      invalidatedReceipt.current = null;
+      return;
+    }
+    if (invalidatedReceipt.current === receipt) return;
+    invalidatedReceipt.current = receipt;
+    const scope: ProposalRewardBurnScope = {
+      mintAddress: receipt.mintAddress,
+      tokenAddress: receipt.tokenAddress,
+      round: receipt.round,
+      proposalId: receipt.proposalId,
+    };
+    if (!confirmedBurns.current.some((entry) => sameBurnScope(entry.scope, scope))) {
+      confirmedBurns.current = [...confirmedBurns.current, { scope, amount: receipt.amount }];
+    }
+    if (voteAddress !== undefined) {
+      void invalidateProposalRewardReads(queryClient, {
+        mintAddress: receipt.mintAddress,
+        voteAddress,
+        tokenAddress: receipt.tokenAddress,
+        round: receipt.round,
+      });
+    }
+  }, [queryClient, voteAddress, write.receipt]);
+
+  const getConfirmedBurn = (
+    scope: ProposalRewardBurnScope,
+  ): ProposalRewardConfirmedBurn | undefined => {
+    const locked = confirmedBurns.current.find((entry) => sameBurnScope(entry.scope, scope));
+    if (locked !== undefined) return { amount: locked.amount };
+    const receipt = write.receipt;
+    if (receipt === null || !sameBurnScope(receipt, scope)) return undefined;
+    return { amount: receipt.amount };
+  };
+  const isBurnBlocked = (scope: ProposalRewardBurnScope): boolean =>
+    getConfirmedBurn(scope) !== undefined;
+
   const submit = (input: ProposalRewardBurnInput): void => {
-    setActiveProposalId(input.proposalId);
+    if (isBurnBlocked(input)) return;
+    setActiveBurn(input);
     void write.run(input);
   };
 
@@ -64,11 +133,21 @@ export function useProposalRewardWrite(onConfirmed: () => void): ProposalRewardW
     error: write.error?.message ?? null,
     watch: write.watch,
     receipt: write.receipt,
-    activeProposalId,
+    activeBurn,
+    getConfirmedBurn,
     submit,
     closeReceipt: () => {
-      setActiveProposalId(null);
+      setActiveBurn(null);
       write.clearReceipt();
     },
   };
+}
+
+function sameBurnScope(left: ProposalRewardBurnScope, right: ProposalRewardBurnScope): boolean {
+  return (
+    isSameAddress(left.mintAddress, right.mintAddress) &&
+    isSameAddress(left.tokenAddress, right.tokenAddress) &&
+    left.round === right.round &&
+    left.proposalId === right.proposalId
+  );
 }

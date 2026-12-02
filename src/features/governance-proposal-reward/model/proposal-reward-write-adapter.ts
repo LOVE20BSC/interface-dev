@@ -16,7 +16,6 @@ import type { ProposalRewardBurnInput, ProposalRewardReceipt } from './use-propo
 export interface ProposalRewardWriteAdapterOptions {
   /** 上链失败 / 回滚时的中文提示（沿用面板 copy，不新增文案）。 */
   readonly reverted: string;
-  readonly onConfirmed: () => void;
 }
 
 export function useProposalRewardWriteAdapter(
@@ -42,14 +41,14 @@ export function useProposalRewardWriteAdapter(
       if (intent === null) return null;
       const burned = parseProposalRewardBurned(
         receipt,
+        intent.mintAddress,
         intent.tokenAddress,
         intent.round,
         intent.proposalId,
       );
       return burned === null
-        ? { proposalId: intent.proposalId, amount: null }
-        : { proposalId: burned.proposalId, amount: burned.amount };
+        ? { ...intent, proposalId: intent.proposalId, amount: null }
+        : { ...intent, proposalId: burned.proposalId, amount: burned.amount };
     },
-    onConfirmed: options.onConfirmed,
   };
 }

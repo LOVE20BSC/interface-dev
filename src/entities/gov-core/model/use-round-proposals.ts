@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useReadContract } from 'wagmi';
 import { submitAbi } from '@/config/abis';
 import { configuredAddress, type HexAddress } from '@/config/networks';
@@ -18,7 +19,8 @@ import { configuredAddress, type HexAddress } from '@/config/networks';
 
 export const ROUND_PROPOSALS_PAGE_SIZE = 20;
 
-export type RoundProposalsStatus = 'unconfigured' | 'loading' | 'error' | 'ready';
+export type RoundProposalsStatus = 'unconfigured' | 'loading' | 'paused' | 'error' | 'ready';
+export type RoundProposalsFetchStatus = 'fetching' | 'paused' | 'idle';
 
 export interface RoundProposal {
   readonly proposalId: bigint;
@@ -34,6 +36,12 @@ export interface RoundProposals {
   readonly status: RoundProposalsStatus;
   readonly items: readonly RoundProposal[];
   readonly total: bigint | undefined;
+  /** `total` 所属 `submitInfos` 读数的更新时间，用于跨 offset 排除旧缓存。 */
+  readonly totalUpdatedAt: number;
+  /** 当前页查询（含正文回读）仍在刷新；此时 total / items 不用于修正页码。 */
+  readonly isFetching: boolean;
+  /** TanStack 的实际抓取状态。离线时可能是 `paused`，此时 `isFetching` 为 false。 */
+  readonly fetchStatus: RoundProposalsFetchStatus;
   readonly refetch: () => void;
 }
 
@@ -63,17 +71,18 @@ export function useRoundProposals(
     query: { enabled },
   });
 
-  const submitInfoList = submits.data?.[0];
-  const total = submits.data?.[1];
+  const submitInfoList = enabled ? submits.data?.[0] : undefined;
+  const total = enabled ? submits.data?.[1] : undefined;
   const proposalIds = submitInfoList?.map((info) => info.proposalId) ?? [];
   const idsReady = proposalIds.length > 0;
+  const infosEnabled = enabled && idsReady;
 
   const infos = useReadContract({
     address: submitAddress,
     abi: submitAbi,
     functionName: 'proposalInfosByProposalIds',
-    args: tokenAddress !== undefined && idsReady ? [tokenAddress, proposalIds] : undefined,
-    query: { enabled: idsReady },
+    args: tokenAddress !== undefined && infosEnabled ? [tokenAddress, proposalIds] : undefined,
+    query: { enabled: infosEnabled },
   });
 
   const items: RoundProposal[] = [];
@@ -95,23 +104,43 @@ export function useRoundProposals(
     }
   }
 
+  const isFetching = (enabled && submits.isFetching) || (infosEnabled && infos.isFetching);
+  const fetchStatus: RoundProposalsFetchStatus = !enabled
+    ? 'idle'
+    : submits.fetchStatus === 'paused' || (infosEnabled && infos.fetchStatus === 'paused')
+      ? 'paused'
+      : submits.fetchStatus === 'fetching' || (infosEnabled && infos.fetchStatus === 'fetching')
+        ? 'fetching'
+        : 'idle';
+  const pausedWithoutData =
+    enabled &&
+    fetchStatus === 'paused' &&
+    (submits.data === undefined || (infosEnabled && infos.data === undefined));
   const status: RoundProposalsStatus =
     submitAddress === undefined || tokenAddress === undefined
       ? 'unconfigured'
-      : submits.isError || infos.isError
+      : enabled && (submits.isError || (infosEnabled && infos.isError))
         ? 'error'
-        : submits.isLoading || (idsReady && infos.isLoading)
+        : enabled && (submits.isLoading || (infosEnabled && infos.isLoading))
           ? 'loading'
-          : 'ready';
+          : pausedWithoutData
+            ? 'paused'
+            : 'ready';
+  const refetchSubmits = submits.refetch;
+  const refetchInfos = infos.refetch;
+  const refetch = useCallback(() => {
+    if (!enabled) return;
+    void refetchSubmits();
+    if (infosEnabled) void refetchInfos();
+  }, [enabled, infosEnabled, refetchInfos, refetchSubmits]);
 
   return {
     status,
     items,
     total,
-    refetch: () => {
-      if (!enabled) return;
-      submits.refetch();
-      if (idsReady) infos.refetch();
-    },
+    totalUpdatedAt: enabled ? submits.dataUpdatedAt : 0,
+    isFetching,
+    fetchStatus,
+    refetch,
   };
 }

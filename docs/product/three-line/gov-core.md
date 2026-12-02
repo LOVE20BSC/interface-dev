@@ -12,16 +12,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| 验证链 | **专用链 `http://127.0.0.1:8566`**（`chainId = 31337`），由 `make -C ../anvil bootstrap PORT=8566` 起 clean bootstrap |
-| 禁止 | **8545 人工链**（自动化永不触碰）、8555（e2e 套件自有链，跑前端线用） |
-| 地址簿 | `../anvil/.anvil/8566/export/deployments/anvil31337_dev.json` |
-| ABI | `../anvil/.anvil/8566/export/abis/{Vote,Submit,Mint,Phase,Stake}.json` |
+| 验证链 | **专用本地链**（`chainId = 31337`）。下文复现示例使用 `8572`：`make -C ../anvil bootstrap PORT=8572`；地址、ABI 与 `coreParams` 通过 `ANVIL_EXPORT_DIR` 指向同一次部署 |
+| 禁止 | **8545 人工链**（自动化永不触碰）、8555（e2e 套件自有链，跑前端线用）、8557（宿主保留链） |
+| 地址簿 | `${ANVIL_EXPORT_DIR}/deployments/anvil31337_dev.json`；用 8572 示例时，`ANVIL_EXPORT_DIR=../anvil/.anvil/8572/export` |
+| ABI | `${ANVIL_EXPORT_DIR}/abis/{Vote,Submit,Mint,Phase,Stake}.json` |
 | 核心参数（dev） | `PRECISION = 1e18`、`SUBMIT_MIN_RATIO = 5e15`（0.5%）、`PROPOSAL_REWARD_MIN_VOTE_RATIO = 5e16`（5%）、`ROUND_REWARD_GOV_RATIO = ROUND_REWARD_PROPOSAL_RATIO = 5e14`（各 0.05%）、`VOTE_POOL_DIVISOR = 2`、`MAX_TITLE_LENGTH = MAX_DETAILS_LENGTH = 1024`、`MAX_CREATION_DATA_BYTES = 16384`、`SUBMIT_ROUND_LIMIT = 1000`（私有常量，界面不显示） |
 | 历史合约基线 | core `f5707ce` 加上当时工作区的回调参数改动 |
 | 历史部署地址 | `Vote 0x0DCd1Bf9A1b36cE34237eEaFef220932846BCD82`、`Submit 0xA51c1fc2f0D1a1b8494Ed1FE312d7C3a78Ed91C0`、`Mint 0x9A676e781A523b5d0C0e43731313A708CB607508`、`Phase 0xa513E6E4b8f2a923D98304ec87F64353C4D5C853`、`Stake 0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e`、`MemberNFT 0x610178dA211FEF7D417bC0e6FeD39F05609AD788`、`TestLOVE20 0x8aCd85898458400f7Db866d53FCFF6f0D49741FF` |
 | 操作账户 | anvil #0 `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266`（= 身份 NFT #1、种子把**全部**流动性质押记在 memberId #1） |
 
-2026-11-28 在从区块 0 部署的专用 8566 链复验，合约线 191/191。本轮合约地址和来源查部署 JSON 的 `addresses`、`provenance`。当前脚本使用 `Stake.govPower`、`Stake.totalGovPower`。先前术语复验的临时链是 8567，回调参数复验的临时链是 8574，历史记录保留当时的接口名、块高和轮次。
+2026-11-28 在从区块 0 部署的专用 8566 链复验，合约线 191/191。这是历史运行记录；复现时应另起专用端口，并让 `--rpc`、`ANVIL_EXPORT_DIR` 指向同一次部署。合约地址和来源查部署 JSON 的 `addresses`、`provenance`。当前脚本使用 `Stake.govPower`、`Stake.totalGovPower`。先前术语复验的临时链是 8567，回调参数复验的临时链是 8574，历史记录保留当时的接口名、块高和轮次。
 
 ## §1 理论线（先手算，再看链）
 
@@ -75,21 +75,23 @@
 | 门槛 | `minVoteAmount = ceil(totalVoteAmount × PROPOSAL_REWARD_MIN_VOTE_RATIO / PRECISION)`（`Mint.sol:416-419`） | 总票数 `100e18` → `ceil(100e18 × 5e16 / 1e18)` = `5e18`（页面 `5`） |
 | 单个提案份额 | `floor(pool × proposalVotes / totalVotes)`（`Mint.sol:311-318`） | `100e18/100e18 = 1` → `4500002250000450000045000`（页面 `4,500,002`） |
 | 是否达标 | `voteAmount > 0 且 ≥ minVoteAmount`（`Mint.sol:395-404`） | 100 ≥ 5 → **达标** |
-| 谁能铸 | 只有**提案目标合约**（`onlyProposalTarget`，`Mint.sol:207-224`） | 前端不给铸造按钮 |
-| 不达标怎么办 | 任何人可 `burnProposalReward`；票数为 0 时是空操作（`Mint.sol:152-191`） | 未达门槛且票数 > 0 才给「销毁这部分」 |
+| 谁能铸 | 只有提案的 **`executor`** 可以调用 `mintProposalReward`（`onlyProposalExecutor`）。调用时另行传入 `recipient` | 前端不给铸造按钮。执行地址与接收方分开描述 |
+| 不达标怎么办 | 合约允许任何人调用 `burnProposalReward`。票数为 0 或已达到门槛时静默返回（`Mint.sol:152-191`）。页面只给 **NoCallback、未结算、票数 > 0 且低于本轮门槛**的行显示「销毁这部分」。票数为 0、已铸造、已销毁、Callback 与未知执行模式都不给销毁按钮。成功回执后，同一 Mint、社区代币、轮次和提案在页面会话内永久只读，无论事件中存在还是缺少 `ProposalRewardBurned`；精确匹配事件的真实金额优先于后到旧读 | 只有四条件同时满足的行提供销毁。Callback 与未知执行模式只读。达标 NoCallback 只写授权铸造地址和接收方。没有事件时保留正常读取状态但不恢复销毁入口 |
 
 每一轮从零累计已投票数。治理权变化后，已经投出的票照原数计入结果。
 
 ## §2 合约线
 
-> 脚本 `scripts/verify/gov-core-contract.mjs` 默认连接 8566，支持通过 `--rpc` 指定临时链，拒绝 8545 和 8555。
-> 运行：`make -C ../anvil bootstrap PORT=8566` 后执行 `node scripts/verify/gov-core-contract.mjs`。地址、ABI 和 `coreParams` 取自同一份 Anvil 导出。为临时 Anvil 副本设置 `ANVIL_EXPORT_DIR`。
+> 脚本 `scripts/verify/gov-core-contract.mjs` 支持通过 `--rpc` 指定专用临时链，拒绝 8545、8555 和 8557。复现示例使用 8572。
+> 无链预检：`node scripts/verify/gov-core-contract.mjs --offline`。它动态导入 Anvil 导出中的 ABI，编码关键调用并核对事件、错误与当前函数名，不建立 RPC 连接。
+> 运行：另起专用链后，把 `ANVIL_EXPORT_DIR` 指向该端口的 `export`，再执行 `node scripts/verify/gov-core-contract.mjs --rpc <该链 RPC>`。地址、ABI 和 `coreParams` 必须取自同一次 Anvil 导出。
 
 跑法：viem test client + `anvil_mine`；每组 `snapshot`/`revert`，跑完链状态逐 wei 回到跑前；先关 interval mining 再开 automine（顺序反了 anvil 会忽略 `setAutomine`），`finally` 恢复原值。
 
 | 项 | 结果 |
 | --- | --- |
-| 本轮 8566 | 起始区块 247、治理第 3 轮，**191/191 PASS**，各用例回滚后回到起始区块 |
+| 2026-12-02 冻结导出 | Anvil export 提交 `3af1b728ac3f119271b1ae10a6431a1c65306775`（`3af1b72`），export tree `81897b8b28b17f52356519bf09fd10d816c4e1d9`。隔离 8582 使用 Anvil `bec04f8`、core `644aaeb`、Action `6f7259a`、Group Chat `25bf03c` 完成 pinned deployment。deployment JSON SHA-256 为 `44e2ef62aacba37549c1264a63551629695e73c2c6ad8d70b3905d34de2a0696`，`VERIFIED.md` SHA-256 为 `ce5474641ce9113fea47b5062b9f06b4993e0f477b544c02ab68393bc52a215d`，verification 为 36 个 runtime fingerprint 加 131 个附加检查，共 **167 行 PASS**。正式仓 `pnpm sync:anvil` 与 `pnpm abis:check` **PASS**，manifest SHA-256 为 `ff381a15c13ffe61a8b07ae733b3a161f400075fa1429724a46f1c47ff62b86f`，覆盖 21 个导出 ABI。`pnpm gen:errors --check` 为 248 个 selector。`--offline` **PASS**，编码 `Submit.submitNewProposal`、`Vote.vote`、`Mint.mintGovReward`、`Mint.mintProposalReward`、`Stake.stakeLiquidity`，核对事件、错误与 `Stake.govPower` / `totalGovPower`。`pnpm check` **PASS**（171 个测试文件、1,192 项）。正式 prod build **PASS**，build id `mx5w1m9r-0522133a`，首屏 159.7 kB gzip；E2E dev build 首屏 161.1 kB gzip，高于 161 kB dev 目标并触发 WARN，但低于 200 kB 硬上限。同一 pinned deployment 的 live core contract line 为 **191/191 PASS**，脚本内起始与结束均为区块 642、阶段 6 |
+| 历史 8566 | 起始区块 247、治理第 3 轮，**191/191 PASS**，各用例回滚后回到起始区块 |
 | 历史 8574 | **191 PASS / 0 FAIL**。新增 `ProposalCreated.creationData` 读回断言，期望 `0x`，实际 `0x`。阶段依次推进 3→4→5→6，最后回到起始区块 296、治理第 3 轮 |
 
 历史 8574 运行的分节记录如下。当时的接口名保留。
@@ -111,11 +113,11 @@
 1. **`Phase.sync()` 会把下一阶段拉长**：automine 下出块远快于 1 秒/块，实测 620 / 744 / 756 块。任何跨阶段验证都不能按 `120×n` 算目标块，必须用 `phaseInfo(next).startBlock` 现算。前端页面不依赖固定阶段长度（只写「约 X 分钟」），无影响。
 2. **两个池子各自 floor**：`gov+proposal == floor(available×(0.05%+0.05%))` 只在 `available mod 2000 < 1000` 时成立（本链 3 个抽样点恰好成立）；一般情形可能差 1 wei。页面不展示这个恒等式，无影响。
 3. **奇数 `govReward`**：`votePool=floor(gov/2)`、`boostPool=gov−votePool`（多 1 wei 进加速池）——`domain/gov-core#govRewardPools` 与之一致。
-4. **`validateProposalDraft` 没有建模 `CallbackTargetNotContract`**：`targetMode=Callback` 时目标地址必须有代码。本轮只发 `targetMode=0`，无实际影响；接回调提案时要补（已在 §「本轮明确不做」里登记）。
+4. **`validateProposalDraft` 没有建模 `CallbackExecutorNotContract`**：`executorMode=Callback` 时 `executor` 必须有代码。本轮新提案只发 `executorMode=0`，无实际影响；接回调提案时要补（已在 §「本轮明确不做」里登记）。
 
 ## §3 前端线
 
-> 复现命令为 `E2E_ANVIL_RPC=http://127.0.0.1:8566 pnpm e2e e2e/gov-core-numbers.spec.ts`。账户为种子身份 NFT #1 的持有人。
+> 复现示例使用专用 `http://127.0.0.1:8572`，账户为种子身份 NFT #1 的持有人。不要用 8545 人工链或 8555 套件链做这条三线复验。
 
 | 用例 | 覆盖 | 断言口径 |
 | --- | --- | --- |
@@ -131,8 +133,32 @@
 | G12 | 资格不足、历史提案推举状态读取失败与恢复、同轮推举及切轮 | 两页资格不足时给质押入口。读失败时不给行内推举按钮。推举后显示 `本轮已推举`，留在原页切轮后恢复推举按钮 |
 | G13 | `/vote` 和 `/vote/:id` 的阶段读取失败与恢复 | 两页给出「重试」，恢复后分别显示额度和提案 |
 | G14 | `/vote` 和 `/vote/:id` 单独读不到提案总票数 | 额度和「我已投」仍可读，总票数显示 `—`，详情仍有投票入口。点对应「重试」后，列表恢复显示 `该提案本轮共 0 票`，详情显示 `0 票` |
+| G15 | 链上夹具创建正常 Callback 提案 → `/vote` 列表 →「查看记录」→ 只读详情 | 先处理 `Phase == 0` 的创世前哨兵：按 `ORIGIN_BLOCKS` 推到首个阶段并 `sync`，确认轮次大于 0 后才创建行动。使用已部署 `LpExecutor` 和有效 `pair`，创建接口为 `onProposalCreated(address,uint256,bytes)`，`creationData = abi.encode(pair, 1e18, 0)`，创建后 `joinTokenAddress` 返回同一 `pair`。列表显示 Callback 只读说明，详情不渲染额度、输入或投票按钮。只读说明优先于未推举与额度状态由 `vote-detail-panel.test.tsx` 的组件单测覆盖，G15 不把组件单测当作链上运行证据。夹具快照后回滚 |
 
-本轮 8566 浏览器回归中，`gov-core-numbers.spec.ts` **12/12 通过**。验收截图覆盖投票列表和详情的浅色、深色、手机与桌面。 [投票列表](../screenshots/gov-core-vote-voted-dark-mobile.png) · [投票详情](../screenshots/gov-core-vote-detail-light-desktop.png)
+历史 8566 浏览器回归中，`gov-core-numbers.spec.ts` **12/12 通过**，不含本轮新增的 G15。当时验收截图覆盖投票列表和详情的浅色、深色、手机与桌面。 [投票列表](../screenshots/gov-core-vote-voted-dark-mobile.png) · [投票详情](../screenshots/gov-core-vote-detail-light-desktop.png)
+
+2026-12-02 当前源码快照（前端 HEAD `0bf2fd5`）已增加 G15 及对应 UI 单测，离线测试也核对了 `Phase.ORIGIN_BLOCKS()`、`LpExecutor.onProposalCreated` 和 `joinTokenAddress` 的导出接口。新 Action pin `6f7259a` 的最终正式候选全量实测 **178/178 passed（15.9m，0 failed，0 skipped）**，G13/G14/G15 均通过，其中 G15 为第 73 项、用时 16.0s，流动性 spec 16/16。首轮曾因隔离 runner 漏放 sibling Dex 夹具 `out/WETH9Configurable.sol/WETH9Configurable.json`，在用例 114 进入页面操作前失败；补齐同 pin 夹具后该用例与全部 178 项均通过，日志为 `full-e2e-owned-20261202T092047Z.log`。
+
+当前 pin 已生成并登记 G15 截图：`docs/product/screenshots/gov-core-callback-list-{light,dark}-{mobile,desktop}.png` 与 `docs/product/screenshots/gov-core-callback-detail-{light,dark}-{mobile,desktop}.png`。八张均为 390×844（移动）或 1280×800（桌面），并已逐张检查列表只读说明、详情只读说明、主题和布局；它们来自最终 `178/178` 全量运行中的第 73 项。
+
+独立执行命令与环境要求：
+
+```bash
+# 无链 ABI 预检；不需要 Anvil，也不应打开 socket
+node scripts/verify/gov-core-contract.mjs --offline
+
+# live contract line；复现示例另起 8572，并让导出目录与该链匹配
+make -C ../anvil bootstrap PORT=8572
+ANVIL_EXPORT_DIR=../anvil/.anvil/8572/export \
+  node scripts/verify/gov-core-contract.mjs --rpc http://127.0.0.1:8572
+
+# 前端线 G15；先安装当前 Playwright 版本锁定的 Chromium
+pnpm exec playwright install chromium
+ANVIL_EXPORT_DIR=../anvil/.anvil/8572/export pnpm sync:anvil
+E2E_ANVIL_RPC=http://127.0.0.1:8572 pnpm e2e e2e/gov-core-numbers.spec.ts --grep "用例 G15"
+```
+
+`E2E_ANVIL_RPC` 只选择 Playwright 访问的端点。前端地址仍来自 `src/config/network/anvil31337_dev/network.json`，所以必须先用同一次 Anvil 的导出运行 `pnpm sync:anvil`，让页面与测试端点使用同一部署。`ANVIL_EXPORT_DIR` 必须指向这份导出。
 
 实跑（2026-11-21 07:30 前后，8555，复用链与 preview）：
 
@@ -167,10 +193,10 @@ Running 4 tests using 1 worker
 | 重复铸造 | revert `MemberRewardAlreadyMinted` | `0xc157061f` | 行按钮已消失（不可再点） | ✅ |
 | 提案激励池 | `4500002250000450000045000` | 同左 | `4,500,002`（`gov-proposal-rewards-pool`） | ✅ |
 | 提案门槛 | `ceil(100e18 × 5e16/1e18) = 5e18` | 同左（多投票人场景为 `234787137637477918073`） | `5`（`gov-proposal-rewards-threshold`）；行 `100 / 5` | ✅ |
-| 达标提案份额 | `4500002250000450000045000` | 同左（§7：`floor(pool×票/总票)`） | `4,500,002` + 说明「票数已过门槛，由提案目标合约铸造。」 | ✅ |
+| 达标提案份额 | `4500002250000450000045000` | 同左（§7：`floor(pool×票/总票)`） | `4,500,002` + 说明「票数已过门槛，由提案执行地址授权铸造并指定接收方。」 | ✅（历史页面数值）；当前静态文案由单测覆盖 |
 | 未达标提案销毁 | `ceil` 门槛不足的份额 | 同左（`status=2`、`totalRewardBurned` 增量、事件逐字相等；重复销毁不 revert） | G8 覆盖从页面销毁低票提案激励 | ✅ |
 | `burnUnusedBoostReward` | `gov − gov/2` | 同左（§8） | 前端线不覆盖（页面没有入口） | ✅（合约线覆盖） |
 | 我的投票卡 · 本轮已投 | `voteAmountByMemberId` | 同左（§1.2b / §3 G5） | `100`（`gov-my-votes-used`，若当前轮已切换则为 `0`） | ✅ |
 | 记录（卡片预览两轮 / `/vote/records` 全量） | `votedProposalIdsByMemberId` + `voteAmountByProposalId`（分母=提案总票数） | 同左（§3 G5/G6） | 卡片 `查看全部投票记录 >>`。记录页 `治理第 R 轮`、`#1 …`、`我的投票 100`、`占该提案票数 100%` | ✅ |
 
-前端线按预期字符串精确校验，并独立实现格式化规则。部分旧用例用直连链的读数作为输入，§1 保留独立手算的数值基线。达标提案的 `mintProposalReward` 只能由目标合约调用，当前页面只展示状态。
+前端线按预期字符串精确校验，并独立实现格式化规则。部分旧用例用直连链的读数作为输入，§1 保留独立手算的数值基线。达标提案的 `mintProposalReward` 只能由提案的 `executor` 调用，`recipient` 是调用时另行指定的接收方；当前页面只展示状态。

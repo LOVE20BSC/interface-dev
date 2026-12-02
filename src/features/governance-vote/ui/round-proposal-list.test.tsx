@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { HexAddress } from '@/config/networks';
 import type { ProposalVotesRead } from '@/entities/gov-core/model/use-proposal-votes';
 import type { RoundProposal } from '@/entities/gov-core/model/use-round-proposals';
@@ -72,5 +72,30 @@ describe('RoundProposalList', () => {
       copy.gov.executorMode.unsupportedReadOnly,
     );
     expect(screen.queryByTestId('gov-vote-open-3')).toBeNull();
+  });
+
+  it('renders cold-paused proposal votes as unknown with one guarded retry', () => {
+    const refetch = vi.fn();
+    render(
+      <MemoryRouter>
+        <RoundProposalList
+          proposals={PROPOSALS}
+          votes={{
+            status: 'paused',
+            byId: new Map(),
+            refetch,
+          }}
+          symbol="LOVE20"
+          roundLabel="治理第 1 轮"
+        />
+      </MemoryRouter>,
+    );
+
+    const error = screen.getByTestId('gov-vote-proposal-votes-error');
+    expect(error).toHaveTextContent(copy.gov.vote.proposalVotesReadFailed);
+    expect(screen.getByTestId('gov-vote-proposal-total-1')).toHaveTextContent(copy.common.unknown);
+
+    fireEvent.click(screen.getByTestId('gov-vote-proposal-votes-retry'));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

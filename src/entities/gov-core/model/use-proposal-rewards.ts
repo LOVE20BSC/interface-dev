@@ -14,11 +14,13 @@ import { isProposalRewardEligible, minProposalVoteAmount } from '@/domain/gov-co
  * - 门槛 = `ceil(本轮总票数 * PROPOSAL_REWARD_MIN_VOTE_RATIO)`（`Mint.sol:416-419`），
  *   票数不到门槛的提案**铸不出来**，只能被任何人**销毁**（`burnProposalReward`，
  *   `Mint.sol:152-191`）；
- * - 到这里为止，**只有提案执行地址**能铸（`mintProposalReward` 的 `onlyProposalExecutor`，
- *   `Mint.sol:207-217`）——所以在 core 覆盖范围内，这一页只做「看结算状态 + 清理不达标」。
+ * - **只有提案执行地址**能授权铸造，接收方由它在调用 `mintProposalReward` 时另行指定
+ *   （`Mint.sol:207-217`）——所以在 core 覆盖范围内，这一页只做
+ *   「看结算状态 + 清理不达标」。
  */
 
-export type ProposalRewardsStatus = 'unconfigured' | 'loading' | 'error' | 'ready';
+export type ProposalRewardsStatus = 'unconfigured' | 'loading' | 'paused' | 'error' | 'ready';
+export type ProposalRewardsFetchStatus = 'idle' | 'fetching' | 'paused';
 
 export interface ProposalRewardRow {
   readonly proposalId: bigint;
@@ -39,6 +41,9 @@ export interface ProposalRewards {
   readonly totalVoteAmount: bigint | undefined;
   readonly minVoteRatio: bigint | undefined;
   readonly rows: readonly ProposalRewardRow[];
+  /** 逐提案结算批次最近一次成功返回的时间，用于销毁后的可信复核。 */
+  readonly settlementUpdatedAt: number;
+  readonly settlementFetchStatus: ProposalRewardsFetchStatus;
   readonly refetch: () => void;
 }
 
@@ -49,58 +54,66 @@ export function useProposalRewards(
 ): ProposalRewards {
   const mintAddress = configuredAddress('mint');
   const voteAddress = configuredAddress('vote');
-  const enabled =
+  const configured =
     mintAddress !== undefined && voteAddress !== undefined && tokenAddress !== undefined;
+  const roundEnabled = configured && round !== undefined;
+  const perProposalEnabled = roundEnabled && proposalIds.length > 0;
 
   const pool = useReadContract({
     address: mintAddress,
     abi: mintAbi,
     functionName: 'proposalReward',
-    args: enabled && round !== undefined ? [tokenAddress, round] : undefined,
-    query: { enabled: enabled && round !== undefined },
+    args: roundEnabled && round !== undefined ? [tokenAddress, round] : undefined,
+    query: { enabled: roundEnabled },
   });
   const totalVotes = useReadContract({
     address: voteAddress,
     abi: voteAbi,
     functionName: 'totalVoteAmount',
-    args: enabled && round !== undefined ? [tokenAddress, round] : undefined,
-    query: { enabled: enabled && round !== undefined },
+    args: roundEnabled && round !== undefined ? [tokenAddress, round] : undefined,
+    query: { enabled: roundEnabled },
   });
   const minRatio = useReadContract({
     address: mintAddress,
     abi: mintAbi,
     functionName: 'PROPOSAL_REWARD_MIN_VOTE_RATIO',
-    query: { enabled },
+    query: { enabled: roundEnabled },
   });
 
   const perProposal = useReadContracts({
-    contracts:
-      enabled && round !== undefined
-        ? proposalIds.flatMap((proposalId) => [
-            {
-              address: mintAddress,
-              abi: mintAbi,
-              functionName: 'proposalRewardSettlement' as const,
-              args: [tokenAddress, round, proposalId] as const,
-            },
-            {
-              address: voteAddress,
-              abi: voteAbi,
-              functionName: 'voteAmountByProposalId' as const,
-              args: [tokenAddress, round, proposalId] as const,
-            },
-          ])
-        : [],
-    query: { enabled: enabled && round !== undefined && proposalIds.length > 0 },
+    contracts: perProposalEnabled
+      ? proposalIds.flatMap((proposalId) => [
+          {
+            address: mintAddress,
+            abi: mintAbi,
+            functionName: 'proposalRewardSettlement' as const,
+            args: [tokenAddress, round, proposalId] as const,
+          },
+          {
+            address: voteAddress,
+            abi: voteAbi,
+            functionName: 'voteAmountByProposalId' as const,
+            args: [tokenAddress, round, proposalId] as const,
+          },
+        ])
+      : [],
+    query: { enabled: perProposalEnabled },
   });
 
-  const roundPool = typeof pool.data === 'bigint' ? pool.data : undefined;
-  const totalVoteAmount = typeof totalVotes.data === 'bigint' ? totalVotes.data : undefined;
-  const minVoteRatio = typeof minRatio.data === 'bigint' ? minRatio.data : undefined;
+  const roundPool = roundEnabled && typeof pool.data === 'bigint' ? pool.data : undefined;
+  const totalVoteAmount =
+    roundEnabled && typeof totalVotes.data === 'bigint' ? totalVotes.data : undefined;
+  const minVoteRatio =
+    roundEnabled && typeof minRatio.data === 'bigint' ? minRatio.data : undefined;
 
   const rows = useMemo(() => {
     const data = perProposal.data;
-    if (data === undefined || totalVoteAmount === undefined || minVoteRatio === undefined) {
+    if (
+      !perProposalEnabled ||
+      data === undefined ||
+      totalVoteAmount === undefined ||
+      minVoteRatio === undefined
+    ) {
       return [] as ProposalRewardRow[];
     }
     const minVoteAmount = minProposalVoteAmount(totalVoteAmount, minVoteRatio);
@@ -120,16 +133,34 @@ export function useProposalRewards(
       });
     });
     return result;
-  }, [perProposal.data, proposalIds, totalVoteAmount, minVoteRatio]);
+  }, [perProposal.data, perProposalEnabled, proposalIds, totalVoteAmount, minVoteRatio]);
 
-  const isError = pool.isError || totalVotes.isError || minRatio.isError || perProposal.isError;
+  const roundReads = [pool, totalVotes, minRatio] as const;
+  const isError =
+    (roundEnabled && roundReads.some((read) => read.isError)) ||
+    (perProposalEnabled && perProposal.isError);
+  const pausedWithoutData =
+    (roundEnabled &&
+      roundReads.some((read) => read.fetchStatus === 'paused' && read.data === undefined)) ||
+    (perProposalEnabled && perProposal.fetchStatus === 'paused' && perProposal.data === undefined);
   const isLoading =
-    pool.isLoading || totalVotes.isLoading || minRatio.isLoading || perProposal.isLoading;
-  const status: ProposalRewardsStatus =
-    mintAddress === undefined || voteAddress === undefined || tokenAddress === undefined
-      ? 'unconfigured'
-      : isError
-        ? 'error'
+    (roundEnabled && roundReads.some((read) => read.isLoading)) ||
+    (perProposalEnabled && perProposal.isLoading);
+  const activeFetchStatuses = [
+    ...(roundEnabled ? roundReads.map((read) => read.fetchStatus) : []),
+    ...(perProposalEnabled ? [perProposal.fetchStatus] : []),
+  ];
+  const settlementFetchStatus: ProposalRewardsFetchStatus = activeFetchStatuses.includes('paused')
+    ? 'paused'
+    : activeFetchStatuses.includes('fetching')
+      ? 'fetching'
+      : 'idle';
+  const status: ProposalRewardsStatus = !configured
+    ? 'unconfigured'
+    : isError
+      ? 'error'
+      : pausedWithoutData
+        ? 'paused'
         : isLoading
           ? 'loading'
           : 'ready';
@@ -140,11 +171,14 @@ export function useProposalRewards(
     totalVoteAmount,
     minVoteRatio,
     rows,
+    settlementUpdatedAt: perProposalEnabled ? perProposal.dataUpdatedAt : 0,
+    settlementFetchStatus,
     refetch: () => {
-      pool.refetch();
-      totalVotes.refetch();
-      minRatio.refetch();
-      perProposal.refetch();
+      if (!roundEnabled) return;
+      void pool.refetch();
+      void totalVotes.refetch();
+      void minRatio.refetch();
+      if (perProposalEnabled) void perProposal.refetch();
     },
   };
 }

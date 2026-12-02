@@ -43,7 +43,7 @@ export function RoundProposalList({
           {copy.gov.vote.proposeAction}
         </Link>
       </div>
-      {votes.status === 'error' ? (
+      {votes.status === 'error' || votes.status === 'paused' ? (
         <Card data-testid="gov-vote-proposal-votes-error">
           <CardDescription role="alert">{copy.gov.vote.proposalVotesReadFailed}</CardDescription>
           <Button

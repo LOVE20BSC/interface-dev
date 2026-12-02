@@ -131,7 +131,7 @@ export function VoteDetailPanel({
     );
   }
 
-  if (detail.status === 'error') {
+  if (detail.status === 'error' || detail.status === 'paused') {
     return (
       <Card data-testid="gov-vote-detail-error">
         <CardDescription role="alert">{copy.gov.vote.detail.readFailed}</CardDescription>
@@ -155,7 +155,15 @@ export function VoteDetailPanel({
   return (
     <div className="space-y-4">
       {/* 0. 投多少票：输入 + 快捷百分比 + 提交（owner 2026-11-22 布局） */}
-      {detail.submitterId === undefined || quota.status === 'loading' ? (
+      {!supportsVoting ? (
+        <Card data-testid="gov-vote-detail-executor-mode">
+          <CardDescription>
+            {executorMode === 'callback'
+              ? copy.gov.vote.callbackReadOnly
+              : copy.gov.executorMode.unsupportedReadOnly}
+          </CardDescription>
+        </Card>
+      ) : detail.submitterId === undefined || quota.status === 'loading' ? (
         <div aria-busy="true">
           <span className="sr-only">{copy.common.loading}</span>
           <Skeleton className="h-24 w-full" />
@@ -163,14 +171,6 @@ export function VoteDetailPanel({
       ) : !isSubmitted ? (
         <Card data-testid="gov-vote-detail-not-submitted">
           <CardDescription>{copy.gov.vote.detail.notSubmitted}</CardDescription>
-        </Card>
-      ) : !supportsVoting ? (
-        <Card>
-          <CardDescription>
-            {executorMode === 'callback'
-              ? copy.gov.vote.callbackReadOnly
-              : copy.gov.executorMode.unsupportedReadOnly}
-          </CardDescription>
         </Card>
       ) : quota.status === 'error' || noPower ? (
         <VoteQuotaCard quota={quota} symbol={symbol} testId="gov-vote-detail-quota" />
@@ -392,7 +392,7 @@ function ProposalInfoCard({
         aria-busy={detail.votesStatus === 'loading' || undefined}
         className="mt-4 space-y-2 border-t border-line pt-3 text-xs leading-5"
       >
-        {detail.votesStatus === 'error' ? (
+        {detail.votesStatus === 'error' || detail.votesStatus === 'paused' ? (
           <div data-testid="gov-vote-detail-votes-error">
             <p role="alert" className="text-danger-strong">
               {copy.gov.vote.detail.votesReadFailed}

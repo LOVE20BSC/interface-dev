@@ -28,4 +28,23 @@ describe('proposalRewardRowView', () => {
     expect(view.canBurn).toBe(false);
     expect(view.hint).toBe(copy.gov.executorMode.unsupportedReadOnly);
   });
+
+  it('无事件确认后不再提供销毁入口，但保留正常读取的状态', () => {
+    const view = proposalRewardRowView(pendingBelowThreshold, 0, { amount: null });
+    expect(view.canBurn).toBe(false);
+    expect(view.status).toBe(copy.gov.proposalRewards.statusPending);
+    expect(view.hint).toBe(copy.gov.proposalRewards.confirmedNoEventHint);
+  });
+
+  it('精确事件金额覆盖后到的旧读取状态', () => {
+    const view = proposalRewardRowView(
+      { ...pendingBelowThreshold, settlement: 1, amount: 99n },
+      0,
+      { amount: 0n },
+    );
+    expect(view.canBurn).toBe(false);
+    expect(view.status).toBe(copy.gov.proposalRewards.statusBurned);
+    expect(view.hint).toBe(copy.gov.proposalRewards.confirmedBurnedHint);
+    expect(view.tone).toBe('danger');
+  });
 });

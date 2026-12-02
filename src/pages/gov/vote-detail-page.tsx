@@ -11,6 +11,7 @@ import { useCommunityContext } from '@/features/switch-community/model/use-commu
 import { GOV_POLL_MS } from '@/features/governance-stake/model/use-gov-context';
 import { useVoteWrite } from '@/features/governance-vote/model/use-vote-write';
 import { VoteDetailPanel } from '@/features/governance-vote/ui/vote-detail-panel';
+import { Card, CardDescription, CardTitle } from '@/shared/ui/card';
 import { GovAccessGate } from '@/widgets/gov-access-gate/gov-access-gate';
 
 /**
@@ -29,7 +30,9 @@ export function VoteDetailPage() {
   const { isWrongChain } = useWalletConnection();
   const access = useGovAccess(token.address, ['vote', 'submit', 'phase']);
   const clock = usePhaseClock({ refetchIntervalMs: GOV_POLL_MS });
-  const round = clock.currentPhase;
+  const currentPhase = clock.currentPhase;
+  const round = currentPhase !== undefined && currentPhase >= 1n ? currentPhase : undefined;
+  const roundNotStarted = clock.status === 'ready' && currentPhase === 0n;
 
   const proposalId = /^\d+$/.test(rawId) ? BigInt(rawId) : undefined;
 
@@ -67,7 +70,12 @@ export function VoteDetailPage() {
         {copy.gov.vote.title}
       </h1>
       <GovAccessGate access={access} isWrongChain={isWrongChain} symbol={symbol}>
-        {proposalId === undefined ? (
+        {roundNotStarted ? (
+          <Card data-testid="gov-vote-detail-not-started">
+            <CardTitle>{copy.gov.vote.roundNotStartedTitle}</CardTitle>
+            <CardDescription>{copy.gov.vote.roundNotStartedBody}</CardDescription>
+          </Card>
+        ) : proposalId === undefined ? (
           <p className="text-sm text-muted" data-testid="gov-vote-detail-bad-id">
             {copy.gov.vote.detail.notFoundBody}
           </p>

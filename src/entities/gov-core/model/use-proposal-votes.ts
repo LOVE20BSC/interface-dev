@@ -8,7 +8,7 @@ export interface ProposalVotes {
 }
 
 export interface ProposalVotesRead {
-  readonly status: 'unavailable' | 'loading' | 'error' | 'ready';
+  readonly status: 'unavailable' | 'loading' | 'paused' | 'error' | 'ready';
   readonly byId: ReadonlyMap<bigint, ProposalVotes>;
   readonly refetch: () => void;
 }
@@ -57,8 +57,17 @@ export function useProposalVotes(
     });
   }
   const failed = batch.isError || batch.data?.some((result) => result.status === 'failure');
+  const pausedWithoutData = enabled && batch.fetchStatus === 'paused' && batch.data === undefined;
   return {
-    status: !enabled ? 'unavailable' : failed ? 'error' : batch.isPending ? 'loading' : 'ready',
+    status: !enabled
+      ? 'unavailable'
+      : failed
+        ? 'error'
+        : pausedWithoutData
+          ? 'paused'
+          : batch.isPending
+            ? 'loading'
+            : 'ready',
     byId,
     refetch: () => {
       if (enabled) void batch.refetch();

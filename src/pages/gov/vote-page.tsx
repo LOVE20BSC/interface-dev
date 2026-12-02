@@ -29,7 +29,10 @@ export function VotePage() {
   const { isWrongChain } = useWalletConnection();
   const access = useGovAccess(token.address, ['vote', 'submit', 'phase']);
   const clock = usePhaseClock({ refetchIntervalMs: GOV_POLL_MS });
-  const round = clock.currentPhase;
+  const currentPhase = clock.currentPhase;
+  const round = currentPhase !== undefined && currentPhase >= 1n ? currentPhase : undefined;
+  const roundNotStarted = clock.status === 'ready' && currentPhase === 0n;
+  const roundUnknown = clock.status === 'ready' && currentPhase === undefined;
 
   const proposals = useRoundProposals(token.address, { round });
   const quota = useVoteQuota(token.address, round, access.memberId);
@@ -57,7 +60,10 @@ export function VotePage() {
       </h1>
       <p className="text-sm leading-6 text-muted">{copy.gov.vote.intro}</p>
       <GovAccessGate access={access} isWrongChain={isWrongChain} symbol={symbol}>
-        {clock.status === 'error' || proposals.status === 'error' ? (
+        {clock.status === 'error' ||
+        roundUnknown ||
+        proposals.status === 'error' ||
+        proposals.status === 'paused' ? (
           <div className="space-y-3" data-testid="gov-vote-list-error">
             <p role="alert" className="text-sm text-danger-strong">
               {copy.gov.vote.readFailed}
@@ -79,6 +85,11 @@ export function VotePage() {
           <p className="text-sm text-muted" data-testid="gov-vote-unavailable">
             {copy.gov.gates.unconfiguredBody}
           </p>
+        ) : roundNotStarted ? (
+          <Card data-testid="gov-vote-not-started">
+            <CardTitle>{copy.gov.vote.roundNotStartedTitle}</CardTitle>
+            <CardDescription>{copy.gov.vote.roundNotStartedBody}</CardDescription>
+          </Card>
         ) : (
           <>
             <VoteQuotaCard quota={quota} symbol={symbol} />
