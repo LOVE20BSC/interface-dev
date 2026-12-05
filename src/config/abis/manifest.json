@@ -5,7 +5,7 @@
     "profile": "anvil31337_dev",
     "path": "../anvil/export",
     "chainId": 31337,
-    "deployBlock": 34
+    "deployBlock": 35
   },
   "dexArtifactSha256": {
     "UniswapV2Factory": "2efda82251a17b23b7ee1720d4a8dfb68db1bfc7978b533bdd54c4582a4a22bc",
@@ -15,7 +15,7 @@
   "sources": {
     "core": {
       "kind": "commit",
-      "commit": "644aaebf857a0ab5c618a1874853993566f7e4c2",
+      "commit": "d34c0e8f730db0bd0b1928fea1d5c965eb9c1ccc",
       "abis": {
         "LOVE20Token": {
           "entries": 30,
@@ -38,8 +38,8 @@
           "sha256": "e636c38259cbc90efd9240f68285b65280ef305f6653b9fc7f1561a95a3c0ada"
         },
         "Submit": {
-          "entries": 38,
-          "sha256": "789e4dd48f043f975da54c5bf7ab457904de42ba2187f9cc3a336923f198980e"
+          "entries": 39,
+          "sha256": "af4744ce38dd2676772d4c1d3de3fb80abddfc7ca3c7b6812ee659758faaf42f"
         },
         "Vote": {
           "entries": 32,
@@ -57,29 +57,33 @@
     },
     "action": {
       "kind": "commit",
-      "commit": "6f7259a9349c508ddf340f9aaed30114e0869f23",
+      "commit": "f43580c1e6bef7ce272dcbffc74d77db5ccd09e3",
       "abis": {
         "LpExecutor": {
-          "entries": 64,
-          "sha256": "22db1ab7489a9a63566c7fbbf798477b1d2dd8dc9187dfcb66999451ae408499"
+          "entries": 66,
+          "sha256": "e251956a20b2797cb11871edcd76995dc5d00005424881db5a307edaca2d208a"
         },
         "GroupActionExecutor": {
-          "entries": 192,
-          "sha256": "a4f5b071e21006a54a08a862c5aed21255b29ab5e23ea205fa5a2666b2c7fa7d"
+          "entries": 205,
+          "sha256": "9a2f996cc12a93f02cac6e38f13dc6789756932a37df68d4f3016ecbc352979a"
         },
         "GroupServiceExecutor": {
-          "entries": 105,
-          "sha256": "1f742bed70dc8b113dab45e75413730f30b91abbcf602b12225f17f867f394e0"
+          "entries": 106,
+          "sha256": "a5b7152573903044ccb2c9a517067c3328b60cd8a798cd77eebf0796401401bb"
         }
       }
     },
     "group-chat": {
       "kind": "commit",
-      "commit": "25bf03cef97304fddbe3257782c76f6744a9dd93",
+      "commit": "889e4d8bc6a2ac03d1f8c5f075daccc7dbb8ebf8",
       "abis": {
-        "GroupActionChatManager": {
+        "GroupActionMainManager": {
           "entries": 32,
-          "sha256": "151bed2dfc25b082be83166b3ad7e4b872593feeff7f1b155c1c615253a1cada"
+          "sha256": "44e00313bfb72702da7880bc59d4da111c80c84ec9f9906e7fee7ab85d69a460"
+        },
+        "GroupActionGovManager": {
+          "entries": 32,
+          "sha256": "44e00313bfb72702da7880bc59d4da111c80c84ec9f9906e7fee7ab85d69a460"
         },
         "GroupChat": {
           "entries": 67,
@@ -112,7 +116,7 @@
     },
     "anvil": {
       "kind": "commit",
-      "commit": "bec04f8d9cf41b9d07ae8f6073d96bb1c2c195f5",
+      "commit": "174aba64a0a18e06b1c66e764dc2aabb3e63e654",
       "abis": {
         "WETH9": {
           "entries": 16,
@@ -126,7 +130,7 @@
     },
     "periphery": {
       "kind": "commit",
-      "commit": "4b2e048799c47a4cdcb13dbdf77486b172b9e4fa",
+      "commit": "05b4ca4e888dd8f6814fd9bea0c3e2257467c599",
       "abis": {
         "LOVE20Hub": {
           "entries": 50,
@@ -172,7 +176,7 @@
     },
     "Submit": {
       "file": "src/config/abis/submit.ts",
-      "entries": 38
+      "entries": 39
     },
     "Mint": {
       "file": "src/config/abis/mint.ts",

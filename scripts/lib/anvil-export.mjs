@@ -94,7 +94,7 @@ const REPO_ABIS = {
     'AirdropDistributor',
   ],
   action: ['LpExecutor', 'GroupActionExecutor', 'GroupServiceExecutor'],
-  'group-chat': ['GroupActionChatManager', 'GroupChat'],
+  'group-chat': ['GroupActionMainManager', 'GroupActionGovManager', 'GroupChat'],
   libs: [],
   dex: ['UniswapV2Factory', 'UniswapV2Router02', 'UniswapV2Pair'],
   anvil: ['WETH9', 'Multicall3'],
