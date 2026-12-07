@@ -159,7 +159,7 @@ describe('useProposalDetail — 不存在的提案', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('keeps a Callback body readable when the write-side submitter read is paused', () => {
+  it('Callback 提案也要等推举人：读不到就报错，不给出半截投票表单', () => {
     const submitterRetry = vi.fn();
     const votesRetry = vi.fn();
     mockReads([
@@ -193,13 +193,10 @@ describe('useProposalDetail — 不存在的提案', () => {
 
     const { result } = renderDetail();
 
-    expect(result.current.status).toBe('ready');
-    expect(result.current.title).toBe('回调提案');
-    expect(result.current.details).toBe('回调正文');
+    expect(result.current.status).toBe('paused');
     expect(result.current.submitterId).toBeUndefined();
-    expect(result.current.votesStatus).toBe('paused');
-    result.current.refetchVotes();
-    expect(votesRetry).toHaveBeenCalledOnce();
+    result.current.refetch();
+    expect(submitterRetry).toHaveBeenCalledOnce();
   });
 
   it.each([0n, 1n, 2n])(

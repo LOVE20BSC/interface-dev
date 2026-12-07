@@ -7,7 +7,6 @@ import {
   govRewardPools,
   isGovRewardMintable,
   isProposalRewardEligible,
-  isNoCallbackExecutorMode,
   isProposalExecutorValid,
   minProposalVoteAmount,
   mintableRounds,
@@ -152,12 +151,6 @@ describe('utf8ByteLength / isProposalExecutorValid', () => {
     expect(isProposalExecutorValid('0x0000000000000000000000000000000000000000')).toBe(false);
     expect(isProposalExecutorValid('0x1234')).toBe(false);
     expect(isProposalExecutorValid('not-an-address')).toBe(false);
-  });
-
-  it('只有 NoCallback 开放通用治理写操作', () => {
-    expect(isNoCallbackExecutorMode(NO_CALLBACK_EXECUTOR_MODE)).toBe(true);
-    expect(isNoCallbackExecutorMode(CALLBACK_EXECUTOR_MODE)).toBe(false);
-    expect(isNoCallbackExecutorMode(undefined)).toBe(false);
   });
 
   it('Callback 与未知执行模式分开归类', () => {

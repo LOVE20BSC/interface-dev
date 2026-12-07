@@ -76,6 +76,18 @@ export const ABI_MODULES = [
   { file: 'multicall3.ts', exportName: 'multicall3Abi', contract: 'Multicall3' },
   { file: 'batch-transfer.ts', exportName: 'batchTransferAbi', contract: 'BatchTransfer' },
   { file: 'love20-hub.ts', exportName: 'love20HubAbi', contract: 'LOVE20Hub' },
+  // 已知执行器插件的结构化载荷（`/submit/new`、`/vote/:id`）用它核对回调接口，见 ADR-0016。
+  { file: 'lp-executor.ts', exportName: 'lpExecutorAbi', contract: 'LpExecutor' },
+  {
+    file: 'group-action-executor.ts',
+    exportName: 'groupActionExecutorAbi',
+    contract: 'GroupActionExecutor',
+  },
+  {
+    file: 'group-service-executor.ts',
+    exportName: 'groupServiceExecutorAbi',
+    contract: 'GroupServiceExecutor',
+  },
 ];
 
 /**

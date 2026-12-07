@@ -1,9 +1,11 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useReadContract } from 'wagmi';
 import { submitAbi } from '@/config/abis';
 import { configuredAddress, type HexAddress } from '@/config/networks';
 import { copy } from '@/shared/config/copy-pages';
+import { shortenAddress } from '@/shared/lib/format';
 import { useCommunityToken } from '@/entities/community-token/model/use-community-token';
+import { useCommunityTokenOptions } from '@/entities/community-token/model/use-community-token-options';
 import { useGovAccess } from '@/entities/gov-core/model/use-gov-access';
 import { useSubmitContext } from '@/entities/gov-core/model/use-submit-context';
 import { useWalletConnection } from '@/features/connect-wallet/model/use-wallet-connection';
@@ -23,7 +25,25 @@ import { GovAccessGate } from '@/widgets/gov-access-gate/gov-access-gate';
  */
 export function SubmitNewPage() {
   const { symbol } = useCommunityContext();
+  /**
+   * 深链：`?executor=0x…` 由画面外的执行器方（例如某个行动执行合约的文档）直接给链接，
+   * 页面把它填进「提案执行地址」；命中已知执行器就渲染对应的结构化表单。地址不合法就忽略。
+   */
+  const [searchParams] = useSearchParams();
+  const initialExecutor = searchParams.get('executor') ?? undefined;
   const token = useCommunityToken(symbol);
+  /**
+   * 「结算来源的社区代币」下拉的选项：当前社区代币 + 它的直接子币（合约只接受这两种）。
+   * 读不到子币时只给当前社区，不拦创建。
+   */
+  const tokenChoices = useCommunityTokenOptions(token.address, token.symbol);
+  const tokenSelectOptions = tokenChoices.options.map((option) => ({
+    value: option.address,
+    label: copy.gov.executorPayload.tokenOption(
+      option.symbol === '' ? '' : option.symbol,
+      shortenAddress(option.address),
+    ),
+  }));
   const { isWrongChain } = useWalletConnection();
   const access = useGovAccess(token.address, ['submit', 'stake', 'phase']);
   const submitAddress = configuredAddress('submit');
@@ -94,6 +114,9 @@ export function SubmitNewPage() {
             submittedTitle={submittedTitle}
             write={write}
             onRefetch={refetchAll}
+            initialExecutor={initialExecutor}
+            tokenDecimals={token.decimals}
+            tokenOptions={tokenSelectOptions}
           />
         )}
       </GovAccessGate>

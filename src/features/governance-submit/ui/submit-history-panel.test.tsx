@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { HexAddress } from '@/config/networks';
+import { configuredAddress, type HexAddress } from '@/config/networks';
 import type { ProposalHistory } from '@/entities/gov-core/model/use-proposal-history';
 import type { SubmitContext } from '@/entities/gov-core/model/use-submit-context';
 import { copy } from '@/shared/config/copy-pages';
@@ -41,7 +41,7 @@ const CONTEXT: SubmitContext = {
   refetch: () => {},
 };
 
-function history(executorMode: number): ProposalHistory {
+function history(executorMode: number, executor: string = EXECUTOR): ProposalHistory {
   return {
     status: 'ready',
     items: [
@@ -50,7 +50,7 @@ function history(executorMode: number): ProposalHistory {
         authorId: 7n,
         title: '测试提案',
         details: '测试正文',
-        executor: EXECUTOR,
+        executor: executor as HexAddress,
         executorMode,
         submittedThisRound: false,
       },
@@ -60,7 +60,10 @@ function history(executorMode: number): ProposalHistory {
   };
 }
 
-function renderPanel(executorMode: number): void {
+function renderPanel(
+  executorMode: number,
+  executor?: string,
+): { readonly write: SubmitExistingWrite } {
   const write: SubmitExistingWrite = {
     stage: 'idle',
     error: null,
@@ -79,24 +82,93 @@ function renderPanel(executorMode: number): void {
         context={CONTEXT}
         page={1}
         totalPages={1}
-        history={history(executorMode)}
+        history={history(executorMode, executor)}
         write={write}
         onRefetch={() => {}}
         onPageChange={() => {}}
       />
     </MemoryRouter>,
   );
+  return { write };
 }
 
+describe('SubmitHistoryPanel · 已知执行器的推举回调不读数据', () => {
+  it('回调提案的执行地址是已知执行器时，不开抽屉直接推举，推举数据固定 0x', () => {
+    const lpExecutor = configuredAddress('lpExecutor') ?? EXECUTOR;
+    const { write } = renderPanel(1, lpExecutor);
+
+    fireEvent.click(screen.getByTestId('gov-submit-history-action-42'));
+
+    expect(screen.queryByTestId('gov-submit-history-callback')).toBeNull();
+    expect(write.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ proposalId: 42n, submitData: '0x' }),
+    );
+  });
+});
+
 describe('SubmitHistoryPanel executor modes', () => {
-  it.each([
-    { executorMode: 1, message: copy.gov.submit.historyCallbackReadOnly },
-    { executorMode: 2, message: copy.gov.executorMode.unsupportedReadOnly },
-  ])('执行模式 $executorMode 只读且不渲染推举按钮', ({ executorMode, message }) => {
-    renderPanel(executorMode);
+  it('未知执行模式只读且不渲染推举按钮', () => {
+    renderPanel(2);
 
     const row = screen.getByTestId('gov-submit-history-row-42');
     expect(within(row).queryByRole('button')).toBeNull();
-    expect(screen.getByTestId('gov-submit-history-action-42')).toHaveTextContent(message);
+    expect(screen.getByTestId('gov-submit-history-action-42')).toHaveTextContent(
+      copy.gov.executorMode.unsupportedReadOnly,
+    );
+  });
+
+  it('不回调提案一键推举，载荷固定 0x', () => {
+    const { write } = renderPanel(0);
+
+    fireEvent.click(screen.getByTestId('gov-submit-history-action-42'));
+
+    expect(write.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ proposalId: 42n, submitData: '0x' }),
+    );
+  });
+
+  it('回调提案先开抽屉填推举数据，填完才发交易', () => {
+    const { write } = renderPanel(1);
+
+    fireEvent.click(screen.getByTestId('gov-submit-history-action-42'));
+    expect(write.submit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('gov-submit-history-callback')).toHaveTextContent(
+      copy.gov.submit.historyCallbackSheetBody('42', '测试提案'),
+    );
+
+    fireEvent.change(screen.getByTestId('gov-submit-history-data'), {
+      target: { value: '0xAB' },
+    });
+    fireEvent.click(screen.getByTestId('gov-submit-history-callback-confirm'));
+
+    expect(write.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ proposalId: 42n, submitData: '0xAB' }),
+    );
+  });
+
+  it('回调提案的推举数据格式不对时本地拦住，不发交易', () => {
+    const { write } = renderPanel(1);
+
+    fireEvent.click(screen.getByTestId('gov-submit-history-action-42'));
+    fireEvent.change(screen.getByTestId('gov-submit-history-data'), {
+      target: { value: '0xabc' },
+    });
+    fireEvent.click(screen.getByTestId('gov-submit-history-callback-confirm'));
+
+    expect(write.submit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('gov-submit-history-data-error')).toHaveTextContent(
+      copy.gov.submit.issueSubmitDataInvalid,
+    );
+  });
+
+  it('回调提案留空推举数据时按 0x 提交', () => {
+    const { write } = renderPanel(1);
+
+    fireEvent.click(screen.getByTestId('gov-submit-history-action-42'));
+    fireEvent.click(screen.getByTestId('gov-submit-history-callback-confirm'));
+
+    expect(write.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ proposalId: 42n, submitData: '0x' }),
+    );
   });
 });

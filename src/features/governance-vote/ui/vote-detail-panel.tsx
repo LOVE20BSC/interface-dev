@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { HexAddress } from '@/config/networks';
+import { resolvePayload } from '@/domain/executor-payload';
+import { executorPayloadIssues } from '@/entities/proposal-executor/lib/encode';
+import { executorPayloadIssueCopy } from '@/entities/proposal-executor/lib/issue-copy';
+import { fieldTestIdSuffix } from '@/entities/proposal-executor/lib/plugin';
+import { findProposalExecutor } from '@/entities/proposal-executor/lib/registry';
+import { ExecutorPayloadField } from '@/shared/ui/executor-payload-field';
 import { copy } from '@/shared/config/copy-pages';
 import {
   VOTE_DECIMALS,
   classifyExecutorMode,
-  isNoCallbackExecutorMode,
   isProposalRewardEligible,
   minProposalVoteAmount,
   validateVoteAllocation,
@@ -14,6 +19,7 @@ import { formatTokenAmount } from '@/shared/lib/format';
 import { formatSharePercent } from '@/shared/lib/share-percent';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { CalldataField } from '@/shared/ui/calldata-field';
 import { Card, CardDescription, CardTitle } from '@/shared/ui/card';
 import { CopyableAddress } from '@/shared/ui/copyable-address';
 import { Sheet } from '@/shared/ui/sheet';
@@ -44,6 +50,10 @@ export interface VoteDetailPanelProps {
  * 与列表页的分工：列表只负责「点哪个提案」，这里负责「投多少」。快捷按钮把
  * **还能投的票数**按 25% / 50% / 100% 折算成票数（`lib/vote-share`），也允许直接填；
  * 提交仍是同一个 `Vote.vote`（单提案），回执数字来自 `VoteCast` 事件。
+ *
+ * 回调提案多一个「投票数据」：留空就是 `voteData = []`，填了随交易带上，由提案执行
+ * 合约处理（`Vote.sol:86-98` 要求长度要么 0、要么与提案数相等）。未知执行模式没有
+ * 通用投票口径，仍是只读详情。
  */
 export function VoteDetailPanel({
   voteAddress,
@@ -57,14 +67,45 @@ export function VoteDetailPanel({
   onRefetch,
 }: VoteDetailPanelProps) {
   const [raw, setRaw] = useState('');
+  const [voteDataText, setVoteDataText] = useState('');
+  const [votePayloadValues, setVotePayloadValues] = useState<Record<string, string>>({});
   const [localError, setLocalError] = useState<string | null>(null);
 
   const remaining = quota.remaining;
   const busy = write.stage !== 'idle' || write.receipt !== null;
   const parsed = parseVoteAmount(raw);
   const isSubmitted = detail.submitterId !== undefined && detail.submitterId > 0n;
-  const supportsVoting = isNoCallbackExecutorMode(detail.executorMode);
   const executorMode = classifyExecutorMode(detail.executorMode);
+  const callback = executorMode === 'callback';
+  /**
+   * 回调提案的投票附件按执行器插件分三档（ADR-0016）：
+   * - 不认识的执行器 → `raw`：通用十六进制，原样交给合约；
+   * - 认识但不接受附件（LpExecutor / GroupServiceExecutor）→ `none`：不给填写框，
+   *   因为非空载荷会被合约回滚 `UnexpectedVoteData`；
+   * - 认识且接受结构化附件（GroupActionExecutor 的验证人编号）→ `structured`，留空就是不带数据。
+   */
+  const executorBinding = findProposalExecutor(detail.executor);
+  const voteAdapter = executorBinding?.voteAdapter ?? null;
+  const voteSpec =
+    executorBinding !== undefined && executorBinding.plugin.vote.kind === 'fields'
+      ? executorBinding.plugin.vote.spec
+      : null;
+  const votePayloadMode: 'raw' | 'none' | 'structured' =
+    executorBinding === undefined ? 'raw' : voteAdapter === null ? 'none' : 'structured';
+  const votePayloadIssues =
+    voteSpec === null ? {} : executorPayloadIssues(voteSpec, votePayloadValues);
+  const votePayload =
+    !callback || votePayloadMode === 'none'
+      ? undefined
+      : votePayloadMode === 'structured' && voteAdapter !== null
+        ? resolvePayload(
+            { kind: 'structured', adapterId: voteAdapter.id, values: votePayloadValues },
+            [voteAdapter],
+          )
+        : resolvePayload({ kind: 'raw', text: voteDataText });
+  const voteDataInvalid = votePayload?.kind === 'invalid';
+  /** 未知执行模式仍然只读；回调模式现在可以投，只是多一个载荷输入。 */
+  const supportsVoting = executorMode !== 'unsupported';
   const allocationIssue =
     parsed.kind === 'ok'
       ? validateVoteAllocation(
@@ -76,6 +117,7 @@ export function VoteDetailPanel({
     detail.status === 'ready' &&
     isSubmitted &&
     supportsVoting &&
+    !voteDataInvalid &&
     !busy &&
     remaining !== undefined &&
     remaining > 0n &&
@@ -103,6 +145,8 @@ export function VoteDetailPanel({
       memberId,
       proposalIds: [detail.proposalId],
       voteAmounts: [parsed.value],
+      // 留空就不传（合约允许 voteData 为空数组），填了才带一段。
+      ...(votePayload?.kind === 'ok' ? { voteData: votePayload.value } : {}),
     });
   };
 
@@ -157,11 +201,7 @@ export function VoteDetailPanel({
       {/* 0. 投多少票：输入 + 快捷百分比 + 提交（owner 2026-11-22 布局） */}
       {!supportsVoting ? (
         <Card data-testid="gov-vote-detail-executor-mode">
-          <CardDescription>
-            {executorMode === 'callback'
-              ? copy.gov.vote.callbackReadOnly
-              : copy.gov.executorMode.unsupportedReadOnly}
-          </CardDescription>
+          <CardDescription>{copy.gov.executorMode.unsupportedReadOnly}</CardDescription>
         </Card>
       ) : detail.submitterId === undefined || quota.status === 'loading' ? (
         <div aria-busy="true">
@@ -228,6 +268,79 @@ export function VoteDetailPanel({
               ? copy.common.unknown
               : copy.gov.vote.detail.amountHint(formatTokenAmount(remaining, VOTE_DECIMALS))}
           </p>
+          {callback ? (
+            votePayloadMode === 'none' ? (
+              <div className="mt-4 border-t border-line pt-3">
+                <p
+                  className="text-xs leading-5 text-muted"
+                  data-testid="gov-vote-detail-payload-none"
+                >
+                  {copy.gov.executorPayload.voteNoneNote}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2 border-t border-line pt-3">
+                <p className="text-xs leading-5 text-muted" data-testid="gov-vote-detail-callback">
+                  {copy.gov.vote.callbackVoteHint}
+                </p>
+                {voteSpec === null || executorBinding === undefined ? (
+                  <CalldataField
+                    id="gov-vote-detail-data"
+                    testId="gov-vote-detail-data"
+                    label={copy.gov.vote.voteDataLabel}
+                    hint={copy.gov.vote.voteDataHint}
+                    placeholder={copy.gov.vote.voteDataPlaceholder}
+                    value={voteDataText}
+                    rows={2}
+                    disabled={busy}
+                    error={voteDataInvalid ? copy.gov.vote.issueVoteDataInvalid : null}
+                    onChange={(value) => {
+                      setVoteDataText(value);
+                      setLocalError(null);
+                    }}
+                  />
+                ) : (
+                  <div data-testid="gov-vote-detail-payload">
+                    <span className="text-xs font-medium text-muted">
+                      {copy.gov.vote.voteDataLabel}
+                    </span>
+                    <div className="mt-1 space-y-3">
+                      {voteSpec.fields.map((field) => {
+                        const value = votePayloadValues[field.name] ?? '';
+                        // 投票附件字段少而可选：不藏 `required`，避免将来出现「按钮灰了却
+                        // 没有任何提示」的死角（当前唯一的字段 verifierId 留空不算 issue）。
+                        const issue = votePayloadIssues[field.name];
+                        const fieldCopy =
+                          copy.gov.executorPayload.voteFields[executorBinding.plugin.id]?.[
+                            field.name
+                          ];
+                        return (
+                          <ExecutorPayloadField
+                            key={field.name}
+                            field={field}
+                            testId={`gov-vote-detail-payload-${fieldTestIdSuffix(field.name)}`}
+                            value={value}
+                            label={fieldCopy?.label ?? field.name}
+                            hint={fieldCopy?.hint ?? ''}
+                            placeholder={fieldCopy?.placeholder ?? ''}
+                            error={issue === undefined ? null : executorPayloadIssueCopy(issue)}
+                            disabled={busy}
+                            onChange={(next) => {
+                              setVotePayloadValues((current) => ({
+                                ...current,
+                                [field.name]: next,
+                              }));
+                              setLocalError(null);
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          ) : null}
           {(localError ?? write.error !== null) ? (
             <p
               role="alert"

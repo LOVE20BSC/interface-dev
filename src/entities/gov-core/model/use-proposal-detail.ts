@@ -2,7 +2,7 @@ import { useReadContract } from 'wagmi';
 import { mintAbi, stakeAbi, submitAbi, voteAbi } from '@/config/abis';
 import { CONTRACT_ERROR_CATALOG } from '@/config/errors.generated';
 import { configuredAddress, type HexAddress } from '@/config/networks';
-import { isNoCallbackExecutorMode } from '@/domain/gov-core';
+import { classifyExecutorMode } from '@/domain/gov-core';
 import { extractRevertData } from '@/shared/lib/errors';
 import { useProposalVotes } from './use-proposal-votes';
 
@@ -168,7 +168,11 @@ export function useProposalDetail(
   const entry = info.data?.[0];
   if (entry === undefined) return empty(proposalId, 'not-found', refetch);
   const executorMode = Number(entry.body.executorMode);
-  const requiresSubmitter = isNoCallbackExecutorMode(executorMode);
+  /**
+   * 能投票的提案（不回调与回调）都要先知道本轮推举人：投票表单按
+   * `submitterId > 0` 判断「本轮已推举」。未知执行模式是只读详情，不拿推举人卡住整页。
+   */
+  const requiresSubmitter = classifyExecutorMode(executorMode) !== 'unsupported';
   if (requiresSubmitter) {
     if (submitterEnabled && submitter.data === undefined && submitter.fetchStatus === 'paused') {
       return empty(proposalId, 'paused', refetch);

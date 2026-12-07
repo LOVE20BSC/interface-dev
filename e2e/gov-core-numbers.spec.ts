@@ -132,12 +132,25 @@ const deployment = JSON.parse(
     phase: `0x${string}`;
     weth: `0x${string}`;
     lpExecutor: `0x${string}`;
+    groupActionExecutor: `0x${string}`;
+    groupServiceExecutor: `0x${string}`;
     pair: `0x${string}`;
   };
 };
 
-const { tokenAddress, stake, vote, submit, mint, phase, weth, lpExecutor, pair } =
-  deployment.addresses;
+const {
+  tokenAddress,
+  stake,
+  vote,
+  submit,
+  mint,
+  phase,
+  weth,
+  lpExecutor,
+  groupActionExecutor,
+  groupServiceExecutor,
+  pair,
+} = deployment.addresses;
 
 /**
  * 只读客户端直连同一条链（`ANVIL_RPC` 与页面里烘焙的 `VITE_ANVIL_RPC` 是同一个端点，
@@ -189,6 +202,7 @@ const SUBMIT_ABI = parseAbi([
   'function submitNewProposal(address tokenAddress, uint256 memberId, (string title, string details, address executor, uint8 executorMode, bytes creationData) proposalBody, bytes submitData) returns (uint256)',
   'function canSubmit(address tokenAddress, uint256 memberId) view returns (bool)',
   'function MAX_TITLE_LENGTH() view returns (uint256)',
+  'function MAX_CREATION_DATA_BYTES() view returns (uint256)',
   'function SUBMIT_MIN_RATIO() view returns (uint256)',
   'function proposalIdBySubmitterId(address tokenAddress, uint256 round, uint256 memberId) view returns (uint256)',
   'function submitInfos(address tokenAddress, uint256 round, uint256 offset, uint256 limit, bool reverse) view returns ((uint256 proposalId, uint256 submitterId)[] infos, uint256 totalCount)',
@@ -400,6 +414,14 @@ async function readMaxTitleLength(): Promise<bigint> {
     address: submit,
     abi: SUBMIT_ABI,
     functionName: 'MAX_TITLE_LENGTH',
+  });
+}
+
+async function readMaxCreationDataBytes(): Promise<bigint> {
+  return client.readContract({
+    address: submit,
+    abi: SUBMIT_ABI,
+    functionName: 'MAX_CREATION_DATA_BYTES',
   });
 }
 
@@ -745,7 +767,7 @@ async function seedCallbackProposal(
     memberId,
     {
       title,
-      details: 'Callback chain → vote list → read-only detail 的正常路径夹具。',
+      details: 'Callback chain → vote list → 详情带载荷投票的正常路径夹具。',
       executor: lpExecutor,
       executorMode: 1 as const,
       creationData,
@@ -787,6 +809,122 @@ async function seedCallbackProposal(
     'LpExecutor.onProposalCreated 应当接受同一对地址',
   ).toBe(pair);
   return proposalId;
+}
+
+/**
+ * 用「提案执行地址」选择器选中 LpExecutor 再把字段填满（截图用：这条路才是主路径，
+ * 手填地址只是兜底）。
+ */
+async function fillLpExecutorCreationViaPicker(target: Page): Promise<`0x${string}`> {
+  await target.getByTestId('gov-submit-title').fill(TITLE);
+  await target.getByTestId('gov-submit-details').fill(DETAILS);
+  await target.getByTestId('gov-submit-executor-picker').selectOption('lp-executor');
+  await target.getByTestId('gov-submit-payload-join-token-address').fill(pair);
+  // 人话单位：倍数按「5 倍」填、比例按「0.03%」填，编码时换成 1e18 定点。
+  await target.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
+  await target.getByTestId('gov-submit-payload-min-gov-ratio').fill('0.03');
+  return encodeAbiParameters(
+    [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
+    [pair, 5n * 10n ** 18n, 3n * 10n ** 14n],
+  );
+}
+
+/**
+ * 在 `/submit/new` 上把创建数据填成链群行动执行器的 9 个字段（G16），返回页面应当显示的编码结果。
+ * 期望值同样是 viem 独立编码，不复用 `src/` 的插件。
+ */
+async function fillGroupActionCreation(target: Page): Promise<`0x${string}`> {
+  await target.getByTestId('gov-submit-executor').fill(groupActionExecutor);
+  // 已知执行器会把提案类型锁成回调（开关隐藏），只在它还渲染时才点。
+  if (await target.getByTestId('gov-submit-mode-callback').count()) {
+    await target.getByTestId('gov-submit-mode-callback').click();
+  }
+  await target.getByTestId('gov-submit-payload-join-token-address').fill(pair);
+  // 人话单位：质押量按「枚」、比例按百分比、层数按层。
+  await target.getByTestId('gov-submit-payload-activation-stake-amount').fill('100000');
+  await target.getByTestId('gov-submit-payload-max-join-amount-ratio').fill('100');
+  await target.getByTestId('gov-submit-payload-activation-min-gov-ratio').fill('0.1');
+  await target.getByTestId('gov-submit-payload-verifier-stake-amount').fill('600000');
+  await target.getByTestId('gov-submit-payload-verifier-punishment-ratio').fill('10');
+  await target.getByTestId('gov-submit-payload-provider-trace-depth').fill('2');
+  // 验证项是成对编辑器：点一次加号变成两行，再逐行填名称 / 说明。
+  await target.getByTestId('gov-submit-payload-verification-keys-add').click();
+  await target.getByTestId('gov-submit-payload-verification-keys-name-0').fill('完成情况');
+  await target.getByTestId('gov-submit-payload-verification-keys-description-0').fill('提交的截图');
+  await target.getByTestId('gov-submit-payload-verification-keys-name-1').fill('活跃度');
+  await target
+    .getByTestId('gov-submit-payload-verification-keys-description-1')
+    .fill('最近 7 天的记录');
+  return encodeAbiParameters(
+    [
+      { type: 'address' },
+      { type: 'uint256' },
+      { type: 'uint256' },
+      { type: 'uint256' },
+      { type: 'uint256' },
+      { type: 'uint256' },
+      { type: 'uint256' },
+      { type: 'string[]' },
+      { type: 'string[]' },
+    ],
+    [
+      pair,
+      100000n * 10n ** 18n,
+      10n ** 18n,
+      10n ** 15n,
+      600000n * 10n ** 18n,
+      10n ** 17n,
+      2n,
+      ['完成情况', '活跃度'],
+      ['提交的截图', '最近 7 天的记录'],
+    ],
+  );
+}
+
+/**
+ * 在 `/submit/new` 上把创建数据填成链群服务执行器的 4 个字段（G16）。
+ */
+async function fillGroupServiceCreation(target: Page): Promise<`0x${string}`> {
+  await target.getByTestId('gov-submit-executor').fill(groupServiceExecutor);
+  // 已知执行器会把提案类型锁成回调（开关隐藏），只在它还渲染时才点。
+  if (await target.getByTestId('gov-submit-mode-callback').count()) {
+    await target.getByTestId('gov-submit-mode-callback').click();
+  }
+  // 结算来源是下拉：默认就是当前社区代币（第一个选项）。
+  await expect(target.getByTestId('gov-submit-payload-action-token-address')).toHaveValue(
+    tokenAddress,
+  );
+  await target.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
+  await target.getByTestId('gov-submit-payload-public-verifier-ratio').fill('10');
+  await target.getByTestId('gov-submit-payload-provider-incentive-ratios').fill('20, 10');
+  return encodeAbiParameters(
+    [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint256[]' }],
+    [tokenAddress, 5n * 10n ** 18n, 10n ** 17n, [2n * 10n ** 17n, 10n ** 17n]],
+  );
+}
+
+/**
+ * 在 `/submit/new` 上把创建数据填成 LpExecutor 的三个字段（G16），返回页面应当显示的编码结果。
+ *
+ * 期望值用 viem 的 `encodeAbiParameters` 独立编一遍：不复用 `src/` 里的适配器，
+ * 页面编错了才会红。
+ */
+async function fillLpExecutorCreation(target: Page): Promise<`0x${string}`> {
+  await target.getByTestId('gov-submit-title').fill(TITLE);
+  await target.getByTestId('gov-submit-details').fill(DETAILS);
+  await target.getByTestId('gov-submit-executor').fill(lpExecutor);
+  // 已知执行器会把提案类型锁成回调（开关隐藏），只在它还渲染时才点。
+  if (await target.getByTestId('gov-submit-mode-callback').count()) {
+    await target.getByTestId('gov-submit-mode-callback').click();
+  }
+  await target.getByTestId('gov-submit-payload-join-token-address').fill(pair);
+  // 人话单位：倍数按「5 倍」填、比例按「0.03%」填，编码时换成 1e18 定点。
+  await target.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
+  await target.getByTestId('gov-submit-payload-min-gov-ratio').fill('0.03');
+  return encodeAbiParameters(
+    [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
+    [pair, 5n * 10n ** 18n, 3n * 10n ** 14n],
+  );
 }
 
 async function openPage(page: Page, path: string): Promise<void> {
@@ -1995,14 +2133,14 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     }
   });
 
-  test('用例 G15 · Callback 提案从链上进入列表与只读详情', async ({ page }) => {
+  test('用例 G15 · Callback 提案从链上进入列表，详情可投票（执行器不收附件）', async ({ page }) => {
     const snapshot = await snapshotChain();
     let miningSuspended = false;
     try {
       await mineToNextPhase();
       const callbackRound = await readPhase();
       expect(callbackRound, 'Callback 提案必须落在已开始的真实轮次').toBeGreaterThan(0n);
-      const callbackTitle = 'Callback 提案只读回归';
+      const callbackTitle = 'Callback 提案回归';
       const callbackProposalId = await seedCallbackProposal(
         callbackRound,
         ACCOUNT,
@@ -2016,25 +2154,35 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       const row = page.getByTestId(`gov-vote-proposal-${callbackProposalId.toString()}`);
       await expect(row).toBeVisible({ timeout: 30_000 });
       await expect(row).toContainText(callbackTitle);
+      // 通用页现在也能投回调提案：列表给的是「去投票」，不是「查看记录」。
       await expect(
         page.getByTestId(`gov-vote-proposal-executor-${callbackProposalId.toString()}`),
-      ).toHaveText('这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。');
-      await expect(page.getByTestId(`gov-vote-open-${callbackProposalId.toString()}`)).toHaveCount(
+      ).toHaveText('回调提案：这个提案执行地址不接受投票数据，直接投票就行。');
+      await expect(page.getByTestId(`gov-vote-view-${callbackProposalId.toString()}`)).toHaveCount(
         0,
       );
 
-      const view = page.getByTestId(`gov-vote-view-${callbackProposalId.toString()}`);
-      await expect(view).toHaveText('查看记录');
-      await view.click();
+      const open = page.getByTestId(`gov-vote-open-${callbackProposalId.toString()}`);
+      await expect(open).toHaveText('去投票');
+      await open.click();
       await expect(page.getByTestId('gov-vote-detail-proposal')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId('gov-vote-detail-proposal-title')).toHaveText(callbackTitle);
-      await expect(page.getByTestId('gov-vote-detail-executor-mode')).toHaveText(
-        '这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。',
+      // 只读卡消失，换成正常的投票表单 + 一段可选的投票数据。
+      await expect(page.getByTestId('gov-vote-detail-executor-mode')).toHaveCount(0);
+      // 「可以附上投票数据」这句对 LpExecutor 不成立：它不收附件，这句也不该出现。
+      await expect(page.getByTestId('gov-vote-detail-callback')).toHaveCount(0);
+      await expect(page.getByTestId('gov-vote-detail-amount')).toBeVisible();
+      // LpExecutor 的 `onProposalVoted` 对非空 voteData 直接回滚 `UnexpectedVoteData`
+      // （`LpExecutor.sol:147`），所以插件声明「不接受附件」：填写框收起来，只留一句说明。
+      await expect(page.getByTestId('gov-vote-detail-data')).toHaveCount(0);
+      await expect(page.getByTestId('gov-vote-detail-payload-none')).toHaveText(
+        '这个提案执行地址不接受投票数据：填了会被拒绝，所以这里不提供填写框。',
       );
-      await expect(page.getByTestId('gov-vote-detail-quota')).toHaveCount(0);
-      await expect(page.getByTestId('gov-vote-detail-quick')).toHaveCount(0);
-      await expect(page.getByTestId('gov-vote-detail-amount')).toHaveCount(0);
-      await expect(page.getByTestId('gov-vote-detail-submit')).toHaveCount(0);
+      // 投票按钮由「票数输入合法」门控（`VoteDetailPanel#canSubmit` 要求 `parseVoteAmount` 为 ok）：
+      // 空输入时禁用，填一个合法票数后启用。G15 不真的提交，证明的是「表单可投、不是只读卡」。
+      await expect(page.getByTestId('gov-vote-detail-submit')).toBeDisabled();
+      await page.getByTestId('gov-vote-detail-amount').fill('1');
+      await expect(page.getByTestId('gov-vote-detail-submit')).toBeEnabled();
 
       await captureState(
         page,
@@ -2047,10 +2195,10 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
           await expect(capturedRow).toContainText(callbackTitle, { timeout: 30_000 });
           await expect(
             target.getByTestId(`gov-vote-proposal-executor-${callbackProposalId.toString()}`),
-          ).toHaveText('这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。');
+          ).toHaveText('回调提案：这个提案执行地址不接受投票数据，直接投票就行。');
           await expect(
             target.getByTestId(`gov-vote-open-${callbackProposalId.toString()}`),
-          ).toHaveCount(0);
+          ).toHaveText('去投票');
         },
         `gov-vote-proposal-${callbackProposalId.toString()}`,
       );
@@ -2064,16 +2212,226 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
             callbackTitle,
             { timeout: 30_000 },
           );
-          await expect(target.getByTestId('gov-vote-detail-executor-mode')).toHaveText(
-            '这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。',
-          );
-          await expect(target.getByTestId('gov-vote-detail-quota')).toHaveCount(0);
-          await expect(target.getByTestId('gov-vote-detail-quick')).toHaveCount(0);
-          await expect(target.getByTestId('gov-vote-detail-amount')).toHaveCount(0);
-          await expect(target.getByTestId('gov-vote-detail-submit')).toHaveCount(0);
+          await expect(target.getByTestId('gov-vote-detail-executor-mode')).toHaveCount(0);
+          await expect(target.getByTestId('gov-vote-detail-callback')).toHaveCount(0);
+          await expect(target.getByTestId('gov-vote-detail-data')).toHaveCount(0);
+          await expect(target.getByTestId('gov-vote-detail-payload-none')).toBeVisible();
+          await expect(target.getByTestId('gov-vote-detail-submit')).toBeDisabled();
+          await target.getByTestId('gov-vote-detail-amount').fill('1');
+          await expect(target.getByTestId('gov-vote-detail-submit')).toBeEnabled();
         },
         'gov-vote-detail-proposal',
       );
+    } finally {
+      try {
+        await revertChain(snapshot);
+      } finally {
+        if (miningSuspended) await restoreMining();
+      }
+    }
+  });
+
+  /**
+   * G16（ADR-0016）：命中已知执行器 `LpExecutor` 时，创建数据从「通用十六进制」换成三个字段，
+   * 页面实时给出编码结果与字节数；「原始数据」永远保留为兜底。
+   *
+   * 「编码对不对」不由页面自证：真正提交后由 `LpExecutor.onProposalCreated` 解码落库，
+   * 这里读回 `joinTokenAddress(token, proposalId)`，它必须等于表单里填的那个交易对地址。
+   */
+  test('用例 G16 · 已知执行器：三个执行器的结构化创建数据编成载荷并落链', async ({ page }) => {
+    const snapshot = await snapshotChain();
+    let miningSuspended = false;
+    try {
+      // 新轮次才没推举过：G15 的夹具在上一轮用掉了这个身份的推举名额。
+      await mineToNextPhase();
+      const phase = await readPhase();
+      expect(await readSubmittedProposalId(phase), '新轮次里这个身份还没有推举').toBe(0n);
+
+      await openPage(page, '/submit/new');
+      await expect(page.getByTestId('gov-submit-form')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('gov-submit-submit')).toBeEnabled({ timeout: 20_000 });
+
+      // ---- 0a. 深链：?executor= 把已知执行器直接带进来，页面自己渲染对应表单 ----
+      await page.goto(`/submit/new?executor=${lpExecutor}&symbol=${SYMBOL}`);
+      await connect(page);
+      await expect(page.getByTestId('gov-submit-executor-picker')).toHaveValue('lp-executor', {
+        timeout: 20_000,
+      });
+      await expect(page.getByTestId('gov-submit-payload-fields')).toBeVisible();
+      await expect(page.getByTestId('gov-submit-mode-callback')).toHaveCount(0);
+      // 已知执行器不读推举数据：这个输入框也不该出现。
+      await expect(page.getByTestId('gov-submit-submit-data')).toHaveCount(0);
+      // 回到默认入口继续后面的步骤（深链只验证预填，不改变其它步骤的前置状态）。
+      await openPage(page, '/submit/new');
+
+      // ---- 0. 回调地址先过「是不是合约」：EOA 直接拦下（合约侧是 CallbackExecutorNotContract）----
+      await page.getByTestId('gov-submit-title').fill(TITLE);
+      await page.getByTestId('gov-submit-details').fill(DETAILS);
+      await page
+        .getByTestId('gov-submit-executor')
+        .fill('0x0000000000000000000000000000000000000001');
+      await page.getByTestId('gov-submit-mode-callback').click();
+      await expect(page.getByTestId('gov-submit-executor-code')).toHaveText(
+        '这个地址没有代码。回调模式要求提案执行地址是合约地址，推举会被拒绝。',
+        { timeout: 15_000 },
+      );
+      await expect(page.getByTestId('gov-submit-submit')).toBeDisabled();
+      await expect(page.getByTestId('gov-submit-disabled-reason')).toHaveText(
+        '提案执行地址还不能用来接收回调，先改上面标红的那一处。',
+      );
+
+      // ---- 0b. 已知执行器可以直接选，不用手填地址（owner 2026-12-06：手填体验不好）----
+      await page.getByTestId('gov-submit-executor-picker').selectOption('lp-executor');
+      await expect(page.getByTestId('gov-submit-executor')).toHaveText('0x9A9f…63AE');
+      await expect(page.getByTestId('gov-submit-executor-callback-only')).toBeVisible();
+      // 已知执行器只能按回调处理：提案类型整块不再渲染。
+      await expect(page.getByTestId('gov-submit-mode-callback')).toHaveCount(0);
+      await expect(page.getByTestId('gov-submit-mode-no-callback')).toHaveCount(0);
+      await expect(page.getByTestId('gov-submit-payload-fields')).toBeVisible();
+      // 切回手动填写：输入框回来并带上同一个地址，后面的手填路径照旧走。
+      await page.getByTestId('gov-submit-executor-picker').selectOption('manual');
+      await expect(page.getByTestId('gov-submit-executor')).toHaveValue(lpExecutor);
+
+      // ---- 1. 地址命中适配器：创建数据换成三个字段，手填框让位 ----
+      const creationData = await fillLpExecutorCreation(page);
+      // 换成部署过的执行器后，同一处提示变成「有代码」。
+      await expect(page.getByTestId('gov-submit-executor-code')).toHaveText(
+        '这个地址有代码，回调会交给它处理。',
+        { timeout: 15_000 },
+      );
+      await expect(page.getByTestId('gov-submit-payload-known')).toContainText('已支持的合约');
+      await expect(page.getByTestId('gov-submit-payload-fields')).toBeVisible();
+      await expect(page.getByTestId('gov-submit-creation-data')).toHaveCount(0);
+      await expect(page.getByTestId('gov-submit-payload-mode-raw')).toBeVisible();
+
+      // ---- 2. 实时编码：编码结果 = viem 独立编码，字节数 96（= 3 × 32）----
+      const maxCreationDataBytes = await readMaxCreationDataBytes();
+      expect(maxCreationDataBytes, '合约的创建数据上限应当就是 16 KiB').toBe(16_384n);
+      await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(creationData);
+      await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
+        `96 / ${maxCreationDataBytes.toString()} 字节`,
+      );
+
+      // ---- 3. 原始数据页：只读展示字段编出来的结果，不能手改 ----
+      await page.getByTestId('gov-submit-payload-mode-raw').click();
+      await expect(page.getByTestId('gov-submit-payload-fields')).toHaveCount(0);
+      await expect(page.getByTestId('gov-submit-creation-encoded')).toHaveCount(0);
+      const rawBox = page.getByTestId('gov-submit-creation-data');
+      await expect(rawBox).toBeVisible();
+      await expect(rawBox).toBeDisabled();
+      await expect(rawBox).toHaveValue(creationData);
+      await expect(page.getByTestId('gov-submit-creation-data-counter')).toHaveText(
+        '96 / 16384 字节',
+      );
+      await page.getByTestId('gov-submit-payload-mode-structured').click();
+      await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(creationData);
+
+      // ---- 3b. 换执行器：链群行动（9 个字段，含两个字符串清单）----
+      const groupActionData = await fillGroupActionCreation(page);
+      await expect(page.getByTestId('gov-submit-payload-fields')).toBeVisible();
+      // 验证项是成对编辑器：两行两列都填上了。
+      await expect(page.getByTestId('gov-submit-payload-verification-keys-name-0')).toHaveValue(
+        '完成情况',
+      );
+      await expect(page.getByTestId('gov-submit-payload-verification-keys-name-1')).toHaveValue(
+        '活跃度',
+      );
+      await expect(
+        page.getByTestId('gov-submit-payload-verification-keys-description-1'),
+      ).toHaveValue('最近 7 天的记录');
+      await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(groupActionData);
+      await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
+        `${((groupActionData.length - 2) / 2).toString()} / ${maxCreationDataBytes.toString()} 字节`,
+      );
+
+      // ---- 3c. 换执行器：链群服务（4 个字段，含逗号分隔的比例数组）----
+      const groupServiceData = await fillGroupServiceCreation(page);
+      await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(groupServiceData);
+      await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
+        `${((groupServiceData.length - 2) / 2).toString()} / ${maxCreationDataBytes.toString()} 字节`,
+      );
+
+      // ---- 4. 字段级报错 + 按钮禁用（按钮下方写明原因，不重复字段错误）----
+      await fillLpExecutorCreation(page);
+      // 倍数按人话填：非法值（非数字）才报错，1.5 倍是合法的。
+      await page.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('abc');
+      await expect(page.getByTestId('gov-submit-payload-gov-ratio-multiplier-error')).toHaveText(
+        '要填一个不小于 0 的倍数，例如 5。',
+      );
+      await expect(page.getByTestId('gov-submit-submit')).toBeDisabled();
+      await expect(page.getByTestId('gov-submit-disabled-reason')).toHaveText(
+        '创建数据里有字段还没填对，先改标红的那几项。',
+      );
+      await page.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
+      await expect(page.getByTestId('gov-submit-payload-gov-ratio-multiplier-error')).toHaveCount(
+        0,
+      );
+      await expect(page.getByTestId('gov-submit-submit')).toBeEnabled();
+
+      // ---- 5. 截图：结构化创建数据（冻出块，读页面不需要出块）----
+      await suspendMining();
+      miningSuspended = true;
+      await captureState(
+        page,
+        'gov-core-submit-executor-picker',
+        '/submit/new',
+        async (target) => {
+          await target.getByTestId('gov-submit-title').fill(TITLE);
+          await target.getByTestId('gov-submit-details').fill(DETAILS);
+          await target.getByTestId('gov-submit-executor-picker').selectOption('lp-executor');
+          await expect(target.getByTestId('gov-submit-executor-callback-only')).toBeVisible();
+          await expect(target.getByTestId('gov-submit-mode-callback')).toHaveCount(0);
+          await expect(target.getByTestId('gov-submit-executor-code')).toHaveText(
+            '这个地址有代码，回调会交给它处理。',
+            { timeout: 15_000 },
+          );
+          await expect(target.getByTestId('gov-submit-payload-fields')).toBeVisible();
+        },
+        'gov-submit-executor-picker',
+      );
+
+      await captureState(
+        page,
+        'gov-core-submit-structured',
+        '/submit/new',
+        async (target) => {
+          await fillLpExecutorCreationViaPicker(target);
+          await expect(target.getByTestId('gov-submit-executor-picker')).toHaveValue('lp-executor');
+          await expect(target.getByTestId('gov-submit-creation-encoded')).toContainText(
+            creationData,
+          );
+        },
+        'gov-submit-payload-mode-structured',
+      );
+      await restoreMining();
+      miningSuspended = false;
+
+      // ---- 6. 真实推举：编码后的创建数据进交易，由执行合约解码 ----
+      // 截图那一步停在「选择器选中」状态（地址是只读按钮），先切回手动填写再走手填路径。
+      await page.getByTestId('gov-submit-executor-picker').selectOption('manual');
+      await fillLpExecutorCreation(page);
+      await expect(page.getByTestId('gov-submit-submit')).toBeEnabled({ timeout: 20_000 });
+      await page.getByTestId('gov-submit-submit').click();
+      await expect(page.getByRole('dialog').getByTestId('gov-submit-receipt')).toBeVisible({
+        timeout: 60_000,
+      });
+      const proposalId = await readSubmittedProposalId(phase);
+      expect(proposalId, '本轮应当记下了这个身份的提案编号').toBeGreaterThan(0n);
+      await expect(page.getByTestId('gov-submit-receipt-line')).toHaveText(
+        `提案 #${proposalId.toString()}「${TITLE}」已经推举进本轮。`,
+      );
+      await page.getByTestId('gov-submit-receipt-close').click();
+
+      // 链上证明：执行合约把 96 字节载荷解成了同一个交易对地址。
+      expect(
+        await client.readContract({
+          address: lpExecutor,
+          abi: LP_EXECUTOR_ABI,
+          functionName: 'joinTokenAddress',
+          args: [tokenAddress, proposalId],
+        }),
+        'LpExecutor 应当从结构化编码的载荷里解出同一个交易对',
+      ).toBe(pair);
     } finally {
       try {
         await revertChain(snapshot);

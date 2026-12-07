@@ -1,3 +1,4 @@
+import type { HexData } from '@/domain/calldata';
 import type { TxWatch } from '@/shared/model/use-tx-watch';
 import { useWriteAttempt } from '@/shared/model/use-write-attempt';
 import type { VoteReceiptLine } from '../lib/vote-receipt';
@@ -16,6 +17,12 @@ export interface VoteInput {
   readonly memberId: bigint;
   readonly proposalIds: readonly bigint[];
   readonly voteAmounts: readonly bigint[];
+  /**
+   * 投票载荷：回调提案由用户填，`undefined` 表示不传（合约允许 `voteData.length == 0`）。
+   * 当前投票详情页一次只投一个提案，所以单个值就够；将来多提案投票要改成与
+   * `proposalIds` 等长的数组。
+   */
+  readonly voteData?: HexData;
 }
 
 export interface VoteWrite {

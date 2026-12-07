@@ -1,8 +1,13 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { HexAddress } from '@/config/networks';
+import { EMPTY_CALLDATA } from '@/domain/calldata';
+import { resolvePayload } from '@/domain/executor-payload';
 import { classifyExecutorMode } from '@/domain/gov-core';
+import { findProposalExecutor } from '@/entities/proposal-executor/lib/registry';
 import { copy } from '@/shared/config/copy-pages';
 import { Button, buttonStyles } from '@/shared/ui/button';
+import { CalldataField } from '@/shared/ui/calldata-field';
 import { Card, CardDescription, CardTitle } from '@/shared/ui/card';
 import { Sheet } from '@/shared/ui/sheet';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -29,7 +34,8 @@ export interface SubmitHistoryPanelProps {
 /**
  * `/submit` 的历史提案列表（owner 2026-11-22：这一页默认就是列表，创建表单在 `/submit/new`）。
  *
- * - 行：`#编号 标题` + `提案人 #id`，NoCallback 右侧「推举」，Callback 与未知模式只读；
+ * - 行：`#编号 标题` + `提案人 #id`，右侧「推举」；回调提案点「推举」先开抽屉填推举数据，
+ *   不回调的提案一键推举（载荷固定 `0x`），未知执行模式只读；
  * - 分页：每页 10 条（`Submit.proposalIds` 倒序 + `proposalInfosByProposalIds`），
  *   底部「上一页 / 第 N / M 页 / 下一页」；
  * - 右上「推举新提案」进创建页；本轮已经推举过（同一身份每轮一个）时整段只读：
@@ -54,6 +60,32 @@ export function SubmitHistoryPanel({
   const canSubmit = context.status === 'ready' && context.canSubmit === true && !alreadySubmitted;
   const canGoPrev = page > 1;
   const canGoNext = totalPages !== undefined && page < totalPages;
+
+  /** 回调提案要填推举数据，所以先开抽屉；不回调的提案仍是一键推举。 */
+  const [callbackTarget, setCallbackTarget] = useState<{
+    readonly proposalId: bigint;
+    readonly title: string;
+  } | null>(null);
+  const [payloadText, setPayloadText] = useState('');
+  const payloadParsed = resolvePayload({ kind: 'raw', text: payloadText });
+  const payloadInvalid = payloadParsed.kind === 'invalid';
+
+  const closeCallbackSheet = (): void => {
+    setCallbackTarget(null);
+    setPayloadText('');
+  };
+
+  const confirmCallbackSubmit = (): void => {
+    if (callbackTarget === null || payloadParsed.kind === 'invalid') return;
+    write.submit({
+      submitAddress,
+      tokenAddress,
+      memberId,
+      proposalId: callbackTarget.proposalId,
+      submitData: payloadParsed.kind === 'empty' ? EMPTY_CALLDATA : payloadParsed.value,
+    });
+    closeCallbackSheet();
+  };
 
   return (
     <Card data-testid="gov-submit-history">
@@ -136,7 +168,6 @@ export function SubmitHistoryPanel({
             {history.items.map((proposal) => {
               const id = proposal.proposalId.toString();
               const executorMode = classifyExecutorMode(proposal.executorMode);
-              const noCallback = executorMode === 'no-callback';
               const blocked = !canSubmit || proposal.submittedThisRound || busy;
               return (
                 <li
@@ -153,14 +184,12 @@ export function SubmitHistoryPanel({
                       {copy.gov.vote.detail.authorLabel} #{proposal.authorId.toString()}
                     </p>
                   </div>
-                  {!noCallback ? (
+                  {executorMode === 'unsupported' ? (
                     <span
                       data-testid={`gov-submit-history-action-${id}`}
                       className="shrink-0 text-[11px] leading-4 text-muted"
                     >
-                      {executorMode === 'callback'
-                        ? copy.gov.submit.historyCallbackReadOnly
-                        : copy.gov.executorMode.unsupportedReadOnly}
+                      {copy.gov.executorMode.unsupportedReadOnly}
                     </span>
                   ) : alreadySubmitted ? (
                     <span
@@ -180,11 +209,25 @@ export function SubmitHistoryPanel({
                       data-testid={`gov-submit-history-action-${id}`}
                       disabled={blocked}
                       onClick={() => {
+                        // 已知执行器的推举回调不读数据（`ExecutorBase.onProposalSubmitted` 是空实现），
+                        // 直接一键推举、载荷固定 0x；只有不认识的执行器才需要手填推举数据。
+                        const known = findProposalExecutor(proposal.executor);
+                        const needsSubmitData =
+                          known === undefined || known.plugin.submit === 'raw';
+                        if (executorMode === 'callback' && needsSubmitData) {
+                          setCallbackTarget({
+                            proposalId: proposal.proposalId,
+                            title: proposal.title,
+                          });
+                          setPayloadText('');
+                          return;
+                        }
                         write.submit({
                           submitAddress,
                           tokenAddress,
                           memberId,
                           proposalId: proposal.proposalId,
+                          submitData: EMPTY_CALLDATA,
                         });
                       }}
                     >
@@ -244,6 +287,57 @@ export function SubmitHistoryPanel({
       ) : null}
 
       <TxStuckHint watch={write.watch} />
+
+      <Sheet
+        open={callbackTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) closeCallbackSheet();
+        }}
+        title={copy.gov.submit.historyCallbackSheetTitle}
+      >
+        <div className="space-y-3" data-testid="gov-submit-history-callback">
+          <p className="text-sm leading-6 text-muted">
+            {callbackTarget === null
+              ? null
+              : copy.gov.submit.historyCallbackSheetBody(
+                  callbackTarget.proposalId.toString(),
+                  callbackTarget.title,
+                )}
+          </p>
+          <CalldataField
+            id="gov-submit-history-data"
+            testId="gov-submit-history-data"
+            label={copy.gov.submit.submitDataLabel}
+            hint={copy.gov.submit.submitDataHint}
+            placeholder={copy.gov.submit.submitDataPlaceholder}
+            value={payloadText}
+            disabled={busy}
+            error={payloadInvalid ? copy.gov.submit.issueSubmitDataInvalid : null}
+            onChange={setPayloadText}
+          />
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            className="w-full"
+            data-testid="gov-submit-history-callback-confirm"
+            disabled={busy || payloadInvalid}
+            onClick={confirmCallbackSubmit}
+          >
+            {copy.gov.submit.historyCallbackConfirm}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            className="w-full"
+            data-testid="gov-submit-history-callback-cancel"
+            onClick={closeCallbackSheet}
+          >
+            {copy.gov.submit.historyCallbackCancel}
+          </Button>
+        </div>
+      </Sheet>
 
       <Sheet
         open={write.receipt !== null}

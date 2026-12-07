@@ -262,5 +262,15 @@
   "ZeroVoteAmount": "投票数量不能为零。",
   "ZeroVoteWeight": "投票权重为零。",
   "RewardArraysLengthMismatch": "这一批激励里，行动与链群的数量没有一一对应，这次没有铸造。请刷新页面后重试。",
-  "TooManyRewards": "单次最多铸造 32 项激励，请分批提交。"
+  "TooManyRewards": "单次最多铸造 32 项激励，请分批提交。",
+  "PartnerActionsLimitExceeded": "这个合伙人参与的行动已经到上限了。",
+  "PartnerArrayLengthMismatch": "合伙人、分成比例和备注的条数要一致。",
+  "PartnerIsGroupId": "链群本身不能当合伙人。",
+  "PartnerRewardAlreadyMinted": "这个合伙人的激励已经铸造过了。",
+  "TooManyPartners": "合伙人数量超过上限了。",
+  "ZeroPartnerRatio": "合伙人的分成比例不能是 0。",
+  "ZeroPartnerReward": "这个合伙人这一轮没有可铸造的激励。",
+  "GroupOwnerExternalQuotaRejected": "链群 owner 加入时不能指定外部提供者。",
+  "ProviderNotInGroup": "这个提供者不属于这个链群。",
+  "QuotaMemberIsGroupOwner": "这个身份 NFT 是链群 owner，不能占用参与者名额。"
 }

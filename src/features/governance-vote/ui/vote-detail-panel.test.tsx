@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { HexAddress } from '@/config/networks';
+import { encodeAbiParameters } from 'viem';
+import { configuredAddress, type HexAddress } from '@/config/networks';
 import type { ProposalDetail } from '@/entities/gov-core/model/use-proposal-detail';
 import type { VoteQuota } from '@/entities/gov-core/model/use-vote-quota';
 import { copy } from '@/shared/config/copy-pages';
@@ -26,9 +27,9 @@ const IDLE_WATCH: TxWatch = {
 
 const QUOTA: VoteQuota = {
   status: 'ready',
-  maxVoteAmount: 100n,
+  maxVoteAmount: 100n * 10n ** 18n,
   usedVoteAmount: 0n,
-  remaining: 100n,
+  remaining: 100n * 10n ** 18n,
   refetch: () => {},
 };
 
@@ -58,8 +59,9 @@ function renderPanel(
   options: {
     readonly submitterId?: bigint | undefined;
     readonly quota?: VoteQuota;
+    readonly proposal?: Partial<ProposalDetail>;
   } = {},
-): void {
+): { readonly write: VoteWrite } {
   const write: VoteWrite = {
     stage: 'idle',
     error: null,
@@ -77,13 +79,14 @@ function renderPanel(
         memberId={7n}
         symbol="LOVE20"
         roundLabel={copy.gov.vote.roundHint('3')}
-        detail={detail(executorMode, submitterId)}
+        detail={{ ...detail(executorMode, submitterId), ...options.proposal }}
         quota={options.quota ?? QUOTA}
         write={write}
         onRefetch={() => {}}
       />
     </MemoryRouter>,
   );
+  return { write };
 }
 
 describe('VoteDetailPanel executor modes', () => {
@@ -118,15 +121,15 @@ describe('VoteDetailPanel executor modes', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    { executorMode: 1, message: copy.gov.vote.callbackReadOnly },
-    { executorMode: 2, message: copy.gov.executorMode.unsupportedReadOnly },
-  ])('执行模式 $executorMode 只读且不渲染投票写操作', ({ executorMode, message }) => {
-    renderPanel(executorMode);
+  it('未知执行模式只读：不渲染额度、输入与投票按钮', () => {
+    renderPanel(2);
 
-    expect(screen.getByText(message)).toBeVisible();
+    expect(screen.getByTestId('gov-vote-detail-executor-mode')).toHaveTextContent(
+      copy.gov.executorMode.unsupportedReadOnly,
+    );
     expect(screen.queryByTestId('gov-vote-detail-quick')).toBeNull();
     expect(screen.queryByTestId('gov-vote-detail-amount')).toBeNull();
+    expect(screen.queryByTestId('gov-vote-detail-data')).toBeNull();
     expect(screen.queryByTestId('gov-vote-detail-submit')).toBeNull();
     expect(screen.queryByRole('button', { name: copy.gov.vote.detail.submit })).toBeNull();
   });
@@ -134,7 +137,6 @@ describe('VoteDetailPanel executor modes', () => {
   it.each([
     {
       label: '额度仍在加载且本轮没有推举人',
-      executorMode: 1,
       submitterId: undefined,
       quota: {
         ...QUOTA,
@@ -146,51 +148,67 @@ describe('VoteDetailPanel executor modes', () => {
     },
     {
       label: '本轮未推举',
-      executorMode: 1,
       submitterId: 0n,
       quota: QUOTA,
     },
-    {
-      label: '本轮额度已用完',
-      executorMode: 1,
-      submitterId: 7n,
-      quota: {
-        ...QUOTA,
-        usedVoteAmount: 100n,
-        remaining: 0n,
-      } satisfies VoteQuota,
-    },
-    {
-      label: '当前身份没有投票权',
-      executorMode: 1,
-      submitterId: 7n,
-      quota: {
-        ...QUOTA,
-        maxVoteAmount: 0n,
-        remaining: 0n,
-      } satisfies VoteQuota,
-    },
-    {
-      label: '执行模式未知且本轮没有推举人',
-      executorMode: 2,
-      submitterId: 0n,
-      quota: QUOTA,
-    },
-  ])('$label 时回调/未知模式说明优先于额度与推举状态', ({ executorMode, submitterId, quota }) => {
-    renderPanel(executorMode, { submitterId, quota });
+  ])('未知执行模式 $label 时仍只读，不渲染额度与推举状态', ({ submitterId, quota }) => {
+    renderPanel(2, { submitterId, quota });
 
-    expect(
-      screen.getByText(
-        executorMode === 1
-          ? copy.gov.vote.callbackReadOnly
-          : copy.gov.executorMode.unsupportedReadOnly,
-      ),
-    ).toBeVisible();
+    expect(screen.getByTestId('gov-vote-detail-executor-mode')).toBeVisible();
     expect(screen.queryByTestId('gov-vote-detail-not-submitted')).toBeNull();
     expect(screen.queryByTestId('gov-vote-detail-quota')).toBeNull();
     expect(screen.queryByTestId('gov-vote-detail-exhausted')).toBeNull();
     expect(screen.queryByTestId('gov-vote-detail-quick')).toBeNull();
     expect(screen.queryByTestId('gov-vote-detail-submit')).toBeNull();
+  });
+
+  it('回调提案可以投票，并多一个可选的投票数据输入', () => {
+    renderPanel(1);
+
+    expect(screen.queryByTestId('gov-vote-detail-executor-mode')).toBeNull();
+    expect(screen.getByTestId('gov-vote-detail-quick')).toBeVisible();
+    expect(screen.getByTestId('gov-vote-detail-callback')).toHaveTextContent(
+      copy.gov.vote.callbackVoteHint,
+    );
+    expect(screen.getByTestId('gov-vote-detail-data')).toBeVisible();
+  });
+
+  it('回调提案填了投票数据就随交易带上，留空则不传', () => {
+    const { write } = renderPanel(1);
+
+    fireEvent.change(screen.getByTestId('gov-vote-detail-amount'), { target: { value: '5' } });
+    fireEvent.change(screen.getByTestId('gov-vote-detail-data'), { target: { value: '0xAB' } });
+    fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
+
+    expect(write.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ proposalIds: [42n], voteData: '0xAB' }),
+    );
+  });
+
+  it('回调提案留空投票数据时按不传处理（合约允许空数组）', () => {
+    const { write } = renderPanel(1);
+
+    fireEvent.change(screen.getByTestId('gov-vote-detail-amount'), { target: { value: '5' } });
+    fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
+
+    const input = vi.mocked(write.submit).mock.calls[0]?.[0];
+    expect(input).toBeDefined();
+    expect(input !== undefined && 'voteData' in input).toBe(false);
+  });
+
+  it('投票数据格式不对时本地拦住，不发交易', () => {
+    const { write } = renderPanel(1);
+
+    fireEvent.change(screen.getByTestId('gov-vote-detail-amount'), { target: { value: '5' } });
+    fireEvent.change(screen.getByTestId('gov-vote-detail-data'), { target: { value: '0xabc' } });
+
+    expect(screen.getByTestId('gov-vote-detail-data-error')).toHaveTextContent(
+      copy.gov.vote.issueVoteDataInvalid,
+    );
+    expect(screen.getByTestId('gov-vote-detail-submit')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
+
+    expect(write.submit).not.toHaveBeenCalled();
   });
 
   it('keeps cold-paused vote totals retryable in a readable Callback detail', () => {
@@ -227,13 +245,83 @@ describe('VoteDetailPanel executor modes', () => {
     );
 
     expect(screen.getByTestId('gov-vote-detail-body')).toHaveTextContent('测试正文');
-    expect(screen.getByTestId('gov-vote-detail-executor-mode')).toHaveTextContent(
-      copy.gov.vote.callbackReadOnly,
-    );
     expect(screen.getByTestId('gov-vote-detail-votes-error')).toBeVisible();
-    expect(screen.queryByTestId('gov-vote-detail-quick')).toBeNull();
 
     fireEvent.click(screen.getByTestId('gov-vote-detail-votes-retry'));
     expect(retryVotes).toHaveBeenCalledOnce();
+  });
+});
+
+describe('VoteDetailPanel 执行器插件的投票附件能力（ADR-0016）', () => {
+  const LP_EXECUTOR = configuredAddress('lpExecutor') ?? EXECUTOR;
+  const GROUP_ACTION = configuredAddress('groupActionExecutor') ?? EXECUTOR;
+  const GROUP_SERVICE = configuredAddress('groupServiceExecutor') ?? EXECUTOR;
+
+  it('不接受附件的执行器收起填写框并说明原因（LP 行动）', () => {
+    const { write } = renderPanel(1, { proposal: { executor: LP_EXECUTOR } });
+
+    expect(screen.queryByTestId('gov-vote-detail-data')).toBeNull();
+    expect(screen.queryByTestId('gov-vote-detail-payload')).toBeNull();
+    expect(screen.getByTestId('gov-vote-detail-payload-none')).toHaveTextContent(
+      copy.gov.executorPayload.voteNoneNote,
+    );
+
+    fireEvent.change(screen.getByTestId('gov-vote-detail-amount'), { target: { value: '5' } });
+    fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
+    expect(write.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ voteAmounts: [5n * 10n ** 18n] }),
+    );
+    const input = vi.mocked(write.submit).mock.calls[0]?.[0];
+    expect(input !== undefined && 'voteData' in input).toBe(false);
+  });
+
+  it('链群服务同样不收附件', () => {
+    renderPanel(1, { proposal: { executor: GROUP_SERVICE } });
+    expect(screen.getByTestId('gov-vote-detail-payload-none')).toBeVisible();
+    expect(screen.queryByTestId('gov-vote-detail-data')).toBeNull();
+  });
+
+  it('链群行动：验证人编号可选，留空就是不传', () => {
+    const { write } = renderPanel(1, { proposal: { executor: GROUP_ACTION } });
+
+    expect(screen.getByTestId('gov-vote-detail-payload')).toBeVisible();
+    expect(screen.getByTestId('gov-vote-detail-payload-verifier-id')).toBeVisible();
+    fireEvent.change(screen.getByTestId('gov-vote-detail-amount'), { target: { value: '5' } });
+    fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
+
+    const input = vi.mocked(write.submit).mock.calls[0]?.[0];
+    expect(input !== undefined && 'voteData' in input).toBe(false);
+  });
+
+  it('链群行动：填了验证人编号就带 32 字节载荷', () => {
+    const { write } = renderPanel(1, { proposal: { executor: GROUP_ACTION } });
+
+    fireEvent.change(screen.getByTestId('gov-vote-detail-amount'), { target: { value: '5' } });
+    fireEvent.change(screen.getByTestId('gov-vote-detail-payload-verifier-id'), {
+      target: { value: '9' },
+    });
+    fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
+
+    expect(write.submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        voteData: encodeAbiParameters([{ type: 'uint256' }], [9n]),
+      }),
+    );
+  });
+
+  it('链群行动：验证人编号不是整数时字段报错、按钮禁用', () => {
+    const { write } = renderPanel(1, { proposal: { executor: GROUP_ACTION } });
+
+    fireEvent.change(screen.getByTestId('gov-vote-detail-amount'), { target: { value: '5' } });
+    fireEvent.change(screen.getByTestId('gov-vote-detail-payload-verifier-id'), {
+      target: { value: 'abc' },
+    });
+
+    expect(screen.getByTestId('gov-vote-detail-payload-verifier-id-error')).toHaveTextContent(
+      copy.gov.executorPayload.issues.uint256Invalid,
+    );
+    expect(screen.getByTestId('gov-vote-detail-submit')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
+    expect(write.submit).not.toHaveBeenCalled();
   });
 });

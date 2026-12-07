@@ -56,8 +56,9 @@
       }
     },
     "action": {
-      "kind": "commit",
-      "commit": "f43580c1e6bef7ce272dcbffc74d77db5ccd09e3",
+      "kind": "working-tree",
+      "baseCommit": "f43580c1e6bef7ce272dcbffc74d77db5ccd09e3",
+      "sha256": "4bb9d6194ebcac3c7805b04edf8262ca43d9a3f0bdd237bf51bce662c3a24114",
       "abis": {
         "LpExecutor": {
           "entries": 66,
@@ -69,7 +70,7 @@
         },
         "GroupServiceExecutor": {
           "entries": 106,
-          "sha256": "a5b7152573903044ccb2c9a517067c3328b60cd8a798cd77eebf0796401401bb"
+          "sha256": "d915e4756bc6fdc0ebb8f6814243981274aa2d8ac4d431b526b96a004617705e"
         }
       }
     },
@@ -115,8 +116,9 @@
       }
     },
     "anvil": {
-      "kind": "commit",
-      "commit": "174aba64a0a18e06b1c66e764dc2aabb3e63e654",
+      "kind": "working-tree",
+      "baseCommit": "e4405cf0fc03c64be55dd1f015d8a31d658fce2f",
+      "sha256": "73f4cf11ba71a5da71e74f55be2930842c357f7c272a55945c532ee4076633ec",
       "abis": {
         "WETH9": {
           "entries": 16,
@@ -213,6 +215,18 @@
     "LOVE20Hub": {
       "file": "src/config/abis/love20-hub.ts",
       "entries": 50
+    },
+    "LpExecutor": {
+      "file": "src/config/abis/lp-executor.ts",
+      "entries": 66
+    },
+    "GroupActionExecutor": {
+      "file": "src/config/abis/group-action-executor.ts",
+      "entries": 205
+    },
+    "GroupServiceExecutor": {
+      "file": "src/config/abis/group-service-executor.ts",
+      "entries": 106
     }
   }
 }

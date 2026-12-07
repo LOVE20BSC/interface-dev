@@ -29,7 +29,7 @@ export function useSubmitExistingAdapter(
         address: intent.submitAddress,
         abi: submitAbi,
         functionName: 'submit',
-        args: [intent.tokenAddress, intent.memberId, intent.proposalId, '0x'],
+        args: [intent.tokenAddress, intent.memberId, intent.proposalId, intent.submitData],
         ...(nonce !== undefined ? { nonce } : {}),
       }),
     parseReceipt: (_step, receipt) => options.parse(receipt),

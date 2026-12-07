@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { VOTE_DECIMALS, classifyExecutorMode } from '@/domain/gov-core';
+import { findProposalExecutor } from '@/entities/proposal-executor/lib/registry';
 import { copy } from '@/shared/config/copy-pages';
 import { formatTokenAmount } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
@@ -12,7 +13,8 @@ import type { RoundProposal } from '@/entities/gov-core/model/use-round-proposal
  * 本轮提案列表（`/vote`）：只做「选哪个提案去投」，不再在列表里放输入框
  * （owner 2026-11-22：点任意提案进入独立投票详情页）。
  *
- * Callback 与未知执行模式的提案仍显示票数，但不在这一页提供通用投票入口。
+ * 回调提案也能投，只是详情页多一个「投票数据」；未知执行模式没有通用投票口径，
+ * 仍只给只读详情。
  */
 export function RoundProposalList({
   proposals,
@@ -63,7 +65,14 @@ export function RoundProposalList({
           const id = proposal.proposalId.toString();
           const count = votes.byId.get(proposal.proposalId);
           const executorMode = classifyExecutorMode(proposal.executorMode);
-          const noCallback = executorMode === 'no-callback';
+          const supported = executorMode !== 'unsupported';
+          // 已知执行器可能不收投票附件（LpExecutor / GroupServiceExecutor）：列表的说明要和
+          // 详情页的「不提供填写框」一致，否则同一件事在两页说反。
+          const executorBinding = findProposalExecutor(proposal.executor);
+          const callbackHint =
+            executorBinding !== undefined && executorBinding.voteAdapter === null
+              ? copy.gov.vote.callbackVoteHintNoData
+              : copy.gov.vote.callbackVoteHint;
           return (
             <li key={id}>
               <Card data-testid={`gov-vote-proposal-${id}`}>
@@ -92,22 +101,27 @@ export function RoundProposalList({
                     </p>
                   </div>
                 )}
-                {!noCallback ? (
+                {executorMode === 'unsupported' ? (
                   <p
                     className="mt-3 text-xs leading-5 text-muted"
                     data-testid={`gov-vote-proposal-executor-${id}`}
                   >
-                    {executorMode === 'callback'
-                      ? copy.gov.vote.callbackReadOnly
-                      : copy.gov.executorMode.unsupportedReadOnly}
+                    {copy.gov.executorMode.unsupportedReadOnly}
+                  </p>
+                ) : executorMode === 'callback' ? (
+                  <p
+                    className="mt-3 text-xs leading-5 text-muted"
+                    data-testid={`gov-vote-proposal-executor-${id}`}
+                  >
+                    {callbackHint}
                   </p>
                 ) : null}
                 <Link
                   to={`/vote/${id}?symbol=${encodeURIComponent(symbol)}`}
-                  data-testid={noCallback ? `gov-vote-open-${id}` : `gov-vote-view-${id}`}
+                  data-testid={supported ? `gov-vote-open-${id}` : `gov-vote-view-${id}`}
                   className="mt-4 inline-flex h-11 items-center justify-center rounded-2xl border border-line bg-surface px-4 text-sm font-medium text-foreground hover:bg-elevated"
                 >
-                  {noCallback ? copy.gov.vote.openProposal : copy.gov.vote.viewProposal}
+                  {supported ? copy.gov.vote.openProposal : copy.gov.vote.viewProposal}
                 </Link>
               </Card>
             </li>

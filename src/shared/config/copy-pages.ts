@@ -14,6 +14,13 @@ import { copy as firstScreenCopy } from './copy';
 
 const NATIVE_SYMBOL = NETWORK.nativeCurrency.symbol;
 
+/** 结构化载荷字段的文案形状（标签 / 说明 / 占位）；键 = 适配器 id + 字段名。 */
+interface PayloadFieldCopy {
+  readonly label: string;
+  readonly hint: string;
+  readonly placeholder: string;
+}
+
 export const copy = {
   ...firstScreenCopy,
   /**
@@ -1400,6 +1407,146 @@ export const copy = {
   // 是唯一消费者。
   // ───────────────────────────────────────────────────────────────────────────
   gov: {
+    /**
+     * 提案执行器插件的结构化载荷文案（ADR-0016）。键 = 插件 id + 字段名；插件自己只声明
+     * 字段与编码，中文按硬规则 3 全部留在这里。
+     *
+     * 内部结构跟着合约结构体走（`action/src/interfaces/*.sol`），字段顺序 = 编码顺序，
+     * 不要重排；说明写「按什么单位填」，不写函数名。
+     */
+    executorPayload: {
+      issues: {
+        required: '这一项要填。',
+        addressInvalid: '要填一个 0x 开头的 40 位地址。',
+        uint256Invalid: '要填一个不小于 0 的整数，不写小数点或正负号。',
+        uint256TooLarge: '这个数字超过了这个字段能填的上限。',
+        uint256ListInvalid: '每一项都要是不小于 0 的整数，用逗号分隔。',
+        bytesInvalid: '要填 0x 开头的十六进制，且每两个字符算一个字节。',
+        percentInvalid: '要填 0 到 100 之间的百分数，例如 0.03。',
+        percentListInvalid: '每一项都要是 0 到 100 之间的百分数，用逗号分隔。',
+        multiplierInvalid: '要填一个不小于 0 的倍数，例如 5。',
+        amountInvalid: '要填一个不小于 0 的代币数量，小数位不能超过代币精度。',
+        decimalsUnknown: '暂时读不到这个代币的精度，稍后重试。',
+        listLengthMismatch: '条数必须和上面那个清单一致。',
+        invalid: '这一项填得不对，检查一下格式。',
+      },
+      fields: {
+        'lp-executor': {
+          joinTokenAddress: {
+            label: '流动性凭证地址',
+            hint: '加入这个行动要持有的流动性凭证；要填流动性池部署的那个交易对地址，不能是零地址。',
+            placeholder: '0x 开头的 40 位地址',
+          },
+          govRatioMultiplier: {
+            label: '治理权倍数',
+            hint: '按倍数填：5 就是 5 倍。它决定行动激励按治理权封顶的倍数，0 表示不封顶。',
+            placeholder: '例如 5',
+          },
+          minGovRatio: {
+            label: '最低治理权比例',
+            hint: '按百分比填：0.03 就是 0.03%。加入时治理权占比低于它会被拒绝。',
+            placeholder: '例如 0.03',
+          },
+        },
+        'group-action-executor': {
+          joinTokenAddress: {
+            label: '加入代币地址',
+            hint: '加入这个链群行动要持有的代币；它必须是合约地址（合约会读一次总量确认）。',
+            placeholder: '0x 开头的 40 位地址',
+          },
+          activationStakeAmount: {
+            label: '激活所需质押量',
+            hint: '按代币个数填：10 万枚就写 100000，精度自动换算。',
+            placeholder: '例如 100000',
+          },
+          maxJoinAmountRatio: {
+            label: '单次加入上限比例',
+            hint: '按百分比填：相对池子的加入上限，100 就是 100%。',
+            placeholder: '例如 100',
+          },
+          activationMinGovRatio: {
+            label: '激活所需最低治理权比例',
+            hint: '按百分比填：0.1 就是 0.1%；治理权占比低于它不能激活链群。',
+            placeholder: '例如 0.1',
+          },
+          verifierStakeAmount: {
+            label: '验证人质押量',
+            hint: '按代币个数填：60 万枚就写 600000，精度自动换算。',
+            placeholder: '例如 600000',
+          },
+          verifierPunishmentRatio: {
+            label: '验证人罚没比例',
+            hint: '按百分比填：必须大于 0 且小于 100。',
+            placeholder: '例如 10',
+          },
+          providerTraceDepth: {
+            label: '提供者追溯层数',
+            hint: '往上追溯几层提供者；合约上限 7 层。',
+            placeholder: '例如 2',
+          },
+          verificationKeys: {
+            label: '验证项名称',
+            hint: '一行一项：名称和说明成对填，点下面的加号继续加。留空表示这个行动没有验证项。',
+            placeholder: '完成情况',
+          },
+          verificationDescriptions: {
+            label: '验证项说明',
+            hint: '和左边的名称一一对应，顺序按行为准。',
+            placeholder: '提交的截图与说明',
+          },
+        },
+        'group-service-executor': {
+          actionTokenAddress: {
+            label: '结算来源的社区代币',
+            hint: '只能选当前社区代币或它的子币（合约会校验父币关系）。默认是当前社区。',
+            placeholder: '选择社区代币',
+          },
+          govRatioMultiplier: {
+            label: '治理权倍数',
+            hint: '按倍数填：5 就是 5 倍；0 表示不按治理权封顶。',
+            placeholder: '例如 5',
+          },
+          publicVerifierRatio: {
+            label: '公共验证人比例',
+            hint: '按百分比填：必须大于 0 且小于 100。',
+            placeholder: '例如 10',
+          },
+          providerIncentiveRatios: {
+            label: '各层提供者激励比例',
+            hint: '按百分比填、逗号分隔，按层顺序；至少一层（合约按这段长度判断配置是否完整），每层不超过 100%，合计不超过 100%。',
+            placeholder: '例如 20, 10',
+          },
+        },
+      } as Readonly<Record<string, Readonly<Record<string, PayloadFieldCopy>> | undefined>>,
+      /** 已知执行器的用户叫法（按插件的领域叫法，不写「执行器」这种内部词）。 */
+      executorNames: {
+        'lp-executor': 'LP 行动',
+        'group-action-executor': '链群行动',
+        'group-service-executor': '链群服务',
+      } as Readonly<Record<string, string>>,
+      /** 投票附件的字段文案：键 = 插件 id + 字段名。 */
+      voteFields: {
+        'group-action-executor': {
+          verifierId: {
+            label: '投票给哪个验证人（可选）',
+            hint: '填验证人编号就是把票投给他的申请；留空是普通投票。合约要求该申请这一轮正在收集票。',
+            placeholder: '例如 5',
+          },
+        },
+      } as Readonly<Record<string, Readonly<Record<string, PayloadFieldCopy>> | undefined>>,
+      /** 执行器不接受投票附件时的一句说明（填写框会被收起来）。 */
+      voteNoneNote: '这个提案执行地址不接受投票数据：填了会被拒绝，所以这里不提供填写框。',
+      /** 输入框右侧的单位（百分比 / 倍数 / 代币符号由调用方给）。 */
+      unitPercent: '%',
+      unitMultiplier: '倍',
+      /** 成对字段（验证项名称 / 说明）的加号与删除。 */
+      pairsAdd: '添加一项',
+      pairsRemove: '删除这一项',
+      /** 代币下拉：读不到 symbol 时用短地址。 */
+      tokenOption: (symbol: string, shortAddress: string) =>
+        symbol === '' ? shortAddress : `${symbol}（${shortAddress}）`,
+      tokenOptionFallback: '当前社区代币',
+    },
     intro: '流动性质押决定你的治理权；加速质押不产生治理权，只决定加速激励里你能分到多少。',
     executorMode: {
       unsupportedReadOnly: '不支持的执行模式，只读。',
@@ -1817,7 +1964,13 @@ export const copy = {
       quotaReadFailed: '投票额度暂时读不到。',
       proposalVotesReadFailed: '提案票数暂时读不到。',
       retry: '重试',
-      callbackReadOnly: '这个提案使用回调执行模式，通用治理页只展示记录；请在对应应用里参与。',
+      callbackVoteHint: '回调提案：投票时可以附上投票数据，交给提案执行地址的合约处理。',
+      /** 已知执行器不收投票附件时用这句（列表与详情口径一致，不然列表说能附、详情却收起来了）。 */
+      callbackVoteHintNoData: '回调提案：这个提案执行地址不接受投票数据，直接投票就行。',
+      voteDataLabel: '投票数据（可选）',
+      voteDataPlaceholder: '0x 开头的十六进制，留空表示不传',
+      voteDataHint: '这段数据会原样交给提案执行合约；不确定就留空。',
+      issueVoteDataInvalid: '投票数据要填 0x 开头的十六进制，且每两个字符算一个字节。',
       amountLabel: '投多少票',
       amountPlaceholder: '0',
       amountInvalid: '请输入大于 0 的票数。',
@@ -1862,7 +2015,7 @@ export const copy = {
         notFoundTitle: '没有找到这个提案',
         notFoundBody: '提案编号可能不对，回本轮提案列表看看。',
         notSubmitted: '这个提案本轮还没有被推举。推举进本轮后，这里会开放投票。',
-        votesReadFailed: '这个提案的投票数据暂时读不到。',
+        votesReadFailed: '这个提案的票数暂时读不到。',
         readFailed: '这个提案暂时读不到。',
         retry: '重试',
         submit: '投票',
@@ -1925,7 +2078,11 @@ export const copy = {
       historyLoadingMore: '读取中…',
       historyTotal: (total: string) => `共 ${total} 个提案`,
       historyAction: '推举',
-      historyCallbackReadOnly: '回调提案，只读',
+      historyCallbackSheetTitle: '推举回调提案',
+      historyCallbackSheetBody: (id: string, title: string) =>
+        `提案 #${id}「${title}」是回调提案，推举时要附上推举数据。`,
+      historyCallbackConfirm: '推举',
+      historyCallbackCancel: '取消',
       historySubmittedBadge: '本轮已推举',
       /** 本轮已经推举过（同一身份每轮一个）时，历史段顶部换成这条说明、不再给按钮。 */
       historyBlockedSubmitted: (id: string) =>
@@ -1956,10 +2113,52 @@ export const copy = {
       detailsLabel: '详情',
       detailsPlaceholder: '背景、要做什么、期望的结果',
       executorLabel: '提案执行地址',
+      /** 地址选择器的固定项：手动填写（其它合约地址）。 */
+      executorPickerManual: '手动填写地址',
+      /** 选择器里的已知执行器：名字 + 短地址，方便核对。 */
+      executorPickerOption: (name: string, shortAddress: string) => `${name}（${shortAddress}）`,
+      /** 命中已知执行器时补一句：这个地址只能按回调提案处理，所以不显示类型开关。 */
+      executorCallbackOnly:
+        '这个地址按回调提案处理（它需要接收回调），所以不显示提案类型；创建数据按它的字段填。',
       executorPlaceholder: '0x 开头的 40 位地址',
-      executorHint:
-        '提案执行地址是提案激励的授权铸造地址；接收方在铸造时另行指定。这里创建的提案不会触发回调。',
-      noCallbackNote: '本版本只新建、推举和投票「不回调」的提案。',
+      executorHint: '提案执行地址是提案激励的授权铸造地址；接收方在铸造时另行指定。',
+      /** 回调模式：提案执行地址必须是合约（合约自己也这么判，`Submit.sol:296-299`）。 */
+      executorCodeChecking: '正在确认这个地址是不是合约…',
+      executorCodeContract: '这个地址有代码，回调会交给它处理。',
+      executorCodeMissing: '这个地址没有代码。回调模式要求提案执行地址是合约地址，推举会被拒绝。',
+      executorCodeUnknown: '暂时确认不了这个地址是不是合约，推举时仍由合约判定。',
+      executorModeLabel: '提案类型',
+      executorModeNoCallback: '不回调',
+      executorModeCallback: '回调',
+      executorModeHint:
+        '不回调只做激励授权；回调会在创建、推举和投票时调用执行地址的合约，所以它必须是合约地址。',
+      creationDataLabel: '创建数据',
+      creationDataPlaceholder: '0x 开头的十六进制，留空表示不传',
+      creationDataHint: '创建时原样交给执行合约，格式由该合约定义。',
+      /** 已知执行器下「原始数据」是只读的编码结果（owner 2026-12-06）。 */
+      creationDataRawHint: '这里只读：改上面的字段，编码结果会跟着变；不能手工修改。',
+      submitDataLabel: '推举数据',
+      submitDataPlaceholder: '0x 开头的十六进制，留空表示不传',
+      submitDataHint: '推举时原样交给执行合约，格式由该合约定义。',
+      creationDataCounter: (used: string, max: string) => `${used} / ${max} 字节`,
+      callbackNote: '回调提案的载荷由执行合约定义；格式不对会被合约回滚。',
+      /**
+       * 已知执行器的结构化创建数据（ADR-0016）。命中适配器时创建数据默认按字段填，
+       * 「原始数据」永远保留为兜底；编码结果与字节数同时显示，让用户能核对。
+       */
+      payloadKnown:
+        '这个提案执行地址是已支持的合约：创建数据可以按字段填，也可以切回原始数据自己填。',
+      payloadModeLabel: '创建数据填写方式',
+      payloadModeStructured: '按字段填',
+      payloadModeRaw: '原始数据',
+      payloadEncodedLabel: '编码结果（提交时原样交给执行合约）',
+      payloadEncodedBytes: (used: string, max: string) => `${used} / ${max} 字节`,
+      payloadIncomplete: '创建数据的字段还没填完，填完才能推举。',
+      payloadInvalid: '创建数据里有字段还没填对，先改标红的那几项。',
+      /** 原始数据格式不对时按钮为什么按不动（错误本身标在字段下方）。 */
+      payloadFixFields: '创建数据或推举数据的格式还没对，先改标红的那一处。',
+      /** 回调模式但提案执行地址不是合约时的按钮原因（说明本身标在地址下方）。 */
+      executorFixFields: '提案执行地址还不能用来接收回调，先改上面标红的那一处。',
       limitTitle: (title: string, details: string) =>
         `标题最多 ${title} 字节、详情最多 ${details} 字节（一个中文字算 3 字节）。`,
       counter: (used: string, max: string) => `${used} / ${max} 字节`,
@@ -1967,6 +2166,9 @@ export const copy = {
       issueTitleTooLong: (max: string) => `标题超过 ${max} 字节。`,
       issueDetailsTooLong: (max: string) => `详情超过 ${max} 字节。`,
       issueExecutorInvalid: '提案执行地址要填一个 0x 开头的 40 位地址，且不能是零地址。',
+      issueCreationDataInvalid: '创建数据要填 0x 开头的十六进制，且每两个字符算一个字节。',
+      issueCreationDataTooLarge: (max: string) => `创建数据超过 ${max} 字节。`,
+      issueSubmitDataInvalid: '推举数据要填 0x 开头的十六进制，且每两个字符算一个字节。',
       submit: '推举提案',
       submitting: '提交中…',
       waitingWallet: '等待你在钱包确认',

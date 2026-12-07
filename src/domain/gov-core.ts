@@ -202,16 +202,6 @@ export function classifyExecutorMode(executorMode: number | undefined): Executor
 }
 
 /**
- * 通用治理页只写 NoCallback 提案。Callback 与未知模式都按只读处理，避免把应用自定义
- * 的参与或回调载荷套进公共表单。
- */
-export function isNoCallbackExecutorMode(
-  executorMode: number | undefined,
-): executorMode is typeof NO_CALLBACK_EXECUTOR_MODE {
-  return executorMode === NO_CALLBACK_EXECUTOR_MODE;
-}
-
-/**
  * 提案正文校验，对应 `Submit._checkProposalBody`（`Submit.sol:263-287`）。
  * 返回第一个不通过的项；页面按 issue 取对应文案，不在组件里拼规则。
  */

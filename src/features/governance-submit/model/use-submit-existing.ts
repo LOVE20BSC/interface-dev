@@ -1,6 +1,7 @@
 import { parseEventLogs, type TransactionReceipt } from 'viem';
 import { submitAbi } from '@/config/abis';
 import type { HexAddress } from '@/config/networks';
+import type { HexData } from '@/domain/calldata';
 import type { TxWatch } from '@/shared/model/use-tx-watch';
 import { useWriteAttempt } from '@/shared/model/use-write-attempt';
 import { useSubmitExistingAdapter } from './submit-existing-adapter';
@@ -21,6 +22,8 @@ export interface SubmitExistingInput {
   readonly tokenAddress: HexAddress;
   readonly memberId: bigint;
   readonly proposalId: bigint;
+  /** 推举载荷：回调提案由用户填，不回调固定 `0x`。 */
+  readonly submitData: HexData;
 }
 
 export interface SubmitExistingReceipt {
