@@ -300,6 +300,11 @@ function ceilMulDiv(a: bigint, b: bigint, denominator: bigint): bigint {
   return product % denominator === 0n ? quotient : quotient + 1n;
 }
 
+/** 全站千分位（前端规范 §4.5.2）：e2e 独立算一遍，不复用 `src/` 的格式化函数。 */
+function grouped(value: bigint | number): string {
+  return value.toLocaleString('en-US');
+}
+
 /** UTF-8 字节数：推举页的标题计数器按字节算（一个中文字 3 字节，`Submit.sol:264`）。 */
 function utf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length;
@@ -307,7 +312,8 @@ function utf8Bytes(text: string): number {
 
 /** 页面上的轮次文案（`copy.gov.vote.roundHint`）。 */
 function roundLabelOf(value: bigint): string {
-  return `治理第 ${value.toString()} 轮`;
+  // 轮次是数量不是编号：页面按全站千分位显示（规范 §4.5.2），本地链的轮次已经上千。
+  return `治理第 ${grouped(value)} 轮`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -840,11 +846,20 @@ async function fillGroupActionCreation(target: Page): Promise<`0x${string}`> {
     await target.getByTestId('gov-submit-mode-callback').click();
   }
   await target.getByTestId('gov-submit-payload-join-token-address').fill(pair);
-  // 人话单位：质押量按「枚」、比例按百分比、层数按层。
-  await target.getByTestId('gov-submit-payload-activation-stake-amount').fill('100000');
-  await target.getByTestId('gov-submit-payload-max-join-amount-ratio').fill('100');
+  // 输入框示例按千分位显示（规范 §4.5.2），用户照着填也要解析得出来。
+  await expect(target.getByTestId('gov-submit-payload-activation-stake-amount')).toHaveAttribute(
+    'placeholder',
+    '例如 100,000',
+  );
+  await expect(target.getByTestId('gov-submit-payload-max-join-amount-ratio')).toHaveAttribute(
+    'placeholder',
+    '例如 1',
+  );
+  // 人话单位：质押量按「枚」、比例按百分比、层数按层；金额直接按示例的千分位写法填。
+  await target.getByTestId('gov-submit-payload-activation-stake-amount').fill('100,000');
+  await target.getByTestId('gov-submit-payload-max-join-amount-ratio').fill('1');
   await target.getByTestId('gov-submit-payload-activation-min-gov-ratio').fill('0.1');
-  await target.getByTestId('gov-submit-payload-verifier-stake-amount').fill('600000');
+  await target.getByTestId('gov-submit-payload-verifier-stake-amount').fill('600,000');
   await target.getByTestId('gov-submit-payload-verifier-punishment-ratio').fill('10');
   await target.getByTestId('gov-submit-payload-provider-trace-depth').fill('2');
   // 验证项是成对编辑器：点一次加号变成两行，再逐行填名称 / 说明。
@@ -870,7 +885,7 @@ async function fillGroupActionCreation(target: Page): Promise<`0x${string}`> {
     [
       pair,
       100000n * 10n ** 18n,
-      10n ** 18n,
+      10n ** 16n,
       10n ** 15n,
       600000n * 10n ** 18n,
       10n ** 17n,
@@ -955,11 +970,11 @@ async function selectProposalRound(page: Page, target: bigint): Promise<void> {
   const label = proposalRoundLabel(page);
   await expect(label).not.toHaveText('—', { timeout: 30_000 });
   for (let step = 0; step < 64; step += 1) {
-    const match = /治理第 (\d+) 轮/.exec((await label.innerText()).trim());
+    const match = /治理第 ([\d,]+) 轮/.exec((await label.innerText()).trim());
     if (match === null || match[1] === undefined) {
       throw new Error(`[gov-core] 读不出提案激励页的轮次文案: ${await label.innerText()}`);
     }
-    const shown = BigInt(match[1]);
+    const shown = BigInt(match[1].replaceAll(',', ''));
     if (shown <= target) {
       await expect(label).toHaveText(roundLabelOf(target));
       return;
@@ -1079,7 +1094,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     const maxTitleLength = await readMaxTitleLength();
     await page.getByTestId('gov-submit-title').fill(TITLE);
     await expect(page.getByTestId('gov-submit-title-counter')).toHaveText(
-      `${utf8Bytes(TITLE)} / ${maxTitleLength.toString()} 字节`,
+      `${utf8Bytes(TITLE)} / ${grouped(maxTitleLength)} 字节`,
     );
     await page.getByTestId('gov-submit-details').fill(DETAILS);
     // 执行地址用部署地址簿里的 WETH（非零；NoCallback 不要求它有代码）。
@@ -2047,7 +2062,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
         timeout: 60_000,
       });
       await expect(page.getByRole('dialog')).toContainText(
-        `提案 #${proposal.toString()} 已推举进治理第 ${round.toString()} 轮`,
+        `提案 #${proposal.toString()} 已推举进治理第 ${grouped(round)} 轮`,
       );
       await page.getByTestId('gov-submit-history-receipt-close').click();
       await expect(page.getByTestId('gov-submit-history-receipt')).toHaveCount(0);
@@ -2309,7 +2324,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       expect(maxCreationDataBytes, '合约的创建数据上限应当就是 16 KiB').toBe(16_384n);
       await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(creationData);
       await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
-        `96 / ${maxCreationDataBytes.toString()} 字节`,
+        `96 / ${grouped(maxCreationDataBytes)} 字节`,
       );
 
       // ---- 3. 原始数据页：只读展示字段编出来的结果，不能手改 ----
@@ -2321,7 +2336,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       await expect(rawBox).toBeDisabled();
       await expect(rawBox).toHaveValue(creationData);
       await expect(page.getByTestId('gov-submit-creation-data-counter')).toHaveText(
-        '96 / 16384 字节',
+        '96 / 16,384 字节',
       );
       await page.getByTestId('gov-submit-payload-mode-structured').click();
       await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(creationData);
@@ -2341,14 +2356,14 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       ).toHaveValue('最近 7 天的记录');
       await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(groupActionData);
       await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
-        `${((groupActionData.length - 2) / 2).toString()} / ${maxCreationDataBytes.toString()} 字节`,
+        `${grouped((groupActionData.length - 2) / 2)} / ${grouped(maxCreationDataBytes)} 字节`,
       );
 
       // ---- 3c. 换执行器：链群服务（4 个字段，含逗号分隔的比例数组）----
       const groupServiceData = await fillGroupServiceCreation(page);
       await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(groupServiceData);
       await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
-        `${((groupServiceData.length - 2) / 2).toString()} / ${maxCreationDataBytes.toString()} 字节`,
+        `${grouped((groupServiceData.length - 2) / 2)} / ${grouped(maxCreationDataBytes)} 字节`,
       );
 
       // ---- 4. 字段级报错 + 按钮禁用（按钮下方写明原因，不重复字段错误）----
@@ -2452,7 +2467,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
 
     // 投票那一轮的记录：轮次行 + 编号标题 + 我的投票 + 占该提案票数。
     await expect(page.getByTestId(`gov-vote-records-round-line-${round.toString()}`)).toHaveText(
-      `治理第 ${round.toString()} 轮`,
+      `治理第 ${grouped(round)} 轮`,
     );
     await expect(
       page.getByTestId(`gov-vote-records-entry-${round.toString()}-${proposalId.toString()}`),
