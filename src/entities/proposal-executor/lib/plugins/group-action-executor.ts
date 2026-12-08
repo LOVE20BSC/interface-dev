@@ -11,7 +11,7 @@ import type { ProposalExecutorPlugin } from '../plugin';
  * 错误目录已有中文文案。
  *
  * 投票附件：**可选** 32 字节验证人编号（`GroupActionVerify.sol:504-520`）。留空 = 普通投票；
- * 填了就是把票投给这个验证人的申请，合约要求该申请本轮正在收集票（`NoActiveApplication`）。
+ * 填了就是把票投给这位验证人候选人，合约要求该候选人本轮正在收集票（`VerifierNotCandidate`）。
  */
 export const GROUP_ACTION_EXECUTOR_PLUGIN: ProposalExecutorPlugin = {
   id: 'group-action-executor',

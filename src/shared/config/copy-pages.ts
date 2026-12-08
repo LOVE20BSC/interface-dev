@@ -1529,7 +1529,7 @@ export const copy = {
         'group-action-executor': {
           verifierId: {
             label: '投票给哪个验证人（可选）',
-            hint: '填验证人编号就是把票投给他的申请；留空是普通投票。合约要求该申请这一轮正在收集票。',
+            hint: '填验证人编号就是把票投给这位候选人；留空是普通投票。合约要求这位候选人这一轮正在收集票。',
             placeholder: '例如 5',
           },
         },
