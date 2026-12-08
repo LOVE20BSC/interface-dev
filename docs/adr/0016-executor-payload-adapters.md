@@ -94,6 +94,10 @@ interface ProposalExecutorPlugin {
   界面按 `%` / `倍` / 代币个数填，编码时才乘到 1e18 / 1e16 / 10^decimals；`token` 字段是从
   「当前社区代币 + 直接子币」里选（合约只接受这两种）。换算口径写进
   [前端规范 §4.10](../engineering/frontend-standards.md)。
+- **示例按千分位写、输入认千分位**（owner 2026-12-07，[前端规范 §4.5.2](../engineering/frontend-standards.md)）：
+  长数字的示例统一写 `100,000` 这种千分位形式，解析时先去掉半角 / 全角逗号再换算
+  （`domain/executor-payload#stripGroupingSeparators`）——示例能被照抄，才不是在教用户报错。
+  清单字段（`uint256[]` / `percent[]`）的逗号是列表分隔符，不受这条影响（各自内部不再分组）。
 - **成对字段**：`pairedWith` 声明「这两列是同一件事的两面」（验证项名称 / 说明），
   UI 合成一行一项、可点加号继续加，编码仍是两个 `string[]`，跨字段条数校验不变。
 - **原始数据只读**：命中已知执行器后创建数据只能由字段生成；「原始数据」页是只读的编码结果

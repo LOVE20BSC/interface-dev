@@ -53,7 +53,7 @@
 | 量 | 公式（合约行号） | 期望 |
 | --- | --- | --- |
 | 载荷字段与顺序 | `LpCreationParams { address joinTokenAddress; uint256 govRatioMultiplier; uint256 minGovRatio; }`（`action/src/interfaces/ILpExecutor.sol:9-13`） | 页面三个字段按同一顺序编码 |
-| 载荷长度 | `abi.encode(address,uint256,uint256)` = 3 × 32 = **96 字节**；合约常量 `CREATION_DATA_BYTES = 96`（`LpExecutor.sol:28`），长度不等直接 revert `InvalidCreationDataLength(length, 96)`（`:106`） | 填完三个字段后页面显示 `96 / 16384 字节` |
+| 载荷长度 | `abi.encode(address,uint256,uint256)` = 3 × 32 = **96 字节**；合约常量 `CREATION_DATA_BYTES = 96`（`LpExecutor.sol:28`），长度不等直接 revert `InvalidCreationDataLength(length, 96)`（`:106`） | 填完三个字段后页面显示 `96 / 16,384 字节` |
 | 期望编码 | 界面按「5 倍 / 0.03%」填，编码成 `abi.encode(pair, 5e18, 3e14)` = 地址右对齐左补零的 32 字节 + `5e18` + `3e14` | 与 viem `encodeAbiParameters` 逐字节相同（单测与 e2e 各自独立编码对拍） |
 | 落链效果 | `_joinTokenAddressByActionId[token][actionId] = params.joinTokenAddress`（`LpExecutor.sol:124`），读取口 `joinTokenAddress(token, actionId)` | 读回**同一个**交易对地址 |
 | 字段合法性（合约侧） | `joinTokenAddress ≠ 0`（`:114`）、必须由 `PAIR_FACTORY_ADDRESS` 部署（`:117`）、`minGovRatio ≤ 1e18`（`:120`）；`govRatioMultiplier` 无上限检查，`0` 表示行动激励不按治理权封顶（`:338-341`） | 页面只判格式与 `uint256` 范围，语义合法性由合约兜底（错误目录已映射这三条） |
@@ -64,7 +64,7 @@
 | 量 | 公式（合约行号） | 期望 |
 | --- | --- | --- |
 | 载荷字段与顺序 | `GroupActionCreationParams { address joinTokenAddress; uint256 activationStakeAmount; uint256 maxJoinAmountRatio; uint256 activationMinGovRatio; uint256 verifierStakeAmount; uint256 verifierPunishmentRatio; uint256 providerTraceDepth; string[] verificationKeys; string[] verificationDescriptions; }`（`action/src/interfaces/IGroupActionExecutor.sol:12-22`） | 页面 9 个字段按同一顺序编码（7 个标量 + 2 个清单） |
-| 期望编码 | `abi.encode(上面 9 项)`：前 7 项各 32 字节 + 两个动态数组（长度字 + 各条 32 字节的偏移/长度） | 与 viem `encodeAbiParameters` 逐字节相同（单测与 e2e 各自独立编码对拍）；字节数随清单条数变化，页面按实际字节数显示 `X / 16384 字节` |
+| 期望编码 | `abi.encode(上面 9 项)`：前 7 项各 32 字节 + 两个动态数组（长度字 + 各条 32 字节的偏移/长度） | 与 viem `encodeAbiParameters` 逐字节相同（单测与 e2e 各自独立编码对拍）；字节数随清单条数变化，页面按实际字节数显示 `X / 16,384 字节` |
 | 落链效果 | `joinTokenAddressByActionId` / `requiredActivationStakeByActionId` 等逐字段写入（`GroupActionManager.sol:92-105`），读取口 `joinTokenAddress(token, actionId)` | 读回同一个加入代币地址 |
 | 跨字段规则（页面先拦） | `keys.length == descriptions.length`（`GroupActionManager.sol:347`）——条数不一致直接 revert `VerificationInfoLengthMismatch` | 页面把这条做成字段级报错（`list-length-mismatch`），按钮禁用 |
 | 语义约束（合约兜底） | `providerTraceDepth ≤ MAX_PROVIDER_LAYERS = 7`（`:68`）、`joinTokenAddress` 非零且**有代码**（`:71-80`）、`maxJoinAmountRatio ≤ 1e18`（`:81`）、`activationMinGovRatio ≤ 1e18`（`:84`）、`0 < verifierPunishmentRatio < 1e18`（`:87`）、`keys.length ≤ MAX_VERIFICATION_ENTRIES = 16`（`:350`） | 页面只判格式 / 清单元素 / 条数一致；越界由合约回滚，错误目录有中文文案 |
@@ -75,7 +75,7 @@
 | 量 | 公式（合约行号） | 期望 |
 | --- | --- | --- |
 | 载荷字段与顺序 | `GroupServiceCreationParams { address actionTokenAddress; uint256 govRatioMultiplier; uint256 publicVerifierRatio; uint256[] providerIncentiveRatios; }`（`action/src/interfaces/IGroupServiceExecutor.sol:15-20`） | 页面 4 个字段按同一顺序编码 |
-| 载荷长度 | 至少 **192 字节**（`CREATION_DATA_MIN_BYTES = 192`，`GroupServiceExecutor.sol:29,603`）：结构头 128 字节 + 数组长度字 32 字节 + **至少 1 条比例** 32 字节；比例数组每条再 +32 字节 | 页面按实际字节数显示 `X / 16384 字节`；比例数组留空时字段报「这一项要填」，不会编出 160 字节的注定回滚载荷 |
+| 载荷长度 | 至少 **192 字节**（`CREATION_DATA_MIN_BYTES = 192`，`GroupServiceExecutor.sol:29,603`）：结构头 128 字节 + 数组长度字 32 字节 + **至少 1 条比例** 32 字节；比例数组每条再 +32 字节 | 页面按实际字节数显示 `X / 16,384 字节`；比例数组留空时字段报「这一项要填」，不会编出 160 字节的注定回滚载荷 |
 | 期望编码 | `abi.encode(address,uint256,uint256,uint256[])`；数组按逗号分隔的整数编码 | 与 viem `encodeAbiParameters` 逐字节相同（单测与 e2e 各自独立编码对拍） |
 | 落链效果 | `actionTokenAddressByActionId` / `publicVerifierRatioByActionId` / `providerIncentiveRatiosByActionId` 等逐字段写入（`GroupServiceExecutor.sol:621-625`） | 服务创建后读取口返回同一组参数 |
 | 语义约束（合约兜底） | `actionTokenAddress ≠ 0` 且必须是本社区或父币（`:607-619`）、`0 < publicVerifierRatio < 1e18`（`:610`）、每层 `≤ 1e18` 且合计 `≤ 1e18`、层数 `≤ 7`（`:580-591`） | 页面只判格式与数组元素；比例上限由合约回滚 |
@@ -181,7 +181,7 @@
 | G13 | `/vote` 和 `/vote/:id` 的阶段读取失败与恢复 | 两页给出「重试」，恢复后分别显示额度和提案 |
 | G14 | `/vote` 和 `/vote/:id` 单独读不到提案总票数 | 额度和「我已投」仍可读，总票数显示 `—`，详情仍有投票入口。点对应「重试」后，列表恢复显示 `该提案本轮共 0 票`，详情显示 `0 票` |
 | G15 | 链上夹具创建正常 Callback 提案 → `/vote` 列表「去投票」→ 详情可投票（该执行器不收附件） | 先处理 `Phase == 0` 的创世前哨兵：按 `ORIGIN_BLOCKS` 推到首个阶段并 `sync`，确认轮次大于 0 后才创建行动。使用已部署 `LpExecutor` 和有效 `pair`，创建接口为 `onProposalCreated(address,uint256,bytes)`，`creationData = abi.encode(pair, 1e18, 0)`，创建后 `joinTokenAddress` 返回同一 `pair`。列表给「去投票」入口，说明句是「这个提案执行地址不接受投票数据，直接投票就行」；详情渲染额度与票数输入，**不渲染投票数据填写框**（只给一句说明），且没有只读卡；用例不真的提交投票（`LpExecutor.onProposalVoted` 对非空载荷回滚 `UnexpectedVoteData`）。夹具快照后回滚 |
-| G16 | `/submit/new` 依次填 `LpExecutor` / `GroupActionExecutor` / `GroupServiceExecutor` 三个地址 → 创建数据都切「按字段填」→ 编码结果与字节数 → 切「原始数据」再切回 → `?executor=` 深链直接带出已知执行器的表单 → 回调地址填一个 EOA 时前端拦住（红字 + 按钮禁用）→ 换成执行器后放行 → 字段写错时的字段级报错与按钮禁用 → 用 `LpExecutor` 真实推举 | 三个执行器的编码结果分别 = viem 独立编码的同一串（LP 固定 `96 / 16384 字节`；链群行动 / 链群服务按实际字节数）；字段级错误 `要填一个不小于 0 的整数，不写小数点或正负号。`；回执 `提案 #N「标题」已经推举进本轮。`；链上 `LpExecutor.joinTokenAddress` 读回同一个交易对。截图 `gov-core-submit-structured-{light,dark}-{mobile,desktop}.png`（创建数据字段 + 编码）与 `gov-core-submit-executor-picker-{light,dark}-{mobile,desktop}.png`（选择器选中已知执行器后的整段） |
+| G16 | `/submit/new` 依次填 `LpExecutor` / `GroupActionExecutor` / `GroupServiceExecutor` 三个地址 → 创建数据都切「按字段填」→ 编码结果与字节数 → 切「原始数据」再切回 → `?executor=` 深链直接带出已知执行器的表单 → 回调地址填一个 EOA 时前端拦住（红字 + 按钮禁用）→ 换成执行器后放行 → 字段写错时的字段级报错与按钮禁用 → 用 `LpExecutor` 真实推举 | 三个执行器的编码结果分别 = viem 独立编码的同一串（LP 固定 `96 / 16,384 字节`；链群行动 / 链群服务按实际字节数，计数与字节数按全站千分位显示）；链群行动按示例填：金额写 `100,000` / `600,000`（千分位照抄也解析得出来）、单次加入上限 `1` 编成 `1e16`、验证项名称 / 说明两列成对；字段级错误 `要填一个不小于 0 的整数，不写小数点或正负号。`；回执 `提案 #N「标题」已经推举进本轮。`；链上 `LpExecutor.joinTokenAddress` 读回同一个交易对。截图 `gov-core-submit-structured-{light,dark}-{mobile,desktop}.png`（创建数据字段 + 编码）与 `gov-core-submit-executor-picker-{light,dark}-{mobile,desktop}.png`（选择器选中已知执行器后的整段） |
 
 历史 8566 浏览器回归中，`gov-core-numbers.spec.ts` **12/12 通过**，不含本轮新增的 G15。当时验收截图覆盖投票列表和详情的浅色、深色、手机与桌面。 [投票列表](../screenshots/gov-core-vote-voted-dark-mobile.png) · [投票详情](../screenshots/gov-core-vote-detail-light-desktop.png)
 
@@ -248,7 +248,7 @@ Running 4 tests using 1 worker
 | `burnUnusedBoostReward` | `gov − gov/2` | 同左（§8） | 前端线不覆盖（页面没有入口） | ✅（合约线覆盖） |
 | 我的投票卡 · 本轮已投 | `voteAmountByMemberId` | 同左（§1.2b / §3 G5） | `100`（`gov-my-votes-used`，若当前轮已切换则为 `0`） | ✅ |
 | 记录（卡片预览两轮 / `/vote/records` 全量） | `votedProposalIdsByMemberId` + `voteAmountByProposalId`（分母=提案总票数） | 同左（§3 G5/G6） | 卡片 `查看全部投票记录 >>`。记录页 `治理第 R 轮`、`#1 …`、`我的投票 100`、`占该提案票数 100%` | ✅ |
-| 创建载荷长度（G16） | `abi.encode(address,uint256,uint256) = 96` 字节 | 同左：`LpExecutor.onProposalCreated` 按 96 字节解码 | `96 / 16384 字节`（`gov-submit-creation-encoded-counter`） | ✅ |
+| 创建载荷长度（G16） | `abi.encode(address,uint256,uint256) = 96` 字节 | 同左：`LpExecutor.onProposalCreated` 按 96 字节解码 | `96 / 16,384 字节`（`gov-submit-creation-encoded-counter`） | ✅ |
 | 创建载荷内容（G16） | `abi.encode(pair, 1e18, 0)` | 同左：`joinTokenAddress(token, id)` 读回 `pair` | 编码结果整串与 viem 独立编码相等（`gov-submit-creation-encoded`） | ✅ |
 | 链群行动创建载荷（G16） | `abi.encode(address, uint256×6, string[], string[])`，9 项；界面按「10 万枚 / 100% / 0.1% / 60 万枚 / 10% / 2 层」填，编码时换算成 1e18 / 10^decimals | 同左：`joinTokenAddressByActionId` 等逐字段写入 | 编码结果整串与 viem 独立编码相等；名称 / 说明条数不一致时成对编辑器下面报错 | ✅ |
 | 链群服务创建载荷（G16） | `abi.encode(address, uint256, uint256, uint256[])`，≥ 192 字节 | 同左：`actionTokenAddressByActionId` 等逐字段写入 | 编码结果整串与 viem 独立编码相等；比例数组按逗号分隔 | ✅ |
