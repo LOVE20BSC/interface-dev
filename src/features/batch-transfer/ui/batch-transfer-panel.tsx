@@ -6,7 +6,7 @@ import { NETWORK, configuredAddress } from '@/config/networks';
 import { copy } from '@/shared/config/copy-pages';
 import { cn } from '@/shared/lib/cn';
 import { useUnlimitedApprovalPreference } from '@/shared/model/use-unlimited-approval-preference';
-import { formatAmount } from '@/shared/lib/format';
+import { formatAmount, formatCount } from '@/shared/lib/format';
 import { formatVisibleTokenAmount } from '@/shared/lib/format-tiny';
 import { knownContractLabelOf } from '@/shared/lib/recipient-protection';
 import { shouldShowPrecision } from '@/shared/lib/token-precision';
@@ -715,7 +715,10 @@ export function BatchTransferPanel({
         <div className="border-t border-line pt-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-[11px] text-muted" data-testid="batch-transfer-summary">
-              {copy.batchTransfer.summary(String(parse.lineCount), String(parse.rows.length))}
+              {copy.batchTransfer.summary(
+                formatCount(parse.lineCount),
+                formatCount(parse.rows.length),
+              )}
             </span>
             <span
               className="text-sm font-semibold text-foreground"

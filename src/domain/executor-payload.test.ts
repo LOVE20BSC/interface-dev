@@ -205,6 +205,22 @@ describe('人话单位 → 链上整数（owner 2026-12-06：比例按百分比�
     expect(parseDecimalToWei('.5', 18)).toBeNull();
   });
 
+  it('千分位写法与不带逗号等价（owner 2026-12-07：示例按 100,000 显示）', () => {
+    expect(parseDecimalToWei('100,000', 18)).toBe(100000n * 10n ** 18n);
+    expect(parseDecimalToWei('600,000.5', 18)).toBe(6000005n * 10n ** 17n);
+    expect(parseDecimalToWei('100，000', 18)).toBe(100000n * 10n ** 18n);
+    expect(parsePercentToWei('1,000')).toBe(1000n * 10n ** 16n);
+    expect(parsePercentToWei('1,000.5')).toBe(10005000n * 10n ** 12n);
+
+    const depth = { name: 'd', kind: 'uint256' as const };
+    expect(validateExecutorPayloadField(depth, '1,000')).toBeNull();
+    expect(validateExecutorPayloadField(depth, '1,000.5')).toBe('uint256-invalid');
+
+    // 清单字段的逗号是分隔符，不是千分位：`1,000` 在这里是两项。
+    const list = { name: 'l', kind: 'uint256[]' as const };
+    expect(validateExecutorPayloadField(list, '1,000')).toBeNull();
+  });
+
   it('字段判定：百分比 0–100、倍数 ≥ 0、代币数量看精度', () => {
     const percent = { name: 'p', kind: 'percent' as const };
     expect(validateExecutorPayloadField(percent, '0.03')).toBeNull();

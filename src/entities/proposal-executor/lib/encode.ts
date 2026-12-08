@@ -8,6 +8,7 @@ import {
   parsePercentToWei,
   parseStringList,
   parseUint256List,
+  stripGroupingSeparators,
   type ExecutorPayloadEncodeContext,
   type ExecutorPayloadField,
 } from '@/domain/executor-payload';
@@ -57,7 +58,8 @@ function abiValueOf(
       // 统一小写再编码：既不改变链上含义，也不会让 render 期抛错打到错误边界。
       return value.toLowerCase() as `0x${string}`;
     case 'uint256':
-      return BigInt(value);
+      // 校验时已去掉千分位逗号，编码也必须用同一份口径，否则 `BigInt('1,000')` 会抛。
+      return BigInt(stripGroupingSeparators(value).trim());
     case 'uint256[]':
       return parseUint256List(value);
     case 'string[]':

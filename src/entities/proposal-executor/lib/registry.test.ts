@@ -267,6 +267,34 @@ describe('链群行动创建载荷', () => {
     ]);
   });
 
+  it('千分位写法与不带逗号编码结果相同（示例按 100,000 显示）', () => {
+    const plain = encodeExecutorPayload(specOf('group-action-executor'), VALUES, CONTEXT);
+    const grouped = encodeExecutorPayload(
+      specOf('group-action-executor'),
+      {
+        ...VALUES,
+        activationStakeAmount: '100,000',
+        verifierStakeAmount: '600,000',
+        providerTraceDepth: '1,000',
+      },
+      CONTEXT,
+    );
+    // providerTraceDepth 用逗号写的是 1000（合约会回滚，但编码口径必须一致：逗号只是分组）。
+    const expected = encodeAbiParameters(PARAMS, [
+      PAIR,
+      100000n * 10n ** 18n,
+      PRECISION,
+      10n ** 15n,
+      600000n * 10n ** 18n,
+      10n ** 17n,
+      1000n,
+      ['完成情况', '活跃度'],
+      ['提交的截图', '最近 7 天的记录'],
+    ]);
+    expect(grouped).toBe(expected);
+    expect(plain).not.toBe(expected);
+  });
+
   it('读不到代币精度时金额字段报 decimals-unknown，编不出载荷', () => {
     expect(encodeExecutorPayload(specOf('group-action-executor'), VALUES)).toBeNull();
   });

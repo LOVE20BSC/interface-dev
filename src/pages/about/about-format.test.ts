@@ -34,6 +34,9 @@ describe('about data formatting', () => {
 
   it('formats the deployment block and RPC list without inventing values', () => {
     expect(formatDeploymentBlock(32)).toBe('32');
+    // 千分位是全站默认（规范 §4.5.2），区块高度 / 阶段号同样分组。
+    expect(formatDeploymentBlock(12345678)).toBe('12,345,678');
+    expect(formatPhaseValue(12000n)).toBe('12,000');
     expect(formatRpcUrls(['http://127.0.0.1:8545'])).toBe('http://127.0.0.1:8545');
     expect(formatRpcUrls(['https://a.example', 'https://b.example'])).toBe(
       'https://a.example\nhttps://b.example',

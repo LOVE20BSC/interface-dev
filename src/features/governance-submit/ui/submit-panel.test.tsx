@@ -168,7 +168,7 @@ describe('SubmitPanel 回调载荷', () => {
       target: { value: '0xabcd' },
     });
 
-    expect(screen.getByTestId('gov-submit-creation-data-counter')).toHaveTextContent('2 / 16384');
+    expect(screen.getByTestId('gov-submit-creation-data-counter')).toHaveTextContent('2 / 16,384');
   });
 
   it('载荷格式不对时按钮直接禁用，原因指向标红字段（不再「能点但没反应」）', () => {
@@ -313,7 +313,7 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
 
     expect(screen.getByTestId('gov-submit-creation-encoded')).toHaveTextContent(ENCODED);
     expect(screen.getByTestId('gov-submit-creation-encoded-counter')).toHaveTextContent(
-      '96 / 16384 字节',
+      '96 / 16,384 字节',
     );
     expect(screen.getByTestId('gov-submit-submit')).toBeEnabled();
 
@@ -337,7 +337,7 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
     // 只读：禁用态，改不动；旁边写着为什么。
     expect(raw).toBeDisabled();
     expect(screen.getByTestId('gov-submit-creation-data-counter')).toHaveTextContent(
-      '96 / 16384 字节',
+      '96 / 16,384 字节',
     );
     expect(screen.getByText(copy.gov.submit.creationDataRawHint)).toBeVisible();
 
@@ -377,13 +377,16 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
     if (tab !== null) fireEvent.click(tab);
   }
 
-  /** 代币数量按「枚」填，看板要拿社区代币精度换算（本地 18 位）。 */
+  /**
+   * 代币数量按「枚」填，看板要拿社区代币精度换算（本地 18 位）。
+   * 金额写成千分位（`100,000`）：示例按全站千分位显示，用户照着填也必须能解析。
+   */
   const GROUP_ACTION_VALUES = {
     joinTokenAddress: JOINT,
-    activationStakeAmount: '100000',
+    activationStakeAmount: '100,000',
     maxJoinAmountRatio: '100',
     activationMinGovRatio: '0.1',
-    verifierStakeAmount: '600000',
+    verifierStakeAmount: '600,000',
     verifierPunishmentRatio: '10',
     providerTraceDepth: '2',
   };
@@ -423,6 +426,16 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
     for (const name of Object.keys(GROUP_ACTION_VALUES)) {
       expect(screen.getByTestId(`gov-submit-payload-${fieldTestIdSuffix(name)}`)).toBeVisible();
     }
+    // 示例数字按全站千分位规则显示（规范 §4.5.2），用户照着示例填也能解析。
+    expect(screen.getByTestId('gov-submit-payload-activation-stake-amount')).toHaveAttribute(
+      'placeholder',
+      '例如 100,000',
+    );
+    expect(screen.getByTestId('gov-submit-payload-max-join-amount-ratio')).toHaveAttribute(
+      'placeholder',
+      '例如 1',
+    );
+
     // 验证项是成对编辑器（名称 / 说明一行一项 + 加号），不再是一行一条的文本框。
     expect(screen.getByTestId('gov-submit-payload-verification-keys-pairs')).toBeVisible();
     expect(screen.getByTestId('gov-submit-payload-verification-keys-add')).toBeVisible();

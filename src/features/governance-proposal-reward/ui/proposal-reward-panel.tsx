@@ -7,7 +7,7 @@ import type {
 import type { RoundProposals } from '@/entities/gov-core/model/use-round-proposals';
 import { copy } from '@/shared/config/copy-pages';
 import { cn } from '@/shared/lib/cn';
-import { formatTokenAmount } from '@/shared/lib/format';
+import { formatCount, formatTokenAmount } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
 import { ArrowLeft, ArrowRight } from '@/shared/ui/icons';
@@ -91,15 +91,15 @@ export function ProposalRewardPanel({
 }: ProposalRewardPanelProps) {
   const busy = write.stage !== 'idle';
   const roundText =
-    round === undefined ? copy.common.unknown : copy.gov.vote.roundHint(round.toString());
+    round === undefined ? copy.common.unknown : copy.gov.vote.roundHint(formatCount(round));
   const prevLabel =
     round === undefined
       ? copy.gov.proposalRewards.roundHint
-      : copy.gov.vote.roundHint((round - 1n).toString());
+      : copy.gov.vote.roundHint(formatCount(round - 1n));
   const nextLabel =
     round === undefined
       ? copy.gov.proposalRewards.roundHint
-      : copy.gov.vote.roundHint((round + 1n).toString());
+      : copy.gov.vote.roundHint(formatCount(round + 1n));
   const canPrev = !busy && round !== undefined && round > 1n;
   const canNext = !busy && round !== undefined && newestRound !== undefined && round < newestRound;
 
@@ -432,8 +432,8 @@ function ProposalRewardsPagination({
       </Button>
       <span className="text-[11px] text-muted" data-testid="gov-proposal-rewards-page">
         {copy.gov.proposalRewards.pageLabel(
-          page.toString(),
-          totalPages?.toString() ?? copy.common.unknown,
+          formatCount(page),
+          totalPages === undefined ? copy.common.unknown : formatCount(totalPages),
         )}
       </span>
       <Button

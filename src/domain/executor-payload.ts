@@ -148,17 +148,30 @@ const UINT256_MAX = (1n << 256n) - 1n;
 /** 100% 的 1e18 定点值；比例类字段的上限。 */
 const PERCENT_FULL = 10n ** 18n;
 const LIST_SEPARATOR = /[\s,]+/;
+/** 千分位分隔符：半角逗号与全角逗号。 */
+const GROUPING_SEPARATOR = /[,，]/g;
+
+/**
+ * 去掉千分位分隔符（owner 2026-12-07：输入框示例按 `100,000` 显示，用户照着填也要认）。
+ *
+ * 只服务**单值**数字字段；清单字段（`uint256[]` / `percent[]`）的半角逗号是列表分隔符，
+ * 不能当千分位，那一类继续按逗号切分。
+ */
+export function stripGroupingSeparators(raw: string): string {
+  return raw.replace(GROUPING_SEPARATOR, '');
+}
 
 /**
  * 十进制字符串 → 最小单位整数（**精确**，不做浮点）。
  *
  * - 只收 `123` / `0.03` 这类非负十进制；符号、科学计数法、空串一律 `null`；
+ * - 千分位逗号先去掉（`100,000` 与 `100000` 等价，示例怎么写就怎么填）；
  * - 小数位超过 `decimals` 直接判非法（`reject-as-invalid`，与 `shared/lib/amount-input` 同一策略：
  *   静默截断等于悄悄改用户填的数）；
  * - 返回 `null` 时由调用方翻译成对应字段的判定码。
  */
 export function parseDecimalToWei(raw: string, decimals: number): bigint | null {
-  const trimmed = raw.trim();
+  const trimmed = stripGroupingSeparators(raw).trim();
   if (!/^[0-9]+(?:\.[0-9]+)?$/.test(trimmed)) return null;
   const [integer = '', fraction = ''] = trimmed.split('.');
   if (fraction.length > decimals) return null;
@@ -216,9 +229,12 @@ export function validateExecutorPayloadField(
   switch (field.kind) {
     case 'address':
       return ADDRESS_PATTERN.test(trimmed) ? null : 'address-invalid';
-    case 'uint256':
-      if (!UINT_DECIMAL_PATTERN.test(trimmed)) return 'uint256-invalid';
-      return BigInt(trimmed) > UINT256_MAX ? 'uint256-too-large' : null;
+    case 'uint256': {
+      // 千分位逗号先去掉：「1,000」与「1000」等价（示例按千分位写，用户照抄也要认）。
+      const compact = stripGroupingSeparators(trimmed);
+      if (!UINT_DECIMAL_PATTERN.test(compact)) return 'uint256-invalid';
+      return BigInt(compact) > UINT256_MAX ? 'uint256-too-large' : null;
+    }
     case 'uint256[]': {
       const items = trimmed.split(LIST_SEPARATOR).filter((item) => item !== '');
       if (items.length === 0) return field.optional === true ? null : 'required';

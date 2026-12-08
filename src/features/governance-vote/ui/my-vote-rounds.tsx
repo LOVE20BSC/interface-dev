@@ -1,5 +1,6 @@
 import { VOTE_DECIMALS } from '@/domain/gov-core';
 import { copy } from '@/shared/config/copy-pages';
+import { formatCount } from '@/shared/lib/format';
 import { formatTokenAmount } from '@/shared/lib/format';
 import { myVoteSharePercent } from '../lib/my-votes-share';
 import type { MyVoteRound } from '@/entities/gov-core/model/use-my-votes';
@@ -29,7 +30,7 @@ export function MyVoteRounds({ rounds, testIdPrefix }: MyVoteRoundsProps) {
             className="text-xs text-muted"
             data-testid={`${testIdPrefix}-round-line-${item.round}`}
           >
-            {copy.gov.myVotes.roundLabel(item.round.toString())}
+            {copy.gov.myVotes.roundLabel(formatCount(item.round))}
           </p>
           <ul className="mt-1 space-y-1.5 rounded-2xl bg-elevated/60 px-3 py-2">
             {item.entries.map((entry) => {

@@ -1,6 +1,7 @@
 import { AlertTriangle, Check } from '@/shared/ui/icons';
 import { copy } from '@/shared/config/copy-pages';
 import { cn } from '@/shared/lib/cn';
+import { formatCount } from '@/shared/lib/format';
 import { formatVisibleTokenAmount } from '@/shared/lib/format-tiny';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { Button } from '@/shared/ui/button';
@@ -91,9 +92,9 @@ function ReceiptBody({ record, onDismiss }: BatchReceiptProps) {
   const verified = audit.outcome === 'verified';
   const conclusion =
     audit.outcome === 'unverified'
-      ? copy.batchTransfer.receiptUnverified(String(audit.unknownRows))
+      ? copy.batchTransfer.receiptUnverified(formatCount(audit.unknownRows))
       : audit.outcome === 'anomaly'
-        ? copy.batchTransfer.receiptMismatch(String(audit.mismatchRows))
+        ? copy.batchTransfer.receiptMismatch(formatCount(audit.mismatchRows))
         : copy.batchTransfer.atomicReceipt;
 
   return (
@@ -121,7 +122,7 @@ function ReceiptBody({ record, onDismiss }: BatchReceiptProps) {
           {`${formatVisibleTokenAmount(record.total, record.decimals)} ${record.symbol}`}
         </p>
         <p className="mt-1 text-xs text-muted" data-testid="batch-transfer-receipt-count">
-          {copy.batchTransfer.receiptRecipientCount(String(record.rows.length))}
+          {copy.batchTransfer.receiptRecipientCount(formatCount(record.rows.length))}
         </p>
       </div>
 

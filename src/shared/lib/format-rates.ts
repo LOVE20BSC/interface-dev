@@ -1,6 +1,7 @@
 import {
   DEFAULT_LOCALE,
   formatAmount,
+  formatCount,
   formatScaled,
   normalizedDigits,
   UNKNOWN,
@@ -56,13 +57,12 @@ export function formatBpsPercent(bps: number): string {
   return formatAmount(BigInt(clamped), 2, 2);
 }
 
-/** Phase number: grouping off (it is an ordinal, not money). */
+/** Phase / block height: grouped like every other displayed number (规范 §4.5.2). */
 export function formatPhase(
   value: bigint | undefined | null,
   locale: string = DEFAULT_LOCALE,
 ): string {
-  if (value === undefined || value === null) return UNKNOWN;
-  return new Intl.NumberFormat(locale, { useGrouping: false }).format(value);
+  return formatCount(value, locale);
 }
 
 export function formatPercent(value: number, options: PercentFormatOptions = {}): string {

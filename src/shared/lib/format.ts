@@ -196,6 +196,28 @@ export function formatTokenAmount(
 }
 
 /**
+ * 计数类整数（条数、字节数、页数、轮次、票数、区块高度）→ 千分位分组。
+ *
+ * owner 2026-12-07 把千分位定为**全站默认**（见前端规范 §4.5.2）：凡是用户能看到的数字，
+ * 整数部分每三位一个逗号。本函数是「没有小数、没有代币精度」的那一类专用出口；
+ * 金额 / 比例仍走 `formatTokenAmount` / `formatPercent`（同样分组）。
+ *
+ * 未知值仍是 `—`（§5-2），不会被当成 0；编号类（身份编号、提案编号）**不走本函数**——
+ * 它们是要被复制、粘贴、对照的标识，分组会破坏原值（规范 §4.5.2 的例外）。
+ */
+export function formatCount(
+  value: bigint | number | undefined | null,
+  locale: string = DEFAULT_LOCALE,
+): string {
+  if (value === undefined || value === null) return UNKNOWN;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return UNKNOWN;
+    return formatAmount(BigInt(Math.trunc(value)), 0, 0, locale);
+  }
+  return formatAmount(value, 0, 0, locale);
+}
+
+/**
  * Percent value (e.g. `0.5` → `0.5%` text sans the sign) with at most two
  * fraction digits. Values are truncated, never rounded up. `minimumFractionDigits`
  * exists for fixed preset labels such as `1.0`.

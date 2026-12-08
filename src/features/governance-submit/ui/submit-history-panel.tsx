@@ -6,6 +6,7 @@ import { resolvePayload } from '@/domain/executor-payload';
 import { classifyExecutorMode } from '@/domain/gov-core';
 import { findProposalExecutor } from '@/entities/proposal-executor/lib/registry';
 import { copy } from '@/shared/config/copy-pages';
+import { formatCount } from '@/shared/lib/format';
 import { Button, buttonStyles } from '@/shared/ui/button';
 import { CalldataField } from '@/shared/ui/calldata-field';
 import { Card, CardDescription, CardTitle } from '@/shared/ui/card';
@@ -255,7 +256,7 @@ export function SubmitHistoryPanel({
             <span className="text-[11px] text-muted" data-testid="gov-submit-history-page">
               {totalPages === undefined
                 ? copy.common.unknown
-                : copy.gov.submit.pageLabel(page.toString(), totalPages.toString())}
+                : copy.gov.submit.pageLabel(formatCount(page), formatCount(totalPages))}
             </span>
             <Button
               type="button"
@@ -270,7 +271,7 @@ export function SubmitHistoryPanel({
           </div>
           {history.total !== undefined ? (
             <p className="mt-2 text-[11px] text-muted" data-testid="gov-submit-history-total">
-              {copy.gov.submit.historyTotal(history.total.toString())}
+              {copy.gov.submit.historyTotal(formatCount(history.total))}
             </p>
           ) : null}
         </>
@@ -352,7 +353,9 @@ export function SubmitHistoryPanel({
               ? copy.common.unknown
               : copy.gov.submit.historyReceiptLine(
                   write.receipt.proposalId?.toString() ?? copy.common.unknown,
-                  write.receipt.round?.toString() ?? copy.common.unknown,
+                  write.receipt.round === undefined
+                    ? copy.common.unknown
+                    : formatCount(write.receipt.round),
                 )}
           </p>
           <Button

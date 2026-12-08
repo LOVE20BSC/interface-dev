@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { HexAddress } from '@/config/networks';
 import { isGovRewardMintable, mintableRounds } from '@/domain/gov-core';
 import { copy } from '@/shared/config/copy-pages';
-import { formatTokenAmount } from '@/shared/lib/format';
+import { formatCount, formatTokenAmount } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { Card, CardDescription, CardTitle } from '@/shared/ui/card';
 import { Sheet } from '@/shared/ui/sheet';
@@ -116,7 +116,7 @@ export function RewardPanel({
           className="mt-3 text-2xl font-semibold text-foreground"
           data-testid="gov-rewards-mintable-count"
         >
-          {copy.gov.rewards.summaryRounds(mintable.length.toString())}
+          {copy.gov.rewards.summaryRounds(formatCount(mintable.length))}
         </p>
         <Button
           type="button"
@@ -127,7 +127,7 @@ export function RewardPanel({
           disabled={mintable.length === 0 || busy}
           onClick={() => submit(mintable)}
         >
-          {copy.gov.rewards.mintAll(mintable.length.toString())}
+          {copy.gov.rewards.mintAll(formatCount(mintable.length))}
         </Button>
         {write.stage !== 'idle' ? (
           <p className="mt-2 text-xs text-muted" data-testid="gov-rewards-stage">
@@ -243,7 +243,7 @@ function RewardRow({ row, decimals, busy, minting, onMint }: RewardRowProps) {
   return (
     <tr className="border-t border-line bg-surface" data-testid={`gov-rewards-row-${round}`}>
       <td className="whitespace-nowrap px-3 py-3 text-foreground">
-        {copy.gov.rewards.roundLabel(round)}
+        {copy.gov.rewards.roundLabel(formatCount(row.round))}
       </td>
       <td
         className="whitespace-nowrap px-3 py-3 text-right text-foreground"
@@ -308,8 +308,8 @@ function ReceiptLine({ receipt, symbol, decimals }: ReceiptLineProps) {
   const [first] = receipt.rounds;
   const line =
     receipt.rounds.length === 1 && first !== undefined
-      ? copy.gov.rewards.receiptLineOne(first.toString(), amount, symbol)
-      : copy.gov.rewards.receiptLineMany(receipt.rounds.length.toString(), amount, symbol);
+      ? copy.gov.rewards.receiptLineOne(formatCount(first), amount, symbol)
+      : copy.gov.rewards.receiptLineMany(formatCount(receipt.rounds.length), amount, symbol);
   return (
     <p className="text-sm text-foreground" data-testid="gov-rewards-receipt-line">
       {line}

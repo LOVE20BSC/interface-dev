@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { copy } from '@/shared/config/copy-pages';
+import { formatCount } from '@/shared/lib/format';
 import { configuredAddress } from '@/config/networks';
 import { usePhaseClock } from '@/entities/phase/model/use-phase-clock';
 import { useCommunityToken } from '@/entities/community-token/model/use-community-token';
@@ -112,7 +113,7 @@ export function VotePage() {
                 roundLabel={
                   round === undefined
                     ? copy.common.unknown
-                    : copy.gov.vote.roundHint(round.toString())
+                    : copy.gov.vote.roundHint(formatCount(round))
                 }
               />
             )}

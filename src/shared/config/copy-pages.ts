@@ -1456,13 +1456,13 @@ export const copy = {
           },
           activationStakeAmount: {
             label: '激活所需质押量',
-            hint: '按代币个数填：10 万枚就写 100000，精度自动换算。',
-            placeholder: '例如 100000',
+            hint: '按代币个数填：10 万枚就写 100,000，精度自动换算。',
+            placeholder: '例如 100,000',
           },
           maxJoinAmountRatio: {
             label: '单次加入上限比例',
-            hint: '按百分比填：相对池子的加入上限，100 就是 100%。',
-            placeholder: '例如 100',
+            hint: '按百分比填：1 就是 1%；相对池子的单次加入上限。',
+            placeholder: '例如 1',
           },
           activationMinGovRatio: {
             label: '激活所需最低治理权比例',
@@ -1471,28 +1471,28 @@ export const copy = {
           },
           verifierStakeAmount: {
             label: '验证人质押量',
-            hint: '按代币个数填：60 万枚就写 600000，精度自动换算。',
-            placeholder: '例如 600000',
+            hint: '按代币个数填：60 万枚就写 600,000，精度自动换算。',
+            placeholder: '例如 600,000',
           },
           verifierPunishmentRatio: {
-            label: '验证人罚没比例',
+            label: '验证人失职罚没比例',
             hint: '按百分比填：必须大于 0 且小于 100。',
             placeholder: '例如 10',
           },
           providerTraceDepth: {
-            label: '提供者追溯层数',
-            hint: '往上追溯几层提供者；合约上限 7 层。',
+            label: '体验代币提供者追溯层数',
+            hint: '往上追溯几层体验代币提供者；合约上限 7 层。',
             placeholder: '例如 2',
           },
           verificationKeys: {
             label: '验证项名称',
-            hint: '一行一项：名称和说明成对填，点下面的加号继续加。留空表示这个行动没有验证项。',
-            placeholder: '完成情况',
+            hint: '名称和说明成对填，点「添加一项」继续加。留空表示这个行动没有验证项。',
+            placeholder: '例如：社交网络个人主页链接',
           },
           verificationDescriptions: {
             label: '验证项说明',
-            hint: '和左边的名称一一对应，顺序按行为准。',
-            placeholder: '提交的截图与说明',
+            hint: '和左边的名称一一对应，按行的顺序填。',
+            placeholder: '例如：微博、Twitter、小红书、抖音、TikTok、币安广场等',
           },
         },
         'group-service-executor': {

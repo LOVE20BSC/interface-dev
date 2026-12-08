@@ -7,7 +7,7 @@ import { CALLBACK_EXECUTOR_MODE, NO_CALLBACK_EXECUTOR_MODE } from '@/domain/gov-
 import { STAKE_DECIMALS } from '@/domain/gov-stake';
 import { copy } from '@/shared/config/copy-pages';
 import { cn } from '@/shared/lib/cn';
-import { formatTokenAmount, shortenAddress } from '@/shared/lib/format';
+import { formatCount, formatTokenAmount, shortenAddress } from '@/shared/lib/format';
 import { Button, buttonStyles } from '@/shared/ui/button';
 import type { ExecutorPayloadTokenOption } from '@/shared/ui/executor-payload-field';
 import { CalldataField } from '@/shared/ui/calldata-field';
@@ -303,8 +303,8 @@ export function SubmitPanel({
               <div className="mt-3 space-y-4">
                 <p className="text-xs leading-5 text-muted" data-testid="gov-submit-limit">
                   {copy.gov.submit.limitTitle(
-                    limits.maxTitleLength.toString(),
-                    limits.maxDetailsLength.toString(),
+                    formatCount(limits.maxTitleLength),
+                    formatCount(limits.maxDetailsLength),
                   )}
                 </p>
                 <label htmlFor="gov-submit-title" className="block">
@@ -327,8 +327,8 @@ export function SubmitPanel({
                     data-testid="gov-submit-title-counter"
                   >
                     {copy.gov.submit.counter(
-                      bytes.title.toString(),
-                      limits.maxTitleLength.toString(),
+                      formatCount(bytes.title),
+                      formatCount(limits.maxTitleLength),
                     )}
                   </span>
                 </label>
@@ -352,8 +352,8 @@ export function SubmitPanel({
                     data-testid="gov-submit-details-counter"
                   >
                     {copy.gov.submit.counter(
-                      bytes.details.toString(),
-                      limits.maxDetailsLength.toString(),
+                      formatCount(bytes.details),
+                      formatCount(limits.maxDetailsLength),
                     )}
                   </span>
                 </label>
@@ -534,8 +534,8 @@ export function SubmitPanel({
                               data-testid="gov-submit-creation-encoded-counter"
                             >
                               {copy.gov.submit.payloadEncodedBytes(
-                                creation.bytes.toString(),
-                                limits.maxCreationDataBytes.toString(),
+                                formatCount(creation.bytes),
+                                formatCount(limits.maxCreationDataBytes),
                               )}
                             </span>
                           </div>
@@ -552,8 +552,8 @@ export function SubmitPanel({
                         disabled={busy}
                         counter={copy.gov.submit.creationDataCounter(
                           // 格式不合法时字节数没有意义：未知就写「—」，不渲染成 0。
-                          creationInvalid ? copy.common.unknown : creationBytes.toString(),
-                          limits.maxCreationDataBytes.toString(),
+                          creationInvalid ? copy.common.unknown : formatCount(creationBytes),
+                          formatCount(limits.maxCreationDataBytes),
                         )}
                         error={creationInvalid ? copy.gov.submit.issueCreationDataInvalid : null}
                         onChange={(creationData) => update({ creationData })}
@@ -569,8 +569,10 @@ export function SubmitPanel({
                         value={creation?.kind === 'ok' ? creation.value : ''}
                         disabled
                         counter={copy.gov.submit.creationDataCounter(
-                          creation?.kind === 'ok' ? creation.bytes.toString() : copy.common.unknown,
-                          limits.maxCreationDataBytes.toString(),
+                          creation?.kind === 'ok'
+                            ? formatCount(creation.bytes)
+                            : copy.common.unknown,
+                          formatCount(limits.maxCreationDataBytes),
                         )}
                         error={null}
                         onChange={() => {}}
@@ -783,15 +785,15 @@ function issueCopy(issue: SubmitDraftIssue, limits: SubmitLimits): string {
     case 'title-empty':
       return copy.gov.submit.issueTitleEmpty;
     case 'title-too-long':
-      return copy.gov.submit.issueTitleTooLong(limits.maxTitleLength.toString());
+      return copy.gov.submit.issueTitleTooLong(formatCount(limits.maxTitleLength));
     case 'details-too-long':
-      return copy.gov.submit.issueDetailsTooLong(limits.maxDetailsLength.toString());
+      return copy.gov.submit.issueDetailsTooLong(formatCount(limits.maxDetailsLength));
     case 'executor-invalid':
       return copy.gov.submit.issueExecutorInvalid;
     case 'creation-data-invalid':
       return copy.gov.submit.issueCreationDataInvalid;
     case 'creation-data-too-large':
-      return copy.gov.submit.issueCreationDataTooLarge(limits.maxCreationDataBytes.toString());
+      return copy.gov.submit.issueCreationDataTooLarge(formatCount(limits.maxCreationDataBytes));
     case 'submit-data-invalid':
       return copy.gov.submit.issueSubmitDataInvalid;
   }

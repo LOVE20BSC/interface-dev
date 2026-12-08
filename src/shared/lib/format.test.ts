@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LOCALE,
   formatAmount,
+  formatCount,
   formatTokenAmount,
   formatUnits,
   fractionDigitsForMagnitude,
@@ -60,6 +61,18 @@ describe('formatAmount', () => {
     expect(formatAmount(1234567n, 3)).toBe('1,234.56');
     expect(formatAmount(1n, 4)).toBe('0');
     expect(formatAmount(5n, 3)).toBe('0');
+  });
+
+  it('counts are grouped too (规范 §4.5.2：全站千分位)', () => {
+    expect(formatCount(0)).toBe('0');
+    expect(formatCount(999)).toBe('999');
+    expect(formatCount(1000)).toBe('1,000');
+    expect(formatCount(16384)).toBe('16,384');
+    expect(formatCount(1234567890)).toBe('1,234,567,890');
+    expect(formatCount(1000n)).toBe('1,000');
+    expect(formatCount(undefined)).toBe(UNKNOWN);
+    expect(formatCount(null)).toBe(UNKNOWN);
+    expect(formatCount(Number.NaN)).toBe(UNKNOWN);
   });
 
   it('honours maxFractionDigits = 0 without dropping the grouping', () => {
