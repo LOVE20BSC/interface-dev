@@ -575,147 +575,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'applicationVoters',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'voterIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'voteAmounts',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'applicationVotersByVerifierId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'verifierId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'voterIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'voteAmounts',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'cancelVerifierApplication',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'verifierId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
     name: 'currentJoinRound',
     inputs: [],
     outputs: [
@@ -825,6 +684,55 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'electedRoundsByVerifierId',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'rounds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'exit',
     inputs: [
       {
@@ -839,6 +747,29 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'exitVerifierCandidate',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -964,6 +895,45 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'groupIds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'groupIdsWithAttributionByProviderId',
+    inputs: [
+      {
+        name: 'providerId',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -1187,35 +1157,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'hasVerifierApplicationByRound',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'verifierId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: '',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'isGroupActive',
     inputs: [
       {
@@ -1418,6 +1359,34 @@ export const groupActionExecutorAbi = [
       },
     ],
     stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'joinVerifierCandidate',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'description',
+        type: 'string',
+        internalType: 'string',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
     type: 'function',
@@ -1952,6 +1921,55 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'memberIdsWithAttributionByProviderIdByGroupId',
+    inputs: [
+      {
+        name: 'providerId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'groupId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'memberIds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'joinedRounds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'memberReward',
     inputs: [
       {
@@ -2320,7 +2338,7 @@ export const groupActionExecutorAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'joinedBlockNumber',
+        name: 'joinedRound',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -2733,6 +2751,29 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'resumeVerifierCandidate',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     name: 'setGroupConfig',
     inputs: [
       {
@@ -2788,29 +2829,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'stopVerifierApplication',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'verifierId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
     name: 'submitOriginScores',
     inputs: [
       {
@@ -2845,40 +2863,6 @@ export const groupActionExecutorAbi = [
       },
     ],
     outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'submitVerifierApplication',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'verifierId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'description',
-        type: 'string',
-        internalType: 'string',
-      },
-    ],
-    outputs: [
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
     stateMutability: 'nonpayable',
   },
   {
@@ -3275,7 +3259,7 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'verificationInfos',
+    name: 'updateVerifierCandidateNextRound',
     inputs: [
       {
         name: 'tokenAddress',
@@ -3288,24 +3272,18 @@ export const groupActionExecutorAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'memberId',
+        name: 'verifierId',
         type: 'uint256',
         internalType: 'uint256',
       },
-    ],
-    outputs: [
       {
-        name: 'keys',
-        type: 'string[]',
-        internalType: 'string[]',
-      },
-      {
-        name: 'values',
-        type: 'string[]',
-        internalType: 'string[]',
+        name: 'description',
+        type: 'string',
+        internalType: 'string',
       },
     ],
-    stateMutability: 'view',
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
     type: 'function',
@@ -3377,40 +3355,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'verificationValue',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'key',
-        type: 'string',
-        internalType: 'string',
-      },
-    ],
-    outputs: [
-      {
-        name: 'value',
-        type: 'string',
-        internalType: 'string',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'verifiedMemberCount',
     inputs: [
       {
@@ -3445,7 +3389,95 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'verifier',
+    name: 'verifierCandidateByRound',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [
+      {
+        name: 'listed',
+        type: 'bool',
+        internalType: 'bool',
+      },
+      {
+        name: 'description',
+        type: 'string',
+        internalType: 'string',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'verifierCandidateIdsByRound',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'verifierIds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'verifierElectionByRound',
     inputs: [
       {
         name: 'tokenAddress',
@@ -3466,11 +3498,6 @@ export const groupActionExecutorAbi = [
     outputs: [
       {
         name: 'verifierId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'applicationId',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -3479,312 +3506,10 @@ export const groupActionExecutorAbi = [
         type: 'uint256',
         internalType: 'uint256',
       },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'verifierApplication',
-    inputs: [
       {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'verifierId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'application',
-        type: 'tuple',
-        internalType: 'struct VerifierApplication',
-        components: [
-          {
-            name: 'applicationId',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'verifierId',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'description',
-            type: 'string',
-            internalType: 'string',
-          },
-          {
-            name: 'stoppedRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'withdrawnRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'pendingRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'punishmentAmount',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'failedRounds',
-            type: 'uint256[]',
-            internalType: 'uint256[]',
-          },
-        ],
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'verifierApplications',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'applications',
-        type: 'tuple[]',
-        internalType: 'struct VerifierApplication[]',
-        components: [
-          {
-            name: 'applicationId',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'verifierId',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'description',
-            type: 'string',
-            internalType: 'string',
-          },
-          {
-            name: 'stoppedRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'withdrawnRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'pendingRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'punishmentAmount',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'failedRounds',
-            type: 'uint256[]',
-            internalType: 'uint256[]',
-          },
-        ],
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'verifierApplicationsByRound',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'applications',
-        type: 'tuple[]',
-        internalType: 'struct VerifierApplication[]',
-        components: [
-          {
-            name: 'applicationId',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'verifierId',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'description',
-            type: 'string',
-            internalType: 'string',
-          },
-          {
-            name: 'stoppedRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'withdrawnRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'pendingRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'punishmentAmount',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'failedRounds',
-            type: 'uint256[]',
-            internalType: 'uint256[]',
-          },
-        ],
-      },
-      {
-        name: 'voteAmounts',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'verifierElectedRounds',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'rounds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
+        name: 'status',
+        type: 'uint8',
+        internalType: 'enum VerifierElectionStatus',
       },
     ],
     stateMutability: 'view',
@@ -3844,6 +3569,72 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'verifierStakeWithdrawalStatus',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [
+      {
+        name: 'status',
+        type: 'tuple',
+        internalType: 'struct VerifierStakeWithdrawalStatus',
+        components: [
+          {
+            name: 'canWithdraw',
+            type: 'bool',
+            internalType: 'bool',
+          },
+          {
+            name: 'blocker',
+            type: 'uint8',
+            internalType: 'enum VerifierStakeWithdrawalBlocker',
+          },
+          {
+            name: 'stakeStartRound',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'pendingRounds',
+            type: 'uint256[]',
+            internalType: 'uint256[]',
+          },
+          {
+            name: 'failedRounds',
+            type: 'uint256[]',
+            internalType: 'uint256[]',
+          },
+          {
+            name: 'punishmentAmount',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'refundAmount',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+        ],
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'voteAmountsByVerifierIds',
     inputs: [
       {
@@ -3872,6 +3663,114 @@ export const groupActionExecutorAbi = [
         name: 'voteAmounts',
         type: 'uint256[]',
         internalType: 'uint256[]',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'votedVerifierIdsByRound',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'verifierIds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'voterIdsByVerifierId',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'voterIds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'voteAmounts',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
       },
     ],
     stateMutability: 'view',
@@ -3943,59 +3842,27 @@ export const groupActionExecutorAbi = [
     stateMutability: 'nonpayable',
   },
   {
-    type: 'event',
-    name: 'ApplicationVoteRecorded',
+    type: 'function',
+    name: 'withdrawVerifierStake',
     inputs: [
       {
         name: 'tokenAddress',
         type: 'address',
-        indexed: true,
         internalType: 'address',
       },
       {
         name: 'actionId',
         type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'voterId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        indexed: true,
         internalType: 'uint256',
       },
       {
         name: 'verifierId',
         type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'voteAmountAdded',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'voteAmountTotal',
-        type: 'uint256',
-        indexed: false,
         internalType: 'uint256',
       },
     ],
-    anonymous: false,
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
     type: 'event',
@@ -4708,7 +4575,7 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'event',
-    name: 'VerifierApplicationCancelled',
+    name: 'VerifierCandidateDescriptionUpdated',
     inputs: [
       {
         name: 'tokenAddress',
@@ -4724,43 +4591,6 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'verifierId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
-    name: 'VerifierApplicationDescriptionUpdated',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'applicationId',
         type: 'uint256',
         indexed: true,
         internalType: 'uint256',
@@ -4782,87 +4612,7 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'event',
-    name: 'VerifierApplicationPunished',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'verifierId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'failedRounds',
-        type: 'uint256[]',
-        indexed: false,
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'burnedAmount',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
-    name: 'VerifierApplicationStopped',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'verifierId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
-    name: 'VerifierApplicationSubmitted',
+    name: 'VerifierCandidateExited',
     inputs: [
       {
         name: 'tokenAddress',
@@ -4888,29 +4638,73 @@ export const groupActionExecutorAbi = [
         indexed: false,
         internalType: 'uint256',
       },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'event',
+    name: 'VerifierCandidateJoined',
+    inputs: [
       {
-        name: 'applicationId',
+        name: 'tokenAddress',
+        type: 'address',
+        indexed: true,
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
         type: 'uint256',
-        indexed: false,
+        indexed: true,
         internalType: 'uint256',
       },
       {
-        name: 'previousApplicationId',
+        name: 'verifierId',
         type: 'uint256',
-        indexed: false,
+        indexed: true,
         internalType: 'uint256',
       },
       {
-        name: 'hasPreviousApplication',
-        type: 'bool',
+        name: 'round',
+        type: 'uint256',
         indexed: false,
-        internalType: 'bool',
+        internalType: 'uint256',
       },
       {
         name: 'description',
         type: 'string',
         indexed: false,
         internalType: 'string',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'event',
+    name: 'VerifierCandidateResumed',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        indexed: true,
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        indexed: true,
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        indexed: true,
+        internalType: 'uint256',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
       },
     ],
     anonymous: false,
@@ -4954,7 +4748,7 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'event',
-    name: 'VerifierStakeRefunded',
+    name: 'VerifierStakeWithdrawn',
     inputs: [
       {
         name: 'tokenAddress',
@@ -4981,7 +4775,74 @@ export const groupActionExecutorAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'amount',
+        name: 'stakeStartRound',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'refundedAmount',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'burnedAmount',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'failedRounds',
+        type: 'uint256[]',
+        indexed: false,
+        internalType: 'uint256[]',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'event',
+    name: 'VerifierVoteRecorded',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        indexed: true,
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        indexed: true,
+        internalType: 'uint256',
+      },
+      {
+        name: 'voterId',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        indexed: true,
+        internalType: 'uint256',
+      },
+      {
+        name: 'voteAmountAdded',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'voteAmountTotal',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -5058,49 +4919,6 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'requestedGroupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'ApplicationOverdue',
-    inputs: [
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'ApplicationStillResponsible',
-    inputs: [
-      {
-        name: 'applicationId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'ApplicationStopped',
-    inputs: [
-      {
-        name: 'applicationId',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -5277,6 +5095,22 @@ export const groupActionExecutorAbi = [
     inputs: [
       {
         name: 'groupId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'GroupOwnerExternalQuotaRejected',
+    inputs: [
+      {
+        name: 'groupId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'providerId',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -5508,7 +5342,7 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'NoActiveApplication',
+    name: 'NoOutstandingVerifierStake',
     inputs: [
       {
         name: 'verifierId',
@@ -5589,6 +5423,27 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
+    name: 'ProviderNotInGroup',
+    inputs: [
+      {
+        name: 'groupId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'providerId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
     name: 'ProviderTraceDepthExceeded',
     inputs: [
       {
@@ -5621,6 +5476,17 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
+    name: 'QuotaMemberIsGroupOwner',
+    inputs: [
+      {
+        name: 'groupId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
     name: 'QuotaMemberIsProvider',
     inputs: [
       {
@@ -5646,17 +5512,6 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'ReapplicationInStoppedRound',
-    inputs: [
-      {
-        name: 'round',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -5955,6 +5810,92 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
+    name: 'VerifierCandidateHasNoVotes',
+    inputs: [
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'VerifierCandidateHasVotes',
+    inputs: [
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'VerifierCandidateStillListed',
+    inputs: [
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'VerifierDutiesPending',
+    inputs: [
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'VerifierLeadingCurrentRound',
+    inputs: [
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'VerifierNotCandidate',
+    inputs: [
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
     name: 'VerifierNotElected',
     inputs: [
       {
@@ -5964,6 +5905,33 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'VerifierOverdue',
+    inputs: [
+      {
+        name: 'verifierId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'VerifierStakeUnsettled',
+    inputs: [
+      {
+        name: 'verifierId',
         type: 'uint256',
         internalType: 'uint256',
       },

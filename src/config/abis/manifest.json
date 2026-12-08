@@ -15,7 +15,7 @@
   "sources": {
     "core": {
       "kind": "commit",
-      "commit": "d34c0e8f730db0bd0b1928fea1d5c965eb9c1ccc",
+      "commit": "b544b1163207f932a1cb267f9d402a7feb24b04c",
       "abis": {
         "LOVE20Token": {
           "entries": 30,
@@ -56,17 +56,16 @@
       }
     },
     "action": {
-      "kind": "working-tree",
-      "baseCommit": "f43580c1e6bef7ce272dcbffc74d77db5ccd09e3",
-      "sha256": "4bb9d6194ebcac3c7805b04edf8262ca43d9a3f0bdd237bf51bce662c3a24114",
+      "kind": "commit",
+      "commit": "9c1adad08de6cb37086aa2185ac4450ff34f4958",
       "abis": {
         "LpExecutor": {
           "entries": 66,
           "sha256": "e251956a20b2797cb11871edcd76995dc5d00005424881db5a307edaca2d208a"
         },
         "GroupActionExecutor": {
-          "entries": 205,
-          "sha256": "9a2f996cc12a93f02cac6e38f13dc6789756932a37df68d4f3016ecbc352979a"
+          "entries": 212,
+          "sha256": "03f69898771ae031a400be62b1eb2a3a4b7545c5d307e6fd422418ff004b5626"
         },
         "GroupServiceExecutor": {
           "entries": 106,
@@ -76,7 +75,7 @@
     },
     "group-chat": {
       "kind": "commit",
-      "commit": "889e4d8bc6a2ac03d1f8c5f075daccc7dbb8ebf8",
+      "commit": "85fea017b781c0d665f73f6eec279b65e4808539",
       "abis": {
         "GroupActionMainManager": {
           "entries": 32,
@@ -116,9 +115,8 @@
       }
     },
     "anvil": {
-      "kind": "working-tree",
-      "baseCommit": "e4405cf0fc03c64be55dd1f015d8a31d658fce2f",
-      "sha256": "73f4cf11ba71a5da71e74f55be2930842c357f7c272a55945c532ee4076633ec",
+      "kind": "commit",
+      "commit": "a9e771666c64b11ccbdd87085a6d7b6edb64576a",
       "abis": {
         "WETH9": {
           "entries": 16,
@@ -132,7 +130,7 @@
     },
     "periphery": {
       "kind": "commit",
-      "commit": "05b4ca4e888dd8f6814fd9bea0c3e2257467c599",
+      "commit": "466ad8578fd08cb81807821f9fa53da19f44bf53",
       "abis": {
         "LOVE20Hub": {
           "entries": 50,
@@ -222,7 +220,7 @@
     },
     "GroupActionExecutor": {
       "file": "src/config/abis/group-action-executor.ts",
-      "entries": 205
+      "entries": 212
     },
     "GroupServiceExecutor": {
       "file": "src/config/abis/group-service-executor.ts",
