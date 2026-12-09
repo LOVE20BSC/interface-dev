@@ -57,7 +57,7 @@
     },
     "action": {
       "kind": "commit",
-      "commit": "a788c438718408e9bf870d75e8d867d599bc87a6",
+      "commit": "56a8e0990501ece392ee83582056ff5381cb0071",
       "abis": {
         "LpExecutor": {
           "entries": 66,
@@ -75,7 +75,7 @@
     },
     "group-chat": {
       "kind": "commit",
-      "commit": "f1fa4c1214e5ccd3ba04eb04cf8b2cf803b5b074",
+      "commit": "7f9b8fe72774c7b6083895c81f0cbaf054a1611b",
       "abis": {
         "GroupActionMainManager": {
           "entries": 32,
@@ -116,7 +116,7 @@
     },
     "anvil": {
       "kind": "commit",
-      "commit": "52bcb9bec5f2dfb0340fe1f94075bf48f7807555",
+      "commit": "5369709ef4a1c2ccbaace9bd6b704d4f9beaeebe",
       "abis": {
         "WETH9": {
           "entries": 16,
