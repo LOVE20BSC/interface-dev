@@ -281,5 +281,15 @@
   "ZeroPartnerReward": "这个合伙人这一轮没有可铸造的激励。",
   "GroupOwnerExternalQuotaRejected": "链群 owner 加入时不能指定外部提供者。",
   "ProviderNotInGroup": "这个提供者不属于这个链群。",
-  "QuotaMemberIsGroupOwner": "这个身份 NFT 是链群 owner，不能占用参与者名额。"
+  "QuotaMemberIsGroupOwner": "这个身份 NFT 是链群 owner，不能占用参与者名额。",
+  "GroupNotCreated": "这个链群行动还没有创建，暂时不能操作。",
+  "NotGroupManager": "当前合约不是链群管理员，不能执行这个操作。",
+  "InvalidProposalExecutor": "这个行动的提案执行地址不能接收回调，请联系管理员。",
+  "InexactStakeTransfer": "链群激活质押的代币实际转移数量与要求不一致，操作没有完成，请联系管理员。",
+  "InsufficientStakeReserve": "链群的激活质押储备不足，这笔退款暂时无法完成，请联系管理员。",
+  "JoinRoundNotStarted": "加入轮次还没有开始，请稍后再来。",
+  "GroupOwnerParentAssignmentRejected": "链群管理员不能设置归属身份。",
+  "MemberSelfParentAssignmentRejected": "不能把成员自己设为归属身份。",
+  "ParentNotInGroup": "选择的归属身份不在这个链群里。",
+  "ZeroParentId": "请选择归属身份。"
 }
