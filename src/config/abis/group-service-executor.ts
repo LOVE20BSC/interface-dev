@@ -29,6 +29,19 @@ export const groupServiceExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'GROUP_MANAGER_ADDRESS',
+    inputs: [],
+    outputs: [
+      {
+        name: '',
+        type: 'address',
+        internalType: 'address',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'LAUNCH_ADDRESS',
     inputs: [],
     outputs: [
