@@ -44,13 +44,23 @@ export interface ExecutorPayloadField {
   readonly name: string;
   readonly kind: ExecutorPayloadFieldKind;
   /**
+   * 静态缺省值。用户没填且调用方没给 `context.defaults` 时使用；页面、校验和编码读同一个值。
+   */
+  readonly defaultValue?: string;
+  /**
    * 允许留空。只用于**合约真的允许空值**的位置（例如链群行动的两个验证项清单可以 0 条）：
-   * 留空时跳过 `required` 校验，编码成空数组 / 空载荷。
-   *
-   * 反例：链群服务的 `providerIncentiveRatios` 不能留空——空数组只有 160 字节，
-   * 低于 `CREATION_DATA_MIN_BYTES = 192`（`GroupServiceExecutor.sol:29,603`），一定会被回滚。
+   * 留空时跳过 `required` 校验，编码成空数组 / 空载荷。链群服务有两层固定输入并把末尾
+   * `0` 省掉，所以最终数组可以为空，但表单字段本身通过 `defaultValue` 保持为 `0,0`。
    */
   readonly optional?: boolean;
+  /**
+   * `percent[]` 的固定分层编辑器：页面同时显示 `count` 个百分数输入框。
+   * `omitTrailingZeros` 控制编码时是否删除末尾为 `0` 的层。
+   */
+  readonly percentLayers?: {
+    readonly count: number;
+    readonly omitTrailingZeros: boolean;
+  };
   /**
    * 与另一个字段**成对编辑**（例如验证项「名称 / 说明」两列）：UI 把它们渲染成一行两格、
    * 可以加号继续加，两个值仍各自存在自己的键下（编码不用知道这件事）。
@@ -80,7 +90,7 @@ export function executorPayloadFieldValue(
 ): string {
   const raw = values[field.name] ?? '';
   if (raw.trim() !== '') return raw;
-  return context.defaults?.[field.name] ?? raw;
+  return context.defaults?.[field.name] ?? field.defaultValue ?? raw;
 }
 
 export interface ExecutorPayloadAdapter {
@@ -131,6 +141,10 @@ export type ExecutorPayloadFieldIssue =
   | 'percent-invalid'
   /** `percent[]` 里有一项不合法。 */
   | 'percent-list-invalid'
+  /** 固定分层字段的某一个百分数输入不合法；逗号不会被解释成另一层。 */
+  | 'percent-layer-invalid'
+  /** 第二层投入了激励，但第一层为 0（按精确 1e18 定点值判断）。 */
+  | 'percent-layer-order-invalid'
   /** 倍数不是合法数字（0 或正数，最多 18 位小数）。 */
   | 'multiplier-invalid'
   /** 代币数量不是合法数字，或小数位超过代币精度。 */
@@ -184,6 +198,38 @@ export const PERCENT_WEI_DECIMALS = 16;
 
 export function parsePercentToWei(raw: string): bigint | null {
   return parseDecimalToWei(raw, PERCENT_WEI_DECIMALS);
+}
+
+/**
+ * 固定分层比例的单格值。这里刻意不接受千分位逗号：两格比例只允许 `0..100`，
+ * `2,5` 应报格式错误，不能按单值百分数字段的口径静默变成 `25`。
+ */
+export function parseFixedPercentLayer(raw: string): bigint | null {
+  if (/[,，]/.test(raw)) return null;
+  const wei = parsePercentToWei(raw);
+  return wei === null || wei > PERCENT_FULL ? null : wei;
+}
+
+/** 固定分层字段的明确内部表示：JSON 字符串数组，逗号只属于该输入框的文本。 */
+export function serializePercentLayers(values: readonly string[]): string {
+  return JSON.stringify(values);
+}
+
+/** 解析固定分层字段；长度或元素类型不对时返回 `null`，不把逗号当层分隔符。 */
+export function parsePercentLayers(raw: string, expectedCount: number): readonly string[] | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length !== expectedCount ||
+      !parsed.every((item): item is string => typeof item === 'string')
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 /** 倍数（`5` = 5 倍）→ 1e18 定点（`5e18`）。 */
@@ -253,7 +299,16 @@ export function validateExecutorPayloadField(
       return wei === null || wei > PERCENT_FULL ? 'percent-invalid' : null;
     }
     case 'percent[]': {
-      const items = trimmed.split(LIST_SEPARATOR).filter((item) => item !== '');
+      const fixedCount = field.percentLayers?.count;
+      const fixedItems = fixedCount === undefined ? null : parsePercentLayers(trimmed, fixedCount);
+      if (fixedCount !== undefined && fixedItems === null) return 'percent-layer-invalid';
+      if (fixedItems !== null) {
+        for (const item of fixedItems) {
+          if (parseFixedPercentLayer(item) === null) return 'percent-layer-invalid';
+        }
+        return null;
+      }
+      const items = fixedItems ?? trimmed.split(LIST_SEPARATOR).filter((item) => item !== '');
       if (items.length === 0) return field.optional === true ? null : 'required';
       for (const item of items) {
         const wei = parsePercentToWei(item);

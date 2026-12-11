@@ -7,10 +7,13 @@ import {
   isExecutorPayloadComplete,
   parseDecimalToWei,
   parseMultiplierToWei,
+  parsePercentLayers,
   parsePercentToWei,
   parseStringList,
   parseUint256List,
   resolvePayload,
+  executorPayloadFieldValue,
+  serializePercentLayers,
   validateExecutorPayloadField,
   type ExecutorPayloadAdapter,
   type ExecutorPayloadField,
@@ -241,5 +244,37 @@ describe('人话单位 → 链上整数（owner 2026-12-06：比例按百分比�
     const percentList = { name: 'pl', kind: 'percent[]' as const };
     expect(validateExecutorPayloadField(percentList, '20, 10')).toBeNull();
     expect(validateExecutorPayloadField(percentList, '20, 101')).toBe('percent-list-invalid');
+  });
+
+  it('静态缺省值参与同一份取值口径；固定两层必须保留两个位置', () => {
+    const layered = {
+      name: 'ratios',
+      kind: 'percent[]' as const,
+      defaultValue: serializePercentLayers(['0', '0']),
+      percentLayers: { count: 2, omitTrailingZeros: true },
+    };
+    const context = { tokenDecimals: undefined };
+    const defaults = serializePercentLayers(['0', '0']);
+    expect(executorPayloadFieldValue(layered, {}, context)).toBe(defaults);
+    expect(executorPayloadFieldValue(layered, { ratios: '' }, context)).toBe(defaults);
+    expect(
+      executorPayloadFieldValue(
+        layered,
+        { ratios: serializePercentLayers(['20.5', '0']) },
+        context,
+      ),
+    ).toBe(serializePercentLayers(['20.5', '0']));
+    expect(parsePercentLayers(defaults, 2)).toEqual(['0', '0']);
+    expect(validateExecutorPayloadField(layered, defaults)).toBeNull();
+    expect(validateExecutorPayloadField(layered, serializePercentLayers(['20.5', '0']))).toBeNull();
+    expect(validateExecutorPayloadField(layered, '20.5')).toBe('percent-layer-invalid');
+    expect(validateExecutorPayloadField(layered, ',10')).toBe('percent-layer-invalid');
+    // 逗号仍留在该层；固定比例只允许单值，半角与全角逗号都不能被千分位规则静默吞掉。
+    for (const invalid of ['2,5', '2，5']) {
+      expect(parsePercentLayers(serializePercentLayers([invalid, '0']), 2)).toEqual([invalid, '0']);
+      expect(validateExecutorPayloadField(layered, serializePercentLayers([invalid, '0']))).toBe(
+        'percent-layer-invalid',
+      );
+    }
   });
 });

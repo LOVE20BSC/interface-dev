@@ -9,6 +9,7 @@ import {
   formatUnits,
   http,
   parseAbi,
+  parseUnits,
   toFunctionSelector,
 } from 'viem';
 import {
@@ -223,6 +224,12 @@ const TOKEN_ABI = parseAbi([
 ]);
 const LP_EXECUTOR_ABI = parseAbi([
   'function joinTokenAddress(address tokenAddress, uint256 actionId) view returns (address joinedTokenAddress)',
+]);
+const GROUP_SERVICE_EXECUTOR_ABI = parseAbi([
+  'function actionTokenAddress(address serviceTokenAddress, uint256 serviceActionId) view returns (address)',
+  'function govRatioMultiplier(address serviceTokenAddress, uint256 serviceActionId) view returns (uint256)',
+  'function publicVerifierRatio(address serviceTokenAddress, uint256 serviceActionId) view returns (uint256)',
+  'function providerIncentiveRatios(address serviceTokenAddress, uint256 serviceActionId) view returns (uint256[])',
 ]);
 
 /**
@@ -896,11 +903,41 @@ async function fillGroupActionCreation(target: Page): Promise<`0x${string}`> {
   );
 }
 
+type GroupServiceLayerInputs = readonly [first: string, second: string];
+
+/** 两层 Provider 百分比 → 删掉末尾 0 后的合约数组（与页面实现独立）。 */
+function expectedGroupServiceRatios(layers: GroupServiceLayerInputs): readonly bigint[] {
+  const values = layers.map((layer) => parseUnits(layer, 16));
+  while (values.length > 0 && values[values.length - 1] === 0n) values.pop();
+  return values;
+}
+
+/** 链群服务创建的单个动态 tuple；G16/G17 独立构造期望字节。 */
+function expectedGroupServiceCreation(layers: GroupServiceLayerInputs): `0x${string}` {
+  const components = [
+    { type: 'address' },
+    { type: 'uint256' },
+    { type: 'uint256' },
+    { type: 'uint256[]' },
+  ] as const;
+  return encodeAbiParameters(
+    [{ type: 'tuple', components }],
+    [[tokenAddress, 5n * 10n ** 18n, 10n ** 17n, expectedGroupServiceRatios(layers)]],
+  );
+}
+
 /**
- * 在 `/submit/new` 上把创建数据填成链群服务执行器的 4 个字段（G16）。
+ * 在 `/submit/new` 上把创建数据填成链群服务执行器的 4 个字段（G16/G17）。
+ * 两个可见输入逐层填写，返回值是独立编码的单个动态 tuple。
  */
-async function fillGroupServiceCreation(target: Page): Promise<`0x${string}`> {
-  await target.getByTestId('gov-submit-executor').fill(groupServiceExecutor);
+async function fillGroupServiceCreation(
+  target: Page,
+  layers: GroupServiceLayerInputs = ['20.5', '10'],
+): Promise<`0x${string}`> {
+  const executorField = target.getByTestId('gov-submit-executor');
+  if ((await executorField.evaluate((element) => element.tagName)) === 'INPUT') {
+    await executorField.fill(groupServiceExecutor);
+  }
   // 已知执行器会把提案类型锁成回调（开关隐藏），只在它还渲染时才点。
   if (await target.getByTestId('gov-submit-mode-callback').count()) {
     await target.getByTestId('gov-submit-mode-callback').click();
@@ -911,11 +948,9 @@ async function fillGroupServiceCreation(target: Page): Promise<`0x${string}`> {
   );
   await target.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
   await target.getByTestId('gov-submit-payload-public-verifier-ratio').fill('10');
-  await target.getByTestId('gov-submit-payload-provider-incentive-ratios').fill('20, 10');
-  return encodeAbiParameters(
-    [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint256[]' }],
-    [tokenAddress, 5n * 10n ** 18n, 10n ** 17n, [2n * 10n ** 17n, 10n ** 17n]],
-  );
+  await target.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-1').fill(layers[0]);
+  await target.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-2').fill(layers[1]);
+  return expectedGroupServiceCreation(layers);
 }
 
 /**
@@ -2359,7 +2394,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
         `${grouped((groupActionData.length - 2) / 2)} / ${grouped(maxCreationDataBytes)} 字节`,
       );
 
-      // ---- 3c. 换执行器：链群服务（4 个字段，含逗号分隔的比例数组）----
+      // ---- 3c. 换执行器：链群服务（4 个字段；两个可见比例输入编成单个动态 tuple）----
       const groupServiceData = await fillGroupServiceCreation(page);
       await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(groupServiceData);
       await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
@@ -2447,6 +2482,169 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
         }),
         'LpExecutor 应当从结构化编码的载荷里解出同一个交易对',
       ).toBe(pair);
+    } finally {
+      try {
+        await revertChain(snapshot);
+      } finally {
+        if (miningSuspended) await restoreMining();
+      }
+    }
+  });
+
+  /**
+   * G17：链群服务的真实写链闭环。
+   *
+   * 同一身份在两个独立轮次分别推举 `0/0` 与 `20.5/10`。表单先验证缺第一层、单框逗号
+   * 和清空输入都会被定位到比例字段并阻止提交；恢复默认 `0/0` 后，合约从单个动态 tuple
+   * 解码出空数组。下一轮提交两层非零比例后，分别读回 205e15 与 100e15。
+   */
+  test('用例 G17 · 链群服务：空比例与两层非零真实推举并读回数组', async ({ page }) => {
+    const snapshot = await snapshotChain();
+    let miningSuspended = false;
+    try {
+      await mineToNextPhase();
+      const emptyRound = await readPhase();
+      expect(await readSubmittedProposalId(emptyRound), '空比例轮还没有推举').toBe(0n);
+
+      await openPage(page, '/submit/new');
+      await page.getByTestId('gov-submit-title').fill(`${TITLE}（空比例）`);
+      await page.getByTestId('gov-submit-details').fill(DETAILS);
+      await page.getByTestId('gov-submit-executor').fill(groupServiceExecutor);
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-1'),
+      ).toHaveValue('0');
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-2'),
+      ).toHaveValue('0');
+      await page.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
+      await page.getByTestId('gov-submit-payload-public-verifier-ratio').fill('10');
+
+      const firstLayer = page.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-1');
+      const secondLayer = page.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-2');
+
+      // 第二层非零、第一层为 0：字段级提示 + 按钮禁用。
+      await secondLayer.fill('10');
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
+      ).toHaveText('第二层有激励时，第一层也必须大于 0。');
+      await expect(page.getByTestId('gov-submit-submit')).toBeDisabled();
+
+      // 小于 100 的逗号数不能按千分位静默变成 25，也不产生第三个隐藏输入。
+      await firstLayer.fill('2,5');
+      await expect(firstLayer).toHaveValue('2,5');
+      await expect(secondLayer).toHaveValue('10');
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-3'),
+      ).toHaveCount(0);
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
+      ).toHaveText('每个输入框只填一个 0 到 100 的百分数，不把逗号当作另一层。');
+
+      // 清空保留空值并定位到同一字段；恢复 0/0 后提交恢复。
+      await firstLayer.fill('0');
+      await secondLayer.fill('');
+      await expect(secondLayer).toHaveValue('');
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
+      ).toHaveText('每个输入框只填一个 0 到 100 的百分数，不把逗号当作另一层。');
+      await secondLayer.fill('0');
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
+      ).toHaveCount(0);
+
+      const emptyExpected = expectedGroupServiceCreation(['0', '0']);
+      await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(emptyExpected);
+      await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
+        '192 / 16,384 字节',
+      );
+      await expect(page.getByTestId('gov-submit-submit')).toBeEnabled({ timeout: 20_000 });
+      await page.getByTestId('gov-submit-submit').click();
+      await expect(page.getByRole('dialog').getByTestId('gov-submit-receipt')).toBeVisible({
+        timeout: 60_000,
+      });
+      const emptyProposalId = await readSubmittedProposalId(emptyRound);
+      expect(emptyProposalId, '空比例提案应当落链').toBeGreaterThan(0n);
+      expect(
+        await client.readContract({
+          address: groupServiceExecutor,
+          abi: GROUP_SERVICE_EXECUTOR_ABI,
+          functionName: 'providerIncentiveRatios',
+          args: [tokenAddress, emptyProposalId],
+        }),
+        '0/0 应当由合约读回空数组',
+      ).toEqual([]);
+      await page.getByTestId('gov-submit-receipt-close').click();
+
+      await mineToNextPhase();
+      const twoLayerRound = await readPhase();
+      expect(await readSubmittedProposalId(twoLayerRound), '两层比例轮还没有推举').toBe(0n);
+      await openPage(page, '/submit/new');
+      await page.getByTestId('gov-submit-title').fill(`${TITLE}（两层）`);
+      await page.getByTestId('gov-submit-details').fill(DETAILS);
+      await page.getByTestId('gov-submit-executor-picker').selectOption('group-service-executor');
+      const twoLayerExpected = await fillGroupServiceCreation(page, ['20.5', '10']);
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-1'),
+      ).toHaveValue('20.5');
+      await expect(
+        page.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-2'),
+      ).toHaveValue('10');
+      await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(twoLayerExpected);
+      await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
+        '256 / 16,384 字节',
+      );
+
+      await suspendMining();
+      miningSuspended = true;
+      await captureState(
+        page,
+        'gov-core-submit-group-service',
+        '/submit/new',
+        async (target) => {
+          await target.getByTestId('gov-submit-title').fill(`${TITLE}（两层）`);
+          await target.getByTestId('gov-submit-details').fill(DETAILS);
+          await target
+            .getByTestId('gov-submit-executor-picker')
+            .selectOption('group-service-executor');
+          const expected = await fillGroupServiceCreation(target, ['20.5', '10']);
+          await expect(
+            target.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-1'),
+          ).toHaveValue('20.5');
+          await expect(
+            target.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-2'),
+          ).toHaveValue('10');
+          await expect(target.getByTestId('gov-submit-creation-encoded')).toContainText(expected);
+        },
+        'gov-submit-payload-provider-incentive-ratios',
+      );
+      await restoreMining();
+      miningSuspended = false;
+
+      await expect(page.getByTestId('gov-submit-submit')).toBeEnabled({ timeout: 20_000 });
+      await page.getByTestId('gov-submit-submit').click();
+      await expect(page.getByRole('dialog').getByTestId('gov-submit-receipt')).toBeVisible({
+        timeout: 60_000,
+      });
+      const twoLayerProposalId = await readSubmittedProposalId(twoLayerRound);
+      expect(twoLayerProposalId, '两层比例提案应当落链').toBeGreaterThan(0n);
+      expect(
+        await client.readContract({
+          address: groupServiceExecutor,
+          abi: GROUP_SERVICE_EXECUTOR_ABI,
+          functionName: 'providerIncentiveRatios',
+          args: [tokenAddress, twoLayerProposalId],
+        }),
+        '20.5/10 应当由合约逐 wei 读回两层',
+      ).toEqual([205n * 10n ** 15n, 10n ** 17n]);
+      expect(
+        await client.readContract({
+          address: groupServiceExecutor,
+          abi: GROUP_SERVICE_EXECUTOR_ABI,
+          functionName: 'actionTokenAddress',
+          args: [tokenAddress, twoLayerProposalId],
+        }),
+        'tuple 前三项也应按同一份编码落库',
+      ).toBe(tokenAddress);
     } finally {
       try {
         await revertChain(snapshot);

@@ -1,3 +1,8 @@
+import {
+  parseFixedPercentLayer,
+  parsePercentLayers,
+  serializePercentLayers,
+} from '@/domain/executor-payload';
 import type { ProposalExecutorPlugin } from '../plugin';
 
 /**
@@ -11,20 +16,37 @@ import type { ProposalExecutorPlugin } from '../plugin';
  * 投票附件：**不接受**。`onProposalVoted` 对非空 `voteData` 直接回滚 `UnexpectedVoteData`
  * （`GroupServiceExecutor.sol:637-651`），所以投票页不给填写框。
  *
- * 比例数组**不是可选**：合约要求整段载荷至少 192 字节（`CREATION_DATA_MIN_BYTES`，
- * `GroupServiceExecutor.sol:29,603`），而 `(address,uint256,uint256,uint256[])` 的结构头
- * 已经是 128 字节、空数组只再占 32 字节长度字 = 160 字节 → 必然回滚。至少要有一层。
+ * 两个 Provider 比例输入固定显示并以 `0,0` 起步。编码前只删除**末尾**为 0 的层：
+ * `0/0 → []`、`20.5%/0 → [20.5%]`、`20.5%/10% → [20.5%, 10%]`。单个动态 tuple
+ * 即使数组为空也有 192 字节，满足 `CREATION_DATA_MIN_BYTES`。
  */
 export const GROUP_SERVICE_EXECUTOR_PLUGIN: ProposalExecutorPlugin = {
   id: 'group-service-executor',
   addressKey: 'groupServiceExecutor',
   creation: {
+    abiEncoding: 'tuple',
     fields: [
       { name: 'actionTokenAddress', kind: 'token' },
       { name: 'govRatioMultiplier', kind: 'multiplier' },
       { name: 'publicVerifierRatio', kind: 'percent' },
-      { name: 'providerIncentiveRatios', kind: 'percent[]' },
+      {
+        name: 'providerIncentiveRatios',
+        kind: 'percent[]',
+        defaultValue: serializePercentLayers(['0', '0']),
+        percentLayers: { count: 2, omitTrailingZeros: true },
+      },
     ],
+    crossFieldIssues(values) {
+      const layers = parsePercentLayers(values.providerIncentiveRatios ?? '', 2);
+      if (layers === null) return {};
+      const [firstRaw = '', secondRaw = ''] = layers;
+      const first = parseFixedPercentLayer(firstRaw);
+      const second = parseFixedPercentLayer(secondRaw);
+      if (first === null || second === null) return {};
+      return first === 0n && second > 0n
+        ? { providerIncentiveRatios: 'percent-layer-order-invalid' }
+        : {};
+    },
   },
   submit: 'ignored',
   vote: { kind: 'none' },

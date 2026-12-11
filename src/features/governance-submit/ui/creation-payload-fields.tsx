@@ -4,7 +4,10 @@ import {
   fieldTestIdSuffix,
   type ProposalExecutorPlugin,
 } from '@/entities/proposal-executor/lib/plugin';
-import type { ExecutorPayloadEncodeContext } from '@/domain/executor-payload';
+import {
+  executorPayloadFieldValue,
+  type ExecutorPayloadEncodeContext,
+} from '@/domain/executor-payload';
 import { copy } from '@/shared/config/copy-pages';
 import {
   ExecutorPayloadField,
@@ -62,8 +65,8 @@ export function CreationPayloadFields({
     <div className="space-y-3" data-testid="gov-submit-payload-fields">
       {plugin.creation.fields.map((field) => {
         if (pairedPartners.has(field.name)) return null;
-        const value = values[field.name] ?? '';
-        const issue = value.trim() === '' ? undefined : issues[field.name];
+        const effectiveValue = executorPayloadFieldValue(field, values, encodeContext);
+        const issue = effectiveValue.trim() === '' ? undefined : issues[field.name];
         const fieldCopyEntry = fieldCopy?.[field.name];
 
         if (field.pairedWith !== undefined) {
@@ -98,9 +101,6 @@ export function CreationPayloadFields({
           );
         }
 
-        // `token` 字段没填时显示缺省值（当前社区代币）：和编码用的值保持一致。
-        const effectiveValue =
-          field.kind === 'token' && value === '' ? (tokenOptions[0]?.value ?? '') : value;
         return (
           <ExecutorPayloadField
             key={field.name}
@@ -110,6 +110,7 @@ export function CreationPayloadFields({
             label={fieldCopyEntry?.label ?? field.name}
             hint={fieldCopyEntry?.hint ?? ''}
             placeholder={fieldCopyEntry?.placeholder ?? ''}
+            itemLabels={fieldCopyEntry?.itemLabels}
             unit={unitOf(field, tokenSymbol)}
             tokenOptions={tokenOptions}
             error={issue === undefined ? null : executorPayloadIssueCopy(issue)}

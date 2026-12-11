@@ -4,7 +4,7 @@ import { groupActionExecutorAbi, groupServiceExecutorAbi, lpExecutorAbi } from '
 import { configuredAddress } from '@/config/networks';
 import { copy } from '@/shared/config/copy-pages';
 import { EMPTY_CALLDATA, type HexData } from '@/domain/calldata';
-import type { ExecutorPayloadField } from '@/domain/executor-payload';
+import { serializePercentLayers, type ExecutorPayloadField } from '@/domain/executor-payload';
 import { encodeExecutorPayload } from './encode';
 import type { PayloadFieldSpec } from './plugin';
 import {
@@ -240,7 +240,7 @@ describe('链群行动创建载荷', () => {
     { type: 'string[]' },
   ] as const;
 
-  it('编码与 viem 同参数输出相等，回读顺序一致', () => {
+  it('继续按既有平铺参数编码，与 viem 输出相等且回读顺序一致', () => {
     const encoded = encodeExecutorPayload(specOf('group-action-executor'), VALUES, CONTEXT);
     const expected = encodeAbiParameters(PARAMS, [
       PAIR,
@@ -340,56 +340,99 @@ describe('链群服务创建载荷', () => {
     actionTokenAddress: PAIR,
     govRatioMultiplier: '5',
     publicVerifierRatio: '10',
-    providerIncentiveRatios: '20, 10',
+    providerIncentiveRatios: serializePercentLayers(['20.5', '10']),
   };
-  const PARAMS = [
+  const COMPONENTS = [
     { type: 'address' },
     { type: 'uint256' },
     { type: 'uint256' },
     { type: 'uint256[]' },
   ] as const;
+  const TUPLE_PARAMS = [{ type: 'tuple', components: COMPONENTS }] as const;
 
-  it('编码与 viem 同参数输出相等，回读顺序一致', () => {
+  it('单个动态 tuple 与 viem 输出相等，四字段回读顺序一致', () => {
     const encoded = encodeExecutorPayload(specOf('group-service-executor'), VALUES);
-    const expected = encodeAbiParameters(PARAMS, [
-      PAIR,
-      5n * PRECISION,
-      10n ** 17n,
-      [2n * 10n ** 17n, 10n ** 17n],
+    const expected = encodeAbiParameters(TUPLE_PARAMS, [
+      [PAIR, 5n * PRECISION, 10n ** 17n, [205n * 10n ** 15n, 10n ** 17n]],
     ]);
     expect(encoded).toBe(expected);
-    expect(decodeAbiParameters(PARAMS, encoded as HexData)).toEqual([
-      PAIR,
-      5n * PRECISION,
-      10n ** 17n,
-      [2n * 10n ** 17n, 10n ** 17n],
+    expect(decodeAbiParameters(TUPLE_PARAMS, encoded as HexData)).toEqual([
+      [PAIR, 5n * PRECISION, 10n ** 17n, [205n * 10n ** 15n, 10n ** 17n]],
     ]);
   });
 
-  it('比例数组不能留空：空数组只有 160 字节，低于合约的 192 字节下限', () => {
-    expect(
-      encodeExecutorPayload(specOf('group-service-executor'), {
-        ...VALUES,
-        providerIncentiveRatios: '',
-      }),
-    ).toBeNull();
+  it('两个输入从末尾省掉 0：空、一层、两层分别编码为 192 / 224 / 256 字节', () => {
+    const empty = encodeExecutorPayload(
+      specOf('group-service-executor'),
+      { ...VALUES, providerIncentiveRatios: '' },
+      { tokenDecimals: undefined },
+    );
+    expect(empty).not.toBeNull();
+    expect(((empty?.length ?? 0) - 2) / 2).toBe(192);
+    expect(decodeAbiParameters(TUPLE_PARAMS, empty as HexData)[0]?.[3]).toEqual([]);
 
-    // 一层就是 192 字节，正好等于 `CREATION_DATA_MIN_BYTES`。
+    const defaults = encodeExecutorPayload(specOf('group-service-executor'), {
+      ...VALUES,
+      providerIncentiveRatios: '',
+    });
+    expect(defaults).toBe(empty);
+
     const oneLayer = encodeExecutorPayload(specOf('group-service-executor'), {
       ...VALUES,
-      providerIncentiveRatios: '20',
+      providerIncentiveRatios: serializePercentLayers(['20.5', '0']),
     });
-    expect(((oneLayer?.length ?? 0) - 2) / 2).toBe(192);
-    expect(decodeAbiParameters(PARAMS, oneLayer as HexData)[3]).toEqual([2n * 10n ** 17n]);
+    expect(((oneLayer?.length ?? 0) - 2) / 2).toBe(224);
+    expect(decodeAbiParameters(TUPLE_PARAMS, oneLayer as HexData)[0]?.[3]).toEqual([
+      205n * 10n ** 15n,
+    ]);
+
+    const twoLayers = encodeExecutorPayload(specOf('group-service-executor'), {
+      ...VALUES,
+      providerIncentiveRatios: serializePercentLayers(['20.5', '10']),
+    });
+    expect(((twoLayers?.length ?? 0) - 2) / 2).toBe(256);
+    expect(decodeAbiParameters(TUPLE_PARAMS, twoLayers as HexData)[0]?.[3]).toEqual([
+      205n * 10n ** 15n,
+      10n ** 17n,
+    ]);
   });
 
-  it('数组里混进非数字时返回 null', () => {
+  it('第二层有任意非零精确比例时第一层必须大于 0', () => {
     expect(
       encodeExecutorPayload(specOf('group-service-executor'), {
         ...VALUES,
-        providerIncentiveRatios: '20,abc',
+        providerIncentiveRatios: serializePercentLayers(['0', '10']),
       }),
     ).toBeNull();
+    expect(
+      encodeExecutorPayload(specOf('group-service-executor'), {
+        ...VALUES,
+        providerIncentiveRatios: serializePercentLayers(['0', '0.0000000000000001']),
+      }),
+    ).toBeNull();
+    expect(
+      encodeExecutorPayload(specOf('group-service-executor'), {
+        ...VALUES,
+        providerIncentiveRatios: serializePercentLayers(['20.5', '10']),
+      }),
+    ).not.toBeNull();
+  });
+
+  it('固定两层缺项或混进非数字时返回 null', () => {
+    for (const providerIncentiveRatios of [
+      '20.5',
+      serializePercentLayers(['20.5', 'abc']),
+      serializePercentLayers(['', '10']),
+      serializePercentLayers(['2,5', '0']),
+      serializePercentLayers(['0', '2，5']),
+    ]) {
+      expect(
+        encodeExecutorPayload(specOf('group-service-executor'), {
+          ...VALUES,
+          providerIncentiveRatios,
+        }),
+      ).toBeNull();
+    }
   });
 });
 

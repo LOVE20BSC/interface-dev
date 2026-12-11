@@ -1,4 +1,8 @@
-import type { ExecutorPayloadField } from '@/domain/executor-payload';
+import {
+  parsePercentLayers,
+  serializePercentLayers,
+  type ExecutorPayloadField,
+} from '@/domain/executor-payload';
 import { cn } from '@/shared/lib/cn';
 
 /**
@@ -55,6 +59,8 @@ export interface ExecutorPayloadFieldProps {
   readonly label: string;
   readonly hint: string;
   readonly placeholder: string;
+  /** 固定分层字段每一格的短标签。 */
+  readonly itemLabels?: readonly string[] | undefined;
   /** 右侧单位：`%` / `倍` / 代币符号；没有单位传 `null`。 */
   readonly unit?: string | null;
   /** `token` 字段的下拉选项；其它类型忽略。 */
@@ -72,6 +78,7 @@ export function ExecutorPayloadField({
   label,
   hint,
   placeholder,
+  itemLabels = [],
   unit = null,
   tokenOptions = [],
   error,
@@ -92,6 +99,72 @@ export function ExecutorPayloadField({
     multiline ? TEXTAREA_CLASS : INPUT_CLASS,
     error === null ? 'border-line' : 'border-danger',
   );
+
+  if (field.percentLayers !== undefined) {
+    const count = field.percentLayers.count;
+    const layerValues = parsePercentLayers(value, count) ?? Array.from({ length: count }, () => '');
+    const describedBy =
+      [hint === '' ? null : `${testId}-hint`, error === null ? null : `${testId}-error`]
+        .filter((entry) => entry !== null)
+        .join(' ') || undefined;
+    return (
+      <fieldset data-testid={testId}>
+        <legend className="text-xs font-medium text-muted">{label}</legend>
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          {Array.from({ length: count }, (_, index) => {
+            const layerTestId = `${testId}-layer-${index + 1}`;
+            return (
+              <label key={layerTestId} htmlFor={layerTestId} className="block">
+                <span className="text-[11px] text-muted">
+                  {itemLabels[index] ?? `${index + 1}`}
+                </span>
+                <WithUnit unit={unit}>
+                  <input
+                    id={layerTestId}
+                    data-testid={layerTestId}
+                    type="text"
+                    className={className}
+                    value={layerValues[index] ?? ''}
+                    disabled={disabled}
+                    placeholder={placeholder}
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    inputMode="decimal"
+                    aria-invalid={error !== null}
+                    aria-describedby={describedBy}
+                    onChange={(event) => {
+                      const next = Array.from(
+                        { length: count },
+                        (_, layerIndex) => layerValues[layerIndex] ?? '',
+                      );
+                      next[index] = event.target.value;
+                      onChange(serializePercentLayers(next));
+                    }}
+                  />
+                </WithUnit>
+              </label>
+            );
+          })}
+        </div>
+        {hint === '' ? null : (
+          <span id={`${testId}-hint`} className="mt-1 block text-[11px] leading-4 text-muted">
+            {hint}
+          </span>
+        )}
+        {error === null ? null : (
+          <span
+            id={`${testId}-error`}
+            role="alert"
+            data-testid={`${testId}-error`}
+            className="mt-1 block text-xs leading-4 text-danger-strong"
+          >
+            {error}
+          </span>
+        )}
+      </fieldset>
+    );
+  }
 
   return (
     <div>

@@ -19,6 +19,8 @@ interface PayloadFieldCopy {
   readonly label: string;
   readonly hint: string;
   readonly placeholder: string;
+  /** 固定分层字段每一格的短标签，例如「第一层」「第二层」。 */
+  readonly itemLabels?: readonly string[];
 }
 
 export const copy = {
@@ -1424,6 +1426,8 @@ export const copy = {
         bytesInvalid: '要填 0x 开头的十六进制，且每两个字符算一个字节。',
         percentInvalid: '要填 0 到 100 之间的百分数，例如 0.03。',
         percentListInvalid: '每一项都要是 0 到 100 之间的百分数，用逗号分隔。',
+        percentLayerInvalid: '每个输入框只填一个 0 到 100 的百分数，不把逗号当作另一层。',
+        percentLayerOrderInvalid: '第二层有激励时，第一层也必须大于 0。',
         multiplierInvalid: '要填一个不小于 0 的倍数，例如 5。',
         amountInvalid: '要填一个不小于 0 的代币数量，小数位不能超过代币精度。',
         decimalsUnknown: '暂时读不到这个代币的精度，稍后重试。',
@@ -1512,9 +1516,10 @@ export const copy = {
             placeholder: '例如 10',
           },
           providerIncentiveRatios: {
-            label: '各层提供者激励比例',
-            hint: '按百分比填、逗号分隔，按层顺序；至少一层（合约按这段长度判断配置是否完整），每层不超过 100%，合计不超过 100%。',
-            placeholder: '例如 20, 10',
+            label: '提供者激励比例',
+            hint: '按百分比填。0 表示这一层不设置激励；第二层大于 0 时，第一层也必须大于 0。',
+            placeholder: '0',
+            itemLabels: ['第一层', '第二层'],
           },
         },
       } as Readonly<Record<string, Readonly<Record<string, PayloadFieldCopy>> | undefined>>,

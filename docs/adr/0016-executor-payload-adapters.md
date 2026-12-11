@@ -1,11 +1,13 @@
 # ADR-0016 · 已知执行器 = 一个插件：结构化载荷放在 `entities`，`domain` 只留口径
 
+> **2026-12-11 修订。** LP 行动与链群服务的创建表单已有链上创建与读回证据。链群服务按单个动态 tuple 编码，`0/0`、`20.5/0`、`20.5/10` 均通过专用 8566 合约线读回，空数组与两层非零也通过 G17 浏览器推举读回。链群行动仍保留既有平铺编码，tuple 对齐另案处理。[创建载荷的 ABI](#创建载荷的-abi)
+
 - 状态：Accepted
 - 日期：2026-12-06
 - 修订：2026-12-06 二轮 —— owner 要求把 LP 行动 / 链群行动 / 链群服务三个执行器一起支持，并按「一个执行器就是一个插件」组织代码（每一块能力都挂在对应页面上）。适配器从 `features/governance-submit/lib` 上移到 `entities/proposal-executor/lib`，能力从「只有创建数据」扩成「创建数据 + 投票附件」，字段类型加上两个清单类型。
 - 关联：[ADR-0002](0002-three-environment-injection.md)（环境注入）、[ADR-0004](0004-anvil-local-chain.md)（anvil 地址簿）、
   [frontend-standards §2.3](../engineering/frontend-standards.md)（落层判据）、[§3.4](../engineering/frontend-standards.md)（`domain` 纯 TS）、
-  [m0-ux-spec §3.15](../../product/m0-ux-spec.md)（治理四页）
+  [m0-ux-spec §3.15](../product/m0-ux-spec.md)（治理四页）
 
 ## Context
 
@@ -13,13 +15,13 @@
 `domain/executor-payload.ts` 里有 `ExecutorPayloadAdapter { id, fields, matches, encode }`、`PayloadDraft` 与唯一出口
 `resolvePayload(draft, adapters)`，注册表当时是空数组。
 
-现在要接三个已知执行器，而且**载荷结构差别很大**：
+三个已知执行器使用各自的创建结构体。
 
 | 执行器 | 创建载荷 | 投票附件 |
 | --- | --- | --- |
-| `LpExecutor` | `(address, uint256, uint256)`，固定 96 字节 | **不接受**：非空 `voteData` 回滚 `UnexpectedVoteData`（`LpExecutor.sol:147`） |
-| `GroupActionExecutor` | `(address, uint256 ×6, string[], string[])`，7 个标量 + 两个清单（`IGroupActionExecutor.sol:12-22`） | **可选** 32 字节验证人编号（`GroupActionVerify.sol:504-520`） |
-| `GroupServiceExecutor` | `(address, uint256, uint256, uint256[])`，至少 192 字节（`IGroupServiceExecutor.sol:15-20`） | **不接受**（`GroupServiceExecutor.sol:637-651`） |
+| `LpExecutor` | `LpCreationParams`，三个静态字段，固定 96 字节 | 非空 `voteData` 回滚 `UnexpectedVoteData` |
+| `GroupActionExecutor` | `GroupActionCreationParams`，七个标量和两个动态清单；当前前端仍使用既有平铺编码 | 可选 32 字节验证人编号 |
+| `GroupServiceExecutor` | `GroupServiceCreationParams`，三个标量和一个动态比例数组；声明为单个动态 tuple | 非空 `voteData` 回滚 `UnexpectedVoteData` |
 
 两个硬约束决定了代码放哪：
 
@@ -56,6 +58,7 @@ interface ProposalExecutorPlugin {
   id: string;                         // 草稿 adapterId、copy 的键、单测/e2e 锚点
   addressKey: ProposalExecutorAddressKey; // 地址簿槽位
   creation: PayloadFieldSpec;         // 创建数据：fields + 跨字段规则
+  submit: SubmitPayloadSpec;          // 'ignored' | 'raw'
   vote:
     | { kind: 'none' }                              // 不接受附件 → 页面收起填写框
     | { kind: 'fields'; spec: PayloadFieldSpec };   // 可选结构化附件 → 留空 = 不带数据
@@ -68,10 +71,9 @@ interface ProposalExecutorPlugin {
   按 `plugin.id` 取文案；`/vote/:id` 只问 `vote.kind`。加执行器不改页面。
 - **地址不写死**：`createProposalExecutorBindings(addresses)` 接收地址表（生产由 `configuredAddress` 喂），
   没配置的执行器**直接不注册**，页面自动回落通用十六进制。
-- **只有一处编码**：`encodeExecutorPayload(spec, values)`，字段声明推 ABI 类型，参数顺序 = 声明顺序。
-- **判定分层**：`domain` 判「填得进去 / 编得出来」（地址格式、整数范围、清单元素、可选空值）；
-  **语义约束留给合约**（比例上限、层数 / 条数上限、地址有没有代码、pair 是否 factory 注册），
-  错误目录已有中文文案。唯一前端先拦的跨字段规则是「两个清单条数一致」——那是载荷结构，不是业务比例。
+- **编码集中在一处**。`encodeExecutorPayload(spec, values)` 按字段顺序推导 ABI 类型。当前编码形状与合约的差异见本页 ABI 复核。
+- **判定分层**。`domain` 校验输入格式，执行器插件校验验证项名称与说明的条数是否一致，以及链群服务两层激励的顺序。
+  比例总和、链上层数和条数上限、交易对登记等规则由合约校验，回滚原因由错误目录提供中文文案。
 - **文案按 id 集中**：`copy.gov.executorPayload.{fields, voteFields, issues, voteNoneNote}`，
   键是插件 id + 字段名。插件本身零中文，门禁不破。
 
@@ -91,30 +93,46 @@ interface ProposalExecutorPlugin {
   非法值忽略。参数只影响填写，校验 / 编码 / 回调地址检查一条不变。
 
 - **人话单位输入**（owner 2026-12-06）：`percent` / `percent[]` / `multiplier` / `token-amount` 四种字段类型，
-  界面按 `%` / `倍` / 代币个数填，编码时才乘到 1e18 / 1e16 / 10^decimals；`token` 字段是从
+  百分数乘 `1e16`，倍数乘 `1e18`，代币数量按对应精度乘 `10^decimals`。`token` 字段从
   「当前社区代币 + 直接子币」里选（合约只接受这两种）。换算口径写进
   [前端规范 §4.10](../engineering/frontend-standards.md)。
 - **示例按千分位写、输入认千分位**（owner 2026-12-07，[前端规范 §4.5.2](../engineering/frontend-standards.md)）：
   长数字的示例统一写 `100,000` 这种千分位形式，解析时先去掉半角 / 全角逗号再换算
   （`domain/executor-payload#stripGroupingSeparators`）——示例能被照抄，才不是在教用户报错。
-  清单字段（`uint256[]` / `percent[]`）的逗号是列表分隔符，不受这条影响（各自内部不再分组）。
+  清单文本中的半角逗号分隔列表项。链群服务的两个固定比例框各填一个百分数，半角和全角逗号均触发格式错误。
 - **成对字段**：`pairedWith` 声明「这两列是同一件事的两面」（验证项名称 / 说明），
   UI 合成一行一项、可点加号继续加，编码仍是两个 `string[]`，跨字段条数校验不变。
 - **原始数据只读**：命中已知执行器后创建数据只能由字段生成；「原始数据」页是只读的编码结果
   （不渲染成可编辑输入框），避免用户手填出与字段不一致的载荷。
 
+## 创建载荷的 ABI
+
+复核基线为 `interface-dev@478b518`、`core@b544b116` 与 `action@56a8e09`。回调模式下，Core 将 `ProposalBody.creationData` 原样交给执行器。链群行动和链群服务各按**一个动态结构体**解码，对应 ABI 的单个 tuple。外层首个 32 字节字的值为 `0x20`，结构体内部按接口字段顺序排列。LP 结构体只有静态字段，单个 tuple 与平铺三个参数的结果逐字节相同。[Core Submit](https://github.com/LOVE20BSC/core/blob/b544b1163207f932a1cb267f9d402a7feb24b04c/src/Submit.sol#L115-L132) · [链群行动解码](https://github.com/LOVE20BSC/action/blob/56a8e0990501ece392ee83582056ff5381cb0071/src/GroupActionManager.sol#L55-L63) · [链群服务解码](https://github.com/LOVE20BSC/action/blob/56a8e0990501ece392ee83582056ff5381cb0071/src/GroupServiceExecutor.sol#L599-L618)
+
+当前 `encodeExecutorPayload` 的缺省路径仍用 `encodeAbiParameters(parameters, encoded)` 把各字段作为独立参数。链群服务创建规格声明 `abiEncoding: 'tuple'`，公共编码器按 Solidity 接口顺序和 ABI 类型组装 `components`，用 `encodeAbiParameters([{ type: 'tuple', components }], [values])` 生成 `creationData`。链群行动没有声明该开关，继续走原来的平铺路径。`/submit/new` 的预览和 `buildSubmit` 均通过创建适配器取值，最终写入口将 `body` 交给 `Submit.submitNewProposal`。链群行动的投票附件继续使用空值或单个 32 字节 `uint256 verifierId`。三个已知执行器的 `submitData` 固定传 `0x`。[插件与注册表](../../src/entities/proposal-executor/lib/registry.ts) · [编码器](../../src/entities/proposal-executor/lib/encode.ts) · [表单预览](../../src/features/governance-submit/ui/submit-panel.tsx) · [提交构建](../../src/features/governance-submit/lib/submit-form.ts) · [写入适配器](../../src/features/governance-submit/model/submit-write-adapter.ts)
+
+| 创建数据样例 | 平铺参数的长度 | 合约要求的单个 tuple 长度 |
+| --- | ---: | ---: |
+| LP | 96 字节 | 96 字节 |
+| 链群行动，两个验证清单为空 | 352 字节 | 384 字节 |
+| 链群服务，Provider 比例数组为空 | 160 字节 | 192 字节 |
+| 链群服务，一个 Provider 比例 | 192 字节 | 224 字节 |
+| 链群服务，两个 Provider 比例 | 224 字节 | 256 字节 |
+
+链群服务的长度下限是 192 字节，正确编码的空 Provider 比例数组恰好达到下限。表单固定显示两个百分数输入，内部用明确的两元素 JSON 表示，避免单框粘贴逗号被误认为新层。固定层只接受 `0..100` 的单值，半角与全角逗号都按格式错误拒绝，不能沿用单值百分数输入接受千分位逗号的规则。`0/0` 规范化成空数组，`20.5/0` 省掉末尾层，`20.5/10` 保留两层；第二层非零而第一层为 0 时按精确 `uint256` 值拒绝。已知执行地址命中插件时，「原始数据」只展示同一份编码结果。[链群服务规格](https://github.com/LOVE20BSC/action/blob/main/docs/specs/06-service-executor.md) · [空数组合约用例](https://github.com/LOVE20BSC/action/blob/56a8e0990501ece392ee83582056ff5381cb0071/test/GroupServiceConstructor.t.sol#L294-L301)
+
+2026-12-11 的 G16/G17 与注册表单测按各自实现区分：链群服务比较单个动态 tuple，链群行动继续比较既有平铺参数。专用 8566 独立验收中，`scripts/verify/gov-core-contract.mjs` 为 **221/221 PASS**，用例组 C 的 `0/0`、`20.5/0`、`20.5/10` 分别读回 `[]`、`[205000000000000000]`、`[205000000000000000, 100000000000000000]`。`gov-core-numbers.spec.ts --grep 'G16|G17'` 为 **2/2 PASS**，G17 的 `0/0` 与 `20.5/10` 两次真实推举均有回执与数组读回，并覆盖手机与桌面视口、浅色与深色主题。[注册表单测](../../src/entities/proposal-executor/lib/registry.test.ts) · [G16/G17](../../e2e/gov-core-numbers.spec.ts) · [三线对照](../product/three-line/gov-core.md)
+
 ## Consequences
 
-- 接新执行器 = ① `plugins/<name>.ts` ② 加进 `PROPOSAL_EXECUTOR_PLUGINS` ③ `copy-pages.ts` 补该 id 的字段文案
-  ④ 地址簿加槽位并 `pnpm sync:anvil`。页面、编码器、判定都不用动。
+- 接新执行器 = ① 在 `plugins/<name>.ts` 声明字段与校验 ② 加进 `PROPOSAL_EXECUTOR_PLUGINS`
+  ③ `copy-pages.ts` 补该 id 的字段文案 ④ 地址簿加槽位并 `pnpm sync:anvil`。Solidity 用单个结构体解码时声明 `abiEncoding: 'tuple'`；未声明者保持平铺编码。
 - `LpExecutor` / `GroupServiceExecutor` 的投票页不再出现「投票数据」输入框——它们以前会给出一个
   **必然回滚**的入口（`UnexpectedVoteData`），本轮按插件能力收起来并写明原因；不认识的执行器仍是通用十六进制。
 - `GroupActionExecutor` 的投票页多一个可选的「投票给哪个验证人」：留空 = 普通投票，
-  填了 = 32 字节 `verifierId`（合约要求该申请本轮正在收集票，否则 `NoActiveApplication`）。
+  填了 = 32 字节 `verifierId`。合约校验候选状态和履职情况，例如未入列时回滚 `VerifierNotCandidate`。
 - 字段类型新增 `uint256[]`（逗号/空白分隔）与 `string[]`（一行一条），是否允许留空写在字段的 `optional` 上。
-  哪些能空由合约决定：链群行动的两个验证项清单元许 0 条（`GroupActionManager.sol:347` 只要求条数相等与上限），
-  而链群服务的比例数组**不许为空**——`(address,uint256,uint256,uint256[])` 的结构头 128 字节 + 空数组 32 字节
-  = 160 字节，低于 `CREATION_DATA_MIN_BYTES = 192`（`GroupServiceExecutor.sol:29,603`），至少要有 1 层。
+  链群行动的两个验证项清单可以同时留空。链群服务的 Provider 比例使用固定两层编辑器，末尾 0 在编码时省略。
 - ABI 走同一条生成链：`scripts/lib/anvil-export.mjs` 的 `ABI_MODULES` 加三项，
   `pnpm sync:anvil` 生成 `src/config/abis/{lp,group-action,group-service}-executor.ts`。
   **页面不 import 整份 ABI**（编码不需要它，塞进懒加载 chunk 只换来用不上的字节），

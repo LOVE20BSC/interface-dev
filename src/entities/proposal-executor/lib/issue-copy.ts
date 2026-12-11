@@ -24,6 +24,10 @@ export function executorPayloadIssueCopy(issue: ExecutorPayloadFieldIssue): stri
       return messages.percentInvalid;
     case 'percent-list-invalid':
       return messages.percentListInvalid;
+    case 'percent-layer-invalid':
+      return messages.percentLayerInvalid;
+    case 'percent-layer-order-invalid':
+      return messages.percentLayerOrderInvalid;
     case 'multiplier-invalid':
       return messages.multiplierInvalid;
     case 'amount-invalid':

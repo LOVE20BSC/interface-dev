@@ -4,7 +4,9 @@ import {
   executorPayloadFieldValue,
   findExecutorPayloadFieldIssues,
   parseDecimalToWei,
+  parseFixedPercentLayer,
   parseMultiplierToWei,
+  parsePercentLayers,
   parsePercentToWei,
   parseStringList,
   parseUint256List,
@@ -72,12 +74,24 @@ function abiValueOf(
     }
     case 'percent':
       return parsePercentToWei(value);
-    case 'percent[]':
-      return value
-        .split(/[\s,]+/)
-        .map((item) => item.trim())
-        .filter((item) => item !== '')
-        .map((item) => parsePercentToWei(item));
+    case 'percent[]': {
+      const fixedItems =
+        field.percentLayers === undefined
+          ? null
+          : parsePercentLayers(value, field.percentLayers.count);
+      const ratios =
+        fixedItems === null
+          ? value
+              .split(/[\s,]+/)
+              .map((item) => item.trim())
+              .filter((item) => item !== '')
+              .map((item) => parsePercentToWei(item))
+          : fixedItems.map((item) => parseFixedPercentLayer(item));
+      if (field.percentLayers?.omitTrailingZeros === true) {
+        while (ratios.length > 0 && ratios[ratios.length - 1] === 0n) ratios.pop();
+      }
+      return ratios;
+    }
     case 'multiplier':
       return parseMultiplierToWei(value);
     case 'token-amount':
@@ -97,9 +111,12 @@ export function executorPayloadIssues(
   values: Readonly<Record<string, string>>,
   context: ExecutorPayloadEncodeContext = { tokenDecimals: undefined },
 ): PayloadFieldIssues {
+  const effectiveValues = Object.fromEntries(
+    spec.fields.map((field) => [field.name, executorPayloadFieldValue(field, values, context)]),
+  );
   return {
     ...findExecutorPayloadFieldIssues(spec.fields, values, context),
-    ...(spec.crossFieldIssues?.(values) ?? {}),
+    ...(spec.crossFieldIssues?.(effectiveValues) ?? {}),
   };
 }
 
@@ -118,9 +135,14 @@ export function encodeExecutorPayload(
   if (spec.fields.every((field) => field.optional === true && isBlank(field, values))) {
     return EMPTY_CALLDATA;
   }
-  const parameters = spec.fields.map((field) => ({ type: ABI_TYPE_BY_KIND[field.kind] }) as const);
+  const parameters: readonly AbiParameter[] = spec.fields.map((field) => ({
+    type: ABI_TYPE_BY_KIND[field.kind],
+  }));
   const encoded = spec.fields.map((field) =>
     abiValueOf(field, executorPayloadFieldValue(field, values, context), context),
   );
+  if (spec.abiEncoding === 'tuple') {
+    return encodeAbiParameters([{ type: 'tuple', components: [...parameters] }], [encoded]);
+  }
   return encodeAbiParameters(parameters, encoded);
 }

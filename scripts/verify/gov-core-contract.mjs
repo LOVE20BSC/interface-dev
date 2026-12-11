@@ -28,6 +28,7 @@ import {
   decodeErrorResult,
   decodeEventLog,
   decodeFunctionResult,
+  encodeAbiParameters,
   encodeFunctionData,
   http,
   isAddress,
@@ -152,6 +153,7 @@ const ABI_FILES = {
   Phase: 'Phase.json',
   Launch: 'Launch.json',
   WETH9: 'WETH9.json',
+  GroupServiceExecutor: 'GroupServiceExecutor.json',
 };
 const ABIS = Object.fromEntries(
   await Promise.all(
@@ -176,6 +178,11 @@ const CONTRACTS = {
   phase: { addressKey: 'PHASE_ADDRESS', abi: 'Phase', label: 'Phase' },
   launch: { addressKey: 'LAUNCH_ADDRESS', abi: 'Launch', label: 'Launch' },
   weth: { addressKey: 'WETH_ADDRESS', abi: 'WETH9', label: 'WETH9' },
+  groupService: {
+    addressKey: 'GROUP_SERVICE_EXECUTOR_ADDRESS',
+    abi: 'GroupServiceExecutor',
+    label: 'GroupServiceExecutor',
+  },
 };
 
 for (const [name, contract] of Object.entries(CONTRACTS)) {
@@ -212,6 +219,60 @@ const MEMBER5_PARENT_IN = 1000000000000000000000n; // 成员5 先 deposit 1e18 T
 const MEMBER5_PHASES = 10n; // 成员5 承诺解锁期（与 gov-stake C1 同路径）
 
 const PROPOSAL_EXECUTOR = CONTRACTS.token.address; // NoCallback 允许 EOA；executor 只要非 0
+const GROUP_SERVICE_GOV_RATIO_MULTIPLIER = 5n * PRECISION;
+const GROUP_SERVICE_PUBLIC_VERIFIER_RATIO = 10n ** 17n;
+const GROUP_SERVICE_RATIO_CASES = [
+  {
+    label: '0/0',
+    inputs: [0n, 0n],
+    expected: [],
+    bytes: 192,
+  },
+  {
+    label: '20.5/0',
+    inputs: [205000000000000000n, 0n],
+    expected: [205000000000000000n],
+    bytes: 224,
+  },
+  {
+    label: '20.5/10',
+    inputs: [205000000000000000n, 100000000000000000n],
+    expected: [205000000000000000n, 100000000000000000n],
+    bytes: 256,
+  },
+];
+
+/** 固定两层比例 → 删除末尾 0 后的合约数组。 */
+function normalizeGroupServiceRatios(layers) {
+  const ratios = [...layers];
+  while (ratios.length > 0 && ratios[ratios.length - 1] === 0n) ratios.pop();
+  return ratios;
+}
+
+/** `abi.encode(GroupServiceCreationParams(...))`：一个动态 tuple。 */
+function encodeGroupServiceCreation(providerIncentiveRatios) {
+  return encodeAbiParameters(
+    [
+      {
+        type: 'tuple',
+        components: [
+          { type: 'address' },
+          { type: 'uint256' },
+          { type: 'uint256' },
+          { type: 'uint256[]' },
+        ],
+      },
+    ],
+    [
+      [
+        CONTRACTS.token.address,
+        GROUP_SERVICE_GOV_RATIO_MULTIPLIER,
+        GROUP_SERVICE_PUBLIC_VERIFIER_RATIO,
+        providerIncentiveRatios,
+      ],
+    ],
+  );
+}
 
 const client = createTestClient({ mode: 'anvil', transport: http(RPC) }).extend(publicActions);
 
@@ -230,6 +291,14 @@ function check(label, expected, actual) {
       ? ` diff=${actual - expected}`
       : '';
   console.log(`${pass ? 'PASS' : 'FAIL'} ${label}: expected=${expected} actual=${actual}${suffix}`);
+}
+
+function checkBigIntArray(label, expected, actual) {
+  check(`${label} 长度`, expected.length, actual.length);
+  const count = Math.max(expected.length, actual.length);
+  for (let index = 0; index < count; index += 1) {
+    check(`${label}[${index}]`, expected[index], actual[index]);
+  }
 }
 
 function note(message) {
@@ -493,6 +562,12 @@ const OFFLINE_FUNCTION_NAMES = {
   Vote: ['vote', 'maxVoteAmount', 'totalVoteAmount', 'totalVoterBoost'],
   Mint: ['mintGovReward', 'mintProposalReward', 'burnProposalReward'],
   Stake: ['stakeLiquidity', 'govPower', 'totalGovPower'],
+  GroupServiceExecutor: [
+    'actionTokenAddress',
+    'govRatioMultiplier',
+    'publicVerifierRatio',
+    'providerIncentiveRatios',
+  ],
 };
 
 /**
@@ -500,6 +575,9 @@ const OFFLINE_FUNCTION_NAMES = {
  * selected Anvil export, so renamed tuple members or events fail without an RPC or transaction.
  */
 function validateOfflineAbi() {
+  const groupServiceCreationData = encodeGroupServiceCreation(
+    GROUP_SERVICE_RATIO_CASES[2].expected,
+  );
   const calls = [
     [
       'Submit',
@@ -521,11 +599,35 @@ function validateOfflineAbi() {
         DEADLINE,
       ],
     ],
+    [
+      'Submit',
+      'submitNewProposal',
+      [
+        CONTRACTS.token.address,
+        MEMBER,
+        {
+          title: 'gov-core group service tuple offline',
+          details: 'single dynamic tuple with two Provider incentive layers',
+          executor: CONTRACTS.groupService.address,
+          executorMode: 1,
+          creationData: groupServiceCreationData,
+        },
+        '0x',
+      ],
+    ],
   ];
 
   for (const [abiName, functionName, callArgs] of calls) {
     encodeCall(abiName, functionName, callArgs);
     note(`[offline] encoded ${abiName}.${functionName}`);
+  }
+
+  for (const ratioCase of GROUP_SERVICE_RATIO_CASES) {
+    const normalized = normalizeGroupServiceRatios(ratioCase.inputs);
+    checkBigIntArray(`[offline] GroupService ${ratioCase.label}`, ratioCase.expected, normalized);
+    const creationData = encodeGroupServiceCreation(normalized);
+    const bytes = (creationData.length - 2) / 2;
+    check(`[offline] GroupService ${ratioCase.label} tuple bytes`, ratioCase.bytes, bytes);
   }
 
   for (const [abiName, events] of Object.entries(OFFLINE_EVENT_FIELDS)) {
@@ -596,6 +698,35 @@ async function submitProposal(from, memberId, tag) {
   if (proposalId === undefined)
     fail(`[${tag}] 交易里没有 ProposalCreated 事件（回执 status=${tx.receipt.status}）`);
   return { tx, proposalId };
+}
+
+async function submitGroupServiceProposal(ratioCase) {
+  const ratios = normalizeGroupServiceRatios(ratioCase.inputs);
+  const creationData = encodeGroupServiceCreation(ratios);
+  const roundBefore = await read('phase', 'currentPhase');
+  const tx = await send({
+    from: ACCOUNT_0,
+    to: CONTRACTS.submit.address,
+    data: encodeCall('Submit', 'submitNewProposal', [
+      CONTRACTS.token.address,
+      MEMBER,
+      {
+        title: `gov-core GroupService ${ratioCase.label}`,
+        details: 'single dynamic tuple contract-line verification',
+        executor: CONTRACTS.groupService.address,
+        executorMode: 1, // ExecutorMode.Callback
+        creationData,
+      },
+      '0x',
+    ]),
+  });
+  await guardRound(roundBefore, `GroupService ${ratioCase.label}`);
+  const created = decodeEvents(tx.receipt, CONTRACTS.submit.address, 'Submit', 'ProposalCreated');
+  const proposalId = created[0]?.args?.proposalId;
+  if (proposalId === undefined) {
+    fail(`[GroupService ${ratioCase.label}] 回执里没有 ProposalCreated`);
+  }
+  return { tx, proposalId, ratios, creationData };
 }
 
 async function vote(from, memberId, proposalIds, voteAmounts) {
@@ -1603,6 +1734,78 @@ async function runProposalRewardFlow() {
   );
 }
 
+// ─── 5b. 用例组 C：GroupService 单个动态 tuple / Provider 比例数组读回 ─────────────
+
+async function runGroupServiceCreationFlow() {
+  const initialRound = await read('phase', 'currentPhase');
+  await mineToNextPhase(initialRound);
+  let round = await read('phase', 'currentPhase');
+  note(`[§5b] GroupService tuple 用例从新轮次 ${round} 开始`);
+
+  for (const [index, ratioCase] of GROUP_SERVICE_RATIO_CASES.entries()) {
+    if (index > 0) {
+      await mineToNextPhase(round);
+      round = await read('phase', 'currentPhase');
+    }
+    check(
+      `[§5b] ${ratioCase.label} 轮次中 member1 尚未推举`,
+      0n,
+      await read('submit', 'proposalIdBySubmitterId', [CONTRACTS.token.address, round, MEMBER]),
+    );
+
+    const { tx, proposalId, ratios, creationData } = await submitGroupServiceProposal(ratioCase);
+    const bytes = (creationData.length - 2) / 2;
+    check(`[§5b] ${ratioCase.label} 使用单个 dynamic tuple 长度`, ratioCase.bytes, bytes);
+    check(
+      `[§5b] ${ratioCase.label} tuple 外层偏移 = 0x20`,
+      `0x${'0'.repeat(62)}20`,
+      creationData.slice(0, 66),
+    );
+
+    const serviceEvent = decodeEvents(
+      tx.receipt,
+      CONTRACTS.groupService.address,
+      'GroupServiceExecutor',
+      'ServiceActionCreated',
+    )[0];
+    if (serviceEvent === undefined) {
+      fail(`[§5b] ${ratioCase.label} 回执里没有 ServiceActionCreated`);
+    }
+    checkBigIntArray(
+      `[§5b] ${ratioCase.label} ServiceActionCreated.providerIncentiveRatios`,
+      ratioCase.expected,
+      serviceEvent.args.providerIncentiveRatios,
+    );
+
+    checkBigIntArray(
+      `[§5b] ${ratioCase.label} providerIncentiveRatios 链上读回`,
+      ratioCase.expected,
+      await read('groupService', 'providerIncentiveRatios', [CONTRACTS.token.address, proposalId]),
+    );
+    check(
+      `[§5b] ${ratioCase.label} actionTokenAddress 链上读回`,
+      CONTRACTS.token.address.toLowerCase(),
+      String(
+        await read('groupService', 'actionTokenAddress', [CONTRACTS.token.address, proposalId]),
+      ).toLowerCase(),
+    );
+    check(
+      `[§5b] ${ratioCase.label} govRatioMultiplier 链上读回`,
+      GROUP_SERVICE_GOV_RATIO_MULTIPLIER,
+      await read('groupService', 'govRatioMultiplier', [CONTRACTS.token.address, proposalId]),
+    );
+    check(
+      `[§5b] ${ratioCase.label} publicVerifierRatio 链上读回`,
+      GROUP_SERVICE_PUBLIC_VERIFIER_RATIO,
+      await read('groupService', 'publicVerifierRatio', [CONTRACTS.token.address, proposalId]),
+    );
+    note(
+      `[§5b] ${ratioCase.label}: proposal=${proposalId} bytes=${bytes} ` +
+        `ratios=[${ratios.join(',')}]`,
+    );
+  }
+}
+
 // ─── 6. main ────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -1672,6 +1875,8 @@ async function main() {
     note('[snapshot] 用例组 A 已回滚（链上状态与跑前一致）');
     await withSnapshot(runProposalRewardFlow);
     note('[snapshot] 用例组 B 已回滚（链上状态与跑前一致）');
+    await withSnapshot(runGroupServiceCreationFlow);
+    note('[snapshot] 用例组 C 已回滚（链上状态与跑前一致）');
 
     exitBlock = await latestBlock();
     exitPhase = await read('phase', 'currentPhase');

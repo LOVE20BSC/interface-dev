@@ -2,7 +2,7 @@
 
 > 任务来源：owner 2026-11-21 要求「完成治理激励铸币、提案、投票、提案铸币相关页面，先只覆盖 core 合约代码库；页面设计与交互参考旧库 LOVE20TKM，但不照搬，按新 core 的差异调整」。
 >
-> 覆盖页面（`src/pages/gov/`）：`/vote` 投票、`/submit` 提案（推举）、`/gov/rewards` 治理激励铸造、`/gov/proposal-rewards` 提案激励结算。合约范围：`Vote` / `Submit` / `Mint` / `Phase` / `Stake`（core）；**Action（行动 / 链群）域不在本轮范围**。
+> 初始验收覆盖 `/vote`、`/submit`、`/gov/rewards`、`/gov/proposal-rewards`，涉及 Core 的 `Vote`、`Submit`、`Mint`、`Phase` 和 `Stake`。12 月追加已知执行器的回调表单证据，行动域管理与参与页面仍是占位页。
 >
 > 三条线相互独立：§1 只用「§0 初始状态 + 页面输入 + core 合约的整数公式」手算；§2 只用 viem 直接打链（脚本不读前端任何计算结果）；§3 只读页面渲染出来的文字。同一用例的数值必须逐 wei 相等。
 >
@@ -36,8 +36,7 @@
 
 ### §1.1b 回调创建载荷（已知执行器插件）
 
-`/submit/new` 勾「回调」+ 提案执行地址命中地址簿里已注册的执行器时，创建数据从十六进制换成按字段填
-（ADR-0016 的插件机制）。三个载荷都是**结构体编码**，不是函数调用；字段顺序 = 结构体顺序 = 编码顺序。
+提案执行地址命中地址簿里已注册的执行器时，`/submit/new` 固定使用回调模式，并按插件字段构造 `creationData`。合约要求 `abi.encode(结构体)` 的输出作为参数内容，字段顺序以 Solidity 接口为准。链群行动和链群服务的结构体各需要一个动态 tuple，当前页面仍按独立参数编码。LP 的结构体全部由静态字段组成，两种布局的字节相同。[ADR-0016](../../adr/0016-executor-payload-adapters.md#创建载荷的-abi)
 
 **推举载荷固定 `0x`**：三个执行器的 `onProposalSubmitted` 都是 `ExecutorBase` 的空实现
 （`ExecutorBase.sol:59-67`），所以已知执行器下页面不渲染「推举数据」，`submitData` 恒为 `0x`。
@@ -64,22 +63,25 @@
 | 量 | 公式（合约行号） | 期望 |
 | --- | --- | --- |
 | 载荷字段与顺序 | `GroupActionCreationParams { address joinTokenAddress; uint256 activationStakeAmount; uint256 maxJoinAmountRatio; uint256 activationMinGovRatio; uint256 verifierStakeAmount; uint256 verifierPunishmentRatio; uint256 providerTraceDepth; string[] verificationKeys; string[] verificationDescriptions; }`（`action/src/interfaces/IGroupActionExecutor.sol:12-22`） | 页面 9 个字段按同一顺序编码（7 个标量 + 2 个清单） |
-| 期望编码 | `abi.encode(上面 9 项)`：前 7 项各 32 字节 + 两个动态数组（长度字 + 各条 32 字节的偏移/长度） | 与 viem `encodeAbiParameters` 逐字节相同（单测与 e2e 各自独立编码对拍）；字节数随清单条数变化，页面按实际字节数显示 `X / 16,384 字节` |
-| 落链效果 | `joinTokenAddressByActionId` / `requiredActivationStakeByActionId` 等逐字段写入（`GroupActionManager.sol:92-105`），读取口 `joinTokenAddress(token, actionId)` | 读回同一个加入代币地址 |
-| 跨字段规则（页面先拦） | `keys.length == descriptions.length`（`GroupActionManager.sol:347`）——条数不一致直接 revert `VerificationInfoLengthMismatch` | 页面把这条做成字段级报错（`list-length-mismatch`），按钮禁用 |
-| 语义约束（合约兜底） | `providerTraceDepth ≤ MAX_PROVIDER_LAYERS = 7`（`:68`）、`joinTokenAddress` 非零且**有代码**（`:71-80`）、`maxJoinAmountRatio ≤ 1e18`（`:81`）、`activationMinGovRatio ≤ 1e18`（`:84`）、`0 < verifierPunishmentRatio < 1e18`（`:87`）、`keys.length ≤ MAX_VERIFICATION_ENTRIES = 16`（`:350`） | 页面只判格式 / 清单元素 / 条数一致；越界由合约回滚，错误目录有中文文案 |
-| 投票附件 | **可选** 32 字节 `uint256 verifierId`（`GroupActionVerify.sol:504-520`）；空 = 普通投票，非空但长度 ≠ 32 回滚 `InvalidVoteDataLength` | 投票页给一个可选的「投票给哪个验证人」输入，留空 = 不带 `voteData` |
+| 期望编码 | `abi.encode(params)`。外层偏移 32 字节，结构体头 9 × 32 字节，随后是两个动态 `string[]` 的编码。两个清单均为空时总长 **384 字节**（`GroupActionManager.sol:62`） | 当前 G16 与单测对拍的是平铺参数，两个空清单时为 **352 字节**。正确布局见 ADR-0016 |
+| 落链效果 | `joinTokenAddressByActionId` / `requiredGroupActivationStakeAmountByActionId` 等逐字段写入（`GroupActionManager.sol:86-99`），读取口 `joinTokenAddress(token, actionId)` | 浏览器写链读回待验收 |
+| 跨字段规则（页面先拦） | `keys.length == descriptions.length`（`GroupActionManager.sol:191-200`），条数不一致回滚 `VerificationInfoLengthMismatch` | 页面把这条做成字段级报错（`list-length-mismatch`），按钮禁用 |
+| 语义约束（合约兜底） | `providerTraceDepth ≤ MAX_PROVIDER_LAYERS = 7`，`joinTokenAddress` 非零且 `totalSupply()` 可读，`maxJoinAmountRatio` 与 `activationMinGovRatio` 均 ≤ `1e18`，`0 < verifierPunishmentRatio < 1e18`，验证项最多 16 条（`GroupActionManager.sol:63-86,191-200`） | 页面校验格式、列表元素和条数一致，合约校验业务限制 |
+| 投票附件 | **可选**的 32 字节 `uint256 verifierId`（`GroupActionVerify.sol:450-465`）。空值表示不指定验证人，非空但长度 ≠ 32 时回滚 `InvalidVoteDataLength` | 投票页给一个可选的「投票给哪个验证人」输入，留空时不附带 `voteData` |
 
 #### `GroupServiceExecutor.onProposalCreated`（`groupServiceExecutor`）
 
 | 量 | 公式（合约行号） | 期望 |
 | --- | --- | --- |
-| 载荷字段与顺序 | `GroupServiceCreationParams { address actionTokenAddress; uint256 govRatioMultiplier; uint256 publicVerifierRatio; uint256[] providerIncentiveRatios; }`（`action/src/interfaces/IGroupServiceExecutor.sol:15-20`） | 页面 4 个字段按同一顺序编码 |
-| 载荷长度 | 至少 **192 字节**（`CREATION_DATA_MIN_BYTES = 192`，`GroupServiceExecutor.sol:29,603`）：结构头 128 字节 + 数组长度字 32 字节 + **至少 1 条比例** 32 字节；比例数组每条再 +32 字节 | 页面按实际字节数显示 `X / 16,384 字节`；比例数组留空时字段报「这一项要填」，不会编出 160 字节的注定回滚载荷 |
-| 期望编码 | `abi.encode(address,uint256,uint256,uint256[])`；数组按逗号分隔的整数编码 | 与 viem `encodeAbiParameters` 逐字节相同（单测与 e2e 各自独立编码对拍） |
-| 落链效果 | `actionTokenAddressByActionId` / `publicVerifierRatioByActionId` / `providerIncentiveRatiosByActionId` 等逐字段写入（`GroupServiceExecutor.sol:621-625`） | 服务创建后读取口返回同一组参数 |
-| 语义约束（合约兜底） | `actionTokenAddress ≠ 0` 且必须是本社区或父币（`:607-619`）、`0 < publicVerifierRatio < 1e18`（`:610`）、每层 `≤ 1e18` 且合计 `≤ 1e18`、层数 `≤ 7`（`:580-591`） | 页面只判格式与数组元素；比例上限由合约回滚 |
-| 投票附件 | `onProposalVoted` 对非空 `voteData` revert `UnexpectedVoteData`（`GroupServiceExecutor.sol:637-651`） | 与 LP 行动相同：不渲染填写框，只给一句说明 |
+| 载荷字段与顺序 | `GroupServiceCreationParams { address actionTokenAddress; uint256 govRatioMultiplier; uint256 publicVerifierRatio; uint256[] providerIncentiveRatios; }`（`action/src/interfaces/IGroupServiceExecutor.sol:15-20`） | 结算来源、治理权倍数、公共验证人比例之后，是 Provider 激励比例数组 |
+| 可见比例输入 | 固定显示第一层、第二层两个百分数输入框，初始值均为 `0`。`percent` 口径为 `20.5` → `205000000000000000`，`10` → `100000000000000000` | 两个输入按层顺序生成数组，`0` 表示该层不配置激励 |
+| 数组规范化 | 从末尾删除值为 `0` 的层。`0/0 → []`、`20.5/0 → [205000000000000000]`、`20.5/10 → [205000000000000000, 100000000000000000]` | 页面预览、表单校验与交易 `creationData` 使用同一份规范化结果 |
+| 跨层规则 | `第二层 > 0 ⇒ 第一层 > 0`。比较前把两个百分数精确换成 `uint256` 定点值，禁止用浮点数判断 | 第二层有值、第一层为 `0` 时在比例字段下提示并禁用推举；恢复第一层大于 `0` 后恢复提交 |
+| 载荷长度 | 单个动态 tuple：外层偏移 32 字节；结构体头 128 字节（3 个静态字 + 动态数组偏移）；数组再占长度字 32 字节和每层 32 字节。总长 = **192 + 32 × 规范化后的层数** | 空数组 `0/0` = **192 字节**，满足 `CREATION_DATA_MIN_BYTES`；一层 `20.5/0` = **224 字节**；两层 `20.5/10` = **256 字节** |
+| 期望编码 | `abi.encode(GroupServiceCreationParams(...))`，即 `encodeAbiParameters([{ type: 'tuple', components }], [params])` | 外层首个 32 字节字为 `0x20`。Contract line 与 G16 必须拒绝平铺四参数的旧布局 |
+| 落链效果 | 可用 `actionTokenAddress`、`govRatioMultiplier`、`publicVerifierRatio`、`providerIncentiveRatios` 读回四项参数（`GroupServiceExecutor.sol:73-99,611-638`） | 每组输入提交后，`providerIncentiveRatios(token, proposalId)` 必须逐 wei 等于上面的规范化数组 |
+| 语义约束（合约兜底） | `actionTokenAddress` 为本社区代币或其直接子币，`0 < publicVerifierRatio < 1e18`（`GroupServiceExecutor.sol:612-624`）。每层及比例合计均 ≤ `1e18`，最多 7 层（`:585-596`） | 页面校验格式与数组元素，合约检查比例上限和代币关系 |
+| 投票附件 | `onProposalVoted` 对非空 `voteData` 回滚 `UnexpectedVoteData`（`GroupServiceExecutor.sol:642-652`） | 与 LP 行动相同，页面用一行提示说明附件限制 |
 
 ### §1.2 投票（`Vote`）
 
@@ -135,9 +137,12 @@
 
 跑法：viem test client + `anvil_mine`；每组 `snapshot`/`revert`，跑完链状态逐 wei 回到跑前；先关 interval mining 再开 automine（顺序反了 anvil 会忽略 `setAutomine`），`finally` 恢复原值。
 
+2026-12-11 新增用例组 C。脚本从同一份公开 Anvil 导出加载 `GroupServiceExecutor` ABI 和 `GROUP_SERVICE_EXECUTOR_ADDRESS`，在独立 snapshot 中先用成员 1 在三个连续阶段分别推举 `0/0`、`20.5/0`、`20.5/10` 的单个动态 tuple。每组同时断言 `ServiceActionCreated`、`actionTokenAddress`、`govRatioMultiplier`、`publicVerifierRatio`，并逐项读取 `providerIncentiveRatios`。专用 8566 独立验收结果为 **221/221 PASS**，三个比例输入分别读回 `[]`、`[205000000000000000]`、`[205000000000000000, 100000000000000000]`。
+
 | 项 | 结果 |
 | --- | --- |
 | 2026-12-02 冻结导出 | Anvil export 提交 `3af1b728ac3f119271b1ae10a6431a1c65306775`（`3af1b72`），export tree `81897b8b28b17f52356519bf09fd10d816c4e1d9`。隔离 8582 使用 Anvil `bec04f8`、core `644aaeb`、Action `6f7259a`、Group Chat `25bf03c` 完成 pinned deployment。deployment JSON SHA-256 为 `44e2ef62aacba37549c1264a63551629695e73c2c6ad8d70b3905d34de2a0696`，`VERIFIED.md` SHA-256 为 `ce5474641ce9113fea47b5062b9f06b4993e0f477b544c02ab68393bc52a215d`，verification 为 36 个 runtime fingerprint 加 131 个附加检查，共 **167 行 PASS**。正式仓 `pnpm sync:anvil` 与 `pnpm abis:check` **PASS**，manifest SHA-256 为 `ff381a15c13ffe61a8b07ae733b3a161f400075fa1429724a46f1c47ff62b86f`，覆盖 21 个导出 ABI。`pnpm gen:errors --check` 为 248 个 selector。`--offline` **PASS**，编码 `Submit.submitNewProposal`、`Vote.vote`、`Mint.mintGovReward`、`Mint.mintProposalReward`、`Stake.stakeLiquidity`，核对事件、错误与 `Stake.govPower` / `totalGovPower`。`pnpm check` **PASS**（171 个测试文件、1,192 项）。正式 prod build **PASS**，build id `mx5w1m9r-0522133a`，首屏 159.7 kB gzip；E2E dev build 首屏 161.1 kB gzip，高于 161 kB dev 目标并触发 WARN，但低于 200 kB 硬上限。同一 pinned deployment 的 live core contract line 为 **191/191 PASS**，脚本内起始与结束均为区块 642、阶段 6 |
+| 2026-12-11 8566 | 专用 Anvil 部署与前端开发地址簿一致。`scripts/verify/gov-core-contract.mjs --rpc http://127.0.0.1:8566` **221/221 PASS**。用例组 C 的 `0/0`、`20.5/0`、`20.5/10` 分别读回 `[]`、`[205000000000000000]`、`[205000000000000000, 100000000000000000]` |
 | 历史 8566 | 起始区块 247、治理第 3 轮，**191/191 PASS**，各用例回滚后回到起始区块 |
 | 历史 8574 | **191 PASS / 0 FAIL**。新增 `ProposalCreated.creationData` 读回断言，期望 `0x`，实际 `0x`。阶段依次推进 3→4→5→6，最后回到起始区块 296、治理第 3 轮 |
 
@@ -181,7 +186,10 @@
 | G13 | `/vote` 和 `/vote/:id` 的阶段读取失败与恢复 | 两页给出「重试」，恢复后分别显示额度和提案 |
 | G14 | `/vote` 和 `/vote/:id` 单独读不到提案总票数 | 额度和「我已投」仍可读，总票数显示 `—`，详情仍有投票入口。点对应「重试」后，列表恢复显示 `该提案本轮共 0 票`，详情显示 `0 票` |
 | G15 | 链上夹具创建正常 Callback 提案 → `/vote` 列表「去投票」→ 详情可投票（该执行器不收附件） | 先处理 `Phase == 0` 的创世前哨兵：按 `ORIGIN_BLOCKS` 推到首个阶段并 `sync`，确认轮次大于 0 后才创建行动。使用已部署 `LpExecutor` 和有效 `pair`，创建接口为 `onProposalCreated(address,uint256,bytes)`，`creationData = abi.encode(pair, 1e18, 0)`，创建后 `joinTokenAddress` 返回同一 `pair`。列表给「去投票」入口，说明句是「这个提案执行地址不接受投票数据，直接投票就行」；详情渲染额度与票数输入，**不渲染投票数据填写框**（只给一句说明），且没有只读卡；用例不真的提交投票（`LpExecutor.onProposalVoted` 对非空载荷回滚 `UnexpectedVoteData`）。夹具快照后回滚 |
-| G16 | `/submit/new` 依次填 `LpExecutor` / `GroupActionExecutor` / `GroupServiceExecutor` 三个地址 → 创建数据都切「按字段填」→ 编码结果与字节数 → 切「原始数据」再切回 → `?executor=` 深链直接带出已知执行器的表单 → 回调地址填一个 EOA 时前端拦住（红字 + 按钮禁用）→ 换成执行器后放行 → 字段写错时的字段级报错与按钮禁用 → 用 `LpExecutor` 真实推举 | 三个执行器的编码结果分别 = viem 独立编码的同一串（LP 固定 `96 / 16,384 字节`；链群行动 / 链群服务按实际字节数，计数与字节数按全站千分位显示）；链群行动按示例填：金额写 `100,000` / `600,000`（千分位照抄也解析得出来）、单次加入上限 `1` 编成 `1e16`、验证项名称 / 说明两列成对；字段级错误 `要填一个不小于 0 的整数，不写小数点或正负号。`；回执 `提案 #N「标题」已经推举进本轮。`；链上 `LpExecutor.joinTokenAddress` 读回同一个交易对。截图 `gov-core-submit-structured-{light,dark}-{mobile,desktop}.png`（创建数据字段 + 编码）与 `gov-core-submit-executor-picker-{light,dark}-{mobile,desktop}.png`（选择器选中已知执行器后的整段） |
+| G16 | `/submit/new` 依次填 `LpExecutor` / `GroupActionExecutor` / `GroupServiceExecutor` 三个地址 → 「按字段填」→ 检查编码和字节数 → 切「原始数据」再切回 → 检查 `?executor=` 深链、回调地址预检、字段错误 → 用 `LpExecutor` 真实推举 | 链群行动继续对拍既有平铺参数的预览字节，链群服务对拍单个动态 tuple 及两个可见输入。LP 分支显示 `96 / 16,384 字节`，提交后检查推举回执并通过 `LpExecutor.joinTokenAddress` 读回同一交易对。截图为 `gov-core-submit-structured-*` 与 `gov-core-submit-executor-picker-*` |
+| G17 | `/submit/new` 选择链群服务 → 先验证 `0/10` 被拦、小于 100 的单框 `2,5` 被格式错误拦住且不生成隐藏层、清空层被拦，再恢复 `0/0` 真实推举；下一轮填 `20.5/10` 真实推举 | 两个可见比例输入默认都是 `0`。`0/0` 的单个动态 tuple 为 192 字节，读回空数组；`20.5/10` 为 256 字节，读回 `[205000000000000000, 100000000000000000]`。浏览器回归覆盖浅深主题与手机、桌面视口，并核对真实回执和链上数组读回 |
+
+2026-12-11 更新 G17：链群服务页面、单测与 8566 脚本都按单个动态 tuple 实现。`E2E_ANVIL_RPC=http://127.0.0.1:8566 pnpm e2e e2e/gov-core-numbers.spec.ts --grep 'G16|G17'` 为 **2/2 PASS**，G17 的 `0/0` 与 `20.5/10` 两次真实推举均有回执和数组读回，并在手机与桌面视口、浅色与深色主题下覆盖页面状态。固定比例输入将 `2,5` 和 `2，5` 判为格式错误，G17 覆盖 `2,5` 错误提示、`0/0` 和两层比例的真实推举与数组读回。链群行动仍保留既有平铺编码，本轮没有改变它的表单路径或写入行为。[G16/G17 源码](../../../e2e/gov-core-numbers.spec.ts) · [ADR-0016 ABI 复核](../../adr/0016-executor-payload-adapters.md#创建载荷的-abi)
 
 历史 8566 浏览器回归中，`gov-core-numbers.spec.ts` **12/12 通过**，不含本轮新增的 G15。当时验收截图覆盖投票列表和详情的浅色、深色、手机与桌面。 [投票列表](../screenshots/gov-core-vote-voted-dark-mobile.png) · [投票详情](../screenshots/gov-core-vote-detail-light-desktop.png)
 
@@ -197,15 +205,14 @@
 # 无链 ABI 预检；不需要 Anvil，也不应打开 socket
 node scripts/verify/gov-core-contract.mjs --offline
 
-# live contract line；复现示例另起 8572，并让导出目录与该链匹配
-make -C ../anvil bootstrap PORT=8572
-ANVIL_EXPORT_DIR=../anvil/.anvil/8572/export \
-  node scripts/verify/gov-core-contract.mjs --rpc http://127.0.0.1:8572
+# live contract line；复现示例使用专用 8566，并让导出目录与该链匹配
+make -C ../anvil bootstrap PORT=8566
+ANVIL_EXPORT_DIR=../anvil/.anvil/8566/export \
+  node scripts/verify/gov-core-contract.mjs --rpc http://127.0.0.1:8566
 
-# 前端线 G15；先安装当前 Playwright 版本锁定的 Chromium
+# 前端线 G17。确认开发地址簿与 8566 部署一致，再运行用例。
 pnpm exec playwright install chromium
-ANVIL_EXPORT_DIR=../anvil/.anvil/8572/export pnpm sync:anvil
-E2E_ANVIL_RPC=http://127.0.0.1:8572 pnpm e2e e2e/gov-core-numbers.spec.ts --grep "用例 G15"
+E2E_ANVIL_RPC=http://127.0.0.1:8566 pnpm e2e e2e/gov-core-numbers.spec.ts --grep "用例 G17"
 ```
 
 `E2E_ANVIL_RPC` 只选择 Playwright 访问的端点。前端地址仍来自 `src/config/network/anvil31337_dev/network.json`，所以必须先用同一次 Anvil 的导出运行 `pnpm sync:anvil`，让页面与测试端点使用同一部署。`ANVIL_EXPORT_DIR` 必须指向这份导出。
@@ -250,8 +257,10 @@ Running 4 tests using 1 worker
 | 记录（卡片预览两轮 / `/vote/records` 全量） | `votedProposalIdsByMemberId` + `voteAmountByProposalId`（分母=提案总票数） | 同左（§3 G5/G6） | 卡片 `查看全部投票记录 >>`。记录页 `治理第 R 轮`、`#1 …`、`我的投票 100`、`占该提案票数 100%` | ✅ |
 | 创建载荷长度（G16） | `abi.encode(address,uint256,uint256) = 96` 字节 | 同左：`LpExecutor.onProposalCreated` 按 96 字节解码 | `96 / 16,384 字节`（`gov-submit-creation-encoded-counter`） | ✅ |
 | 创建载荷内容（G16） | `abi.encode(pair, 1e18, 0)` | 同左：`joinTokenAddress(token, id)` 读回 `pair` | 编码结果整串与 viem 独立编码相等（`gov-submit-creation-encoded`） | ✅ |
-| 链群行动创建载荷（G16） | `abi.encode(address, uint256×6, string[], string[])`，9 项；界面按「10 万枚 / 100% / 0.1% / 60 万枚 / 10% / 2 层」填，编码时换算成 1e18 / 10^decimals | 同左：`joinTokenAddressByActionId` 等逐字段写入 | 编码结果整串与 viem 独立编码相等；名称 / 说明条数不一致时成对编辑器下面报错 | ✅ |
-| 链群服务创建载荷（G16） | `abi.encode(address, uint256, uint256, uint256[])`，≥ 192 字节 | 同左：`actionTokenAddressByActionId` 等逐字段写入 | 编码结果整串与 viem 独立编码相等；比例数组按逗号分隔 | ✅ |
-| 投票附件能力（G15） | `LpExecutor` / `GroupServiceExecutor` 非空 `voteData` → `UnexpectedVoteData`；`GroupActionExecutor` 只收 32 字节 | 同左（§1.1b 两行） | 前两者不渲染填写框、只给说明；`GroupActionExecutor` 的可选验证人编号留空不带数据（`gov-vote-detail-payload-none` / `-payload-verifier-id`） | ✅ |
+| 链群行动创建载荷（G16） | `abi.encode(GroupActionCreationParams(...))`，单个动态 tuple，两个清单为空时为 384 字节 | 合约按结构体解码，正确编码已离线对拍 | 当前 G16 比较平铺参数的预览字节 | tuple 对齐另案处理，当前输入路径与写行为未改 |
+| 链群服务 `0/0` | 单个动态 tuple，空数组 **192 字节** | 8566 用例组 C 已写入 `0/0 → []` 的真实创建与读回 | G17 默认两个 `0`，检查 192 字节预览、空数组读回与四档截图 | ✅ |
+| 链群服务 `20.5/0` | 单个动态 tuple，末尾 0 省略，**224 字节** | 8566 用例组 C 已写入 `[205000000000000000]` 并读取 | 编码单测覆盖一层结果；G16 的两层样例不替代此用例 | ✅（合约线 + 编码单测） |
+| 链群服务 `20.5/10` | 单个动态 tuple，两层保留，**256 字节** | 8566 用例组 C 已写入 `[205000000000000000, 100000000000000000]` 并读取 | G17 真实推举、256 字节预览、数组读回与四档截图 | ✅ |
+| 投票附件能力 | LP 和链群服务对非空 `voteData` 回滚 `UnexpectedVoteData`。链群行动接受空值或 32 字节验证人编号 | 三个回调的源码见 §1.1b | G15 检查 LP 隐藏附件框，组件单测核对另两个插件的可见性，注册表单测比较链群行动附件编码 | 前端展示与编码已覆盖 |
 
 前端线按预期字符串精确校验，并独立实现格式化规则。部分旧用例用直连链的读数作为输入，§1 保留独立手算的数值基线。达标提案的 `mintProposalReward` 只能由提案的 `executor` 调用，`recipient` 是调用时另行指定的接收方；当前页面只展示状态。

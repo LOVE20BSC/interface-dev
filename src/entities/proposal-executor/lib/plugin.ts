@@ -27,6 +27,11 @@ export type PayloadFieldIssues = Readonly<Record<string, ExecutorPayloadFieldIss
 /** 一段结构化载荷的字段声明 + 跨字段规则；创建数据与投票数据共用这个形状。 */
 export interface PayloadFieldSpec {
   readonly fields: readonly ExecutorPayloadField[];
+  /**
+   * 载荷最外层的 ABI 形状。缺省 `flat` 保持既有 LP / GroupAction / 投票附件逐参数编码；
+   * 只给 Solidity 用 `abi.decode(data, (Struct))` 读取的执行器声明 `tuple`。
+   */
+  readonly abiEncoding?: 'flat' | 'tuple';
   /** 跨字段规则（例如两个清单条数必须一致）；返回按字段名归类的补充 issue。 */
   readonly crossFieldIssues?: (values: Readonly<Record<string, string>>) => PayloadFieldIssues;
 }

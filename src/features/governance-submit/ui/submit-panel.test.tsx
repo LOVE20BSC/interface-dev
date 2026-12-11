@@ -506,7 +506,7 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
     expect(screen.getByTestId('gov-submit-submit')).toBeDisabled();
   });
 
-  it('链群服务：结算来源是下拉（默认当前社区），比例按百分比编码', () => {
+  it('链群服务：两层比例默认 0，精确拦住缺第一层并编码为单个动态 tuple', () => {
     const { write: w } = renderPanel(undefined, { tokenOptions: TOKEN_OPTIONS });
     openCallback(GROUP_SERVICE);
 
@@ -515,32 +515,84 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
     expect(tokenSelect.tagName).toBe('SELECT');
     expect(tokenSelect).toHaveValue(COMMUNITY);
 
-    const fill = (ratios: string): void => {
-      fireEvent.change(screen.getByTestId('gov-submit-payload-gov-ratio-multiplier'), {
-        target: { value: '5' },
-      });
-      fireEvent.change(screen.getByTestId('gov-submit-payload-public-verifier-ratio'), {
-        target: { value: '10' },
-      });
-      fireEvent.change(screen.getByTestId('gov-submit-payload-provider-incentive-ratios'), {
-        target: { value: ratios },
-      });
-    };
+    const firstLayer = screen.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-1');
+    const secondLayer = screen.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-2');
+    expect(firstLayer).toHaveValue('0');
+    expect(secondLayer).toHaveValue('0');
+    expect(screen.getByText('第一层')).toBeVisible();
+    expect(screen.getByText('第二层')).toBeVisible();
 
-    fill('20,abc');
+    // 小于 100 的逗号数不能被千分位规则静默变成 25，且格式错误优先于缺第一层。
+    fireEvent.change(firstLayer, { target: { value: '2,5' } });
+    expect(firstLayer).toHaveValue('2,5');
+    expect(secondLayer).toHaveValue('0');
+    expect(screen.queryByTestId('gov-submit-payload-provider-incentive-ratios-layer-3')).toBeNull();
     expect(
       screen.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
-    ).toHaveTextContent(copy.gov.executorPayload.issues.percentListInvalid);
+    ).toHaveTextContent(copy.gov.executorPayload.issues.percentLayerInvalid);
+    expect(screen.getByTestId('gov-submit-submit')).toBeDisabled();
+    fireEvent.change(firstLayer, { target: { value: '0' } });
+    fireEvent.change(secondLayer, { target: { value: '10' } });
+    expect(
+      screen.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
+    ).toHaveTextContent(copy.gov.executorPayload.issues.percentLayerOrderInvalid);
+    fireEvent.change(secondLayer, { target: { value: '2，5' } });
+    expect(
+      screen.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
+    ).toHaveTextContent(copy.gov.executorPayload.issues.percentLayerInvalid);
+    fireEvent.change(secondLayer, { target: { value: '0' } });
+
+    // 清空任一固定层会保留该输入框的空值并被定位到比例字段，不静默回填 0。
+    fireEvent.change(secondLayer, { target: { value: '' } });
+    expect(secondLayer).toHaveValue('');
+    expect(
+      screen.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
+    ).toHaveTextContent(copy.gov.executorPayload.issues.percentLayerInvalid);
+    expect(screen.getByTestId('gov-submit-submit')).toBeDisabled();
+    fireEvent.change(secondLayer, { target: { value: '0' } });
+
+    fireEvent.change(screen.getByTestId('gov-submit-payload-gov-ratio-multiplier'), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByTestId('gov-submit-payload-public-verifier-ratio'), {
+      target: { value: '10' },
+    });
+
+    // 1 wei 的最小非零比例也不能绕过「第二层有激励时第一层必须大于 0」。
+    fireEvent.change(secondLayer, { target: { value: '0.0000000000000001' } });
+    expect(
+      screen.getByTestId('gov-submit-payload-provider-incentive-ratios-error'),
+    ).toHaveTextContent(copy.gov.executorPayload.issues.percentLayerOrderInvalid);
     expect(screen.getByTestId('gov-submit-submit')).toBeDisabled();
 
-    fill('20, 10');
-    const expected = encodeAbiParameters(
-      [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint256[]' }],
-      [COMMUNITY, 5n * 10n ** 18n, 10n ** 17n, [2n * 10n ** 17n, 10n ** 17n]],
+    fireEvent.change(secondLayer, { target: { value: '0' } });
+    const components = [
+      { type: 'address' },
+      { type: 'uint256' },
+      { type: 'uint256' },
+      { type: 'uint256[]' },
+    ] as const;
+    const tupleParams = [{ type: 'tuple', components }] as const;
+    const emptyExpected = encodeAbiParameters(tupleParams, [
+      [COMMUNITY, 5n * 10n ** 18n, 10n ** 17n, []],
+    ]);
+    expect(screen.getByTestId('gov-submit-creation-encoded')).toHaveTextContent(emptyExpected);
+    expect(screen.getByTestId('gov-submit-submit')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('gov-submit-submit'));
+    expect(w.submit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({ creationData: emptyExpected }),
+      }),
     );
+
+    fireEvent.change(firstLayer, { target: { value: '20.5' } });
+    fireEvent.change(secondLayer, { target: { value: '10' } });
+    const expected = encodeAbiParameters(tupleParams, [
+      [COMMUNITY, 5n * 10n ** 18n, 10n ** 17n, [205n * 10n ** 15n, 10n ** 17n]],
+    ]);
     expect(screen.getByTestId('gov-submit-creation-encoded')).toHaveTextContent(expected);
     fireEvent.click(screen.getByTestId('gov-submit-submit'));
-    expect(w.submit).toHaveBeenCalledWith(
+    expect(w.submit).toHaveBeenLastCalledWith(
       expect.objectContaining({ body: expect.objectContaining({ creationData: expected }) }),
     );
   });
