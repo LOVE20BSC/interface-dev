@@ -111,7 +111,6 @@
   "NoOutstandingVerifierStake": "这个验证人没有可提取的质押。",
   "NoStakedLiquidity": "没有可用的流动性质押。",
   "ZeroGovPower": "当前身份 NFT 没有治理权，暂时不能投票。",
-  "NotActionTarget": "当前合约不是这个行动的目标合约，请联系管理员。",
   "NotGroupOperator": "当前身份 NFT 不是群聊管理员。",
   "NotGroupOwner": "只有链群管理员能执行这个操作。",
   "NotJoined": "你还没有加入，不能执行这个操作。",

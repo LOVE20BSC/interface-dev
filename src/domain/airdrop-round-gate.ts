@@ -5,7 +5,7 @@
  * `Phase.currentPhase() < airdropInfo(token).claimableFromRound`. The UI must
  * show that window as its own state with a *relative* wait — never an absolute
  * timestamp, because Phase counts blocks, not seconds, and `sync()` can change
- * the block length (CI-008).
+ * the configured block length.
  *
  * The wait is estimated the same way the pipeline does: remaining blocks ×
  * observed seconds per block, falling back to `TARGET_SECONDS / phaseBlocks`

@@ -1,8 +1,8 @@
 # 空投铸造三线校验
-
+> 本文记录空投金额计算、当前页面展示与合约及浏览器自动化验收方式。理论值独立复算，合约和浏览器检查使用各自固定输入。
 理论线于 **2026-11-16 11:37（Asia/Taipei）** 先于本轮测试代码写入。已有页面实现早于本轮校验；本轮补独立理论基准，不追认此前的两线测试为三线验收。
 
-> **2026-11-17 更新（owner）**：/airdrop 的卡片结构与文案同日改版 —— 删掉「本次空投：{symbol}」元信息行与金额说明小字「按铸造时的池子余额与剩余份额计算，别人铸造后金额会变。」；S5 卡片改为两行（第 1 行整句「我的份额 {percent}，预计可铸造空投 {symbol}：」，第 2 行只放数量）；按钮「空投铸造」→「立即铸造」；「规则」默认展开（`<details open>`）并换成 owner 原文那一段 + 销毁活动链接。**理论值与链上数值不变**：§1 用例表 A/B 的「页面应呈现」已按新结构改写；§2–§4 是 2026-11-16 的实跑记录与截图（改版前页面），只加时间戳说明、不改写结论。改版后的新断言见 `e2e/airdrop-numbers.spec.ts` 与 `docs/product/acceptance/run.mjs` 第 8 步。
+> **页面规格**：可铸造状态卡分两行显示份额说明和金额；按钮为「立即铸造」，规则卡默认展开。前端断言见 `e2e/airdrop-numbers.spec.ts`，合约校验见 `scripts/verify/airdrop-contract.mjs`。
 
 ## §0 环境与初态
 
@@ -85,18 +85,13 @@ VERIFY_RPC=http://127.0.0.1:8566 node scripts/verify/airdrop-contract.mjs
 E2E_ANVIL_RPC=http://127.0.0.1:8566 E2E_PORT=4186 pnpm e2e airdrop-numbers.spec.ts
 ```
 
-2026-11-16 实跑 **8 passed（37.5 s），退出码 0**；C 统一为与合约线相同的 #6 后单独复跑 **1 passed（15.8 s），退出码 0**。运行生产构建，A/B 的预计金额、成功回执、已铸造态与刷新后金额均精确匹配 §1；A/B 的 Pages 请求计数均为 **0**。（该次实跑与下方截图的页面是 **2026-11-17 改版前**版本；改版后的呈现口径见 §1 用例表 A/B 与上面的断言口径。）
+历史的空投金额、成功回执和已铸造状态结果来自当时的浏览器运行记录。当前呈现与行为由当前 `e2e/airdrop-numbers.spec.ts` 断言，不使用已删除的图片或交付报告作为验收基准。
 
 - A 前端提交：`0xe4f9db3dfe81c9cf63a038e5d39c3a894665e63148232d821c078cbb618486b9`。
 - B 前端提交：`0xa3ec0dec7d58027ddedc2d970aed47502a3ecb2552c40656e3d0d0d64bddc0a9`。
 - G 前端提交：`0x6bbbf5e53e05e4ceec28e958131f87cf75b1136b4aaf0d903939c421f603af2d`；实际 receipt 为 `reverted`、事件 0，显示 `交易上链了，但没有成功。你的份额没有变化。`，无成功回执。
 
-已逐张检查以下截图：金额、10% 份额与按钮完整可见，无截断或底栏遮挡。这是 Chromium 指定尺寸截图，不是真机验收。**注意（2026-11-17）**：这四张截图拍于改版前页面（卡片带元信息行与金额说明小字），改版后的两行卡片尚未重截；重截后应更新本节。
-
-| 尺寸 | 浅色 | 深色 |
-| --- | --- | --- |
-| 手机 390×844 | [截图](../screenshots/airdrop-numbers-light-mobile.png) | [截图](../screenshots/airdrop-numbers-dark-mobile.png) |
-| 桌面 1280×800 | [截图](../screenshots/airdrop-numbers-light-desktop.png) | [截图](../screenshots/airdrop-numbers-dark-desktop.png) |
+`e2e/airdrop-numbers.spec.ts` 在手机和桌面视口、浅色与深色主题下覆盖页面状态。截图仅供本地排查，不作为验收材料。
 
 ## §4 三线对照
 

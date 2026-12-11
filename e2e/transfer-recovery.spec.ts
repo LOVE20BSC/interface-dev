@@ -14,7 +14,7 @@ import {
 import { connect, installWallet } from './wallet-stub';
 
 /**
- * 代币转账 · D1/D2/D4/D7 回归（QA 缺陷 `docs/product/reviews/transfer.md`）
+ * 代币转账 · D1/D2/D4/D7 回归
  *
  * D1 是本次修复的核心：提交 → 立即刷新 → 在途卡恢复、主按钮不可再发 → 链上只
  * 一笔（刷新前 QA 实测收款方双倍到账）。另外三条：

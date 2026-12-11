@@ -2,11 +2,9 @@
 
 > **适用**：本仓 `interface-dev-dsh`（dev 变体），同一套规范适用于 `interface-test` / `interface` 两个变体。
 > **入口**：[AGENTS.md](../../AGENTS.md)——人和 AI 代理都从这里进；本文件是它的展开与证据。
-> **产品面规则不在这里**：[GLOSSARY.md](../../GLOSSARY.md)（术语与中文纪律）、
+> **产品面规则不在这里**：[Docs 正式术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md)（协议术语定义）与 [UI-COPY-STANDARDS.md](../../UI-COPY-STANDARDS.md)（界面文案纪律）、
 > [m0-ux-spec.md](../product/m0-ux-spec.md)（交互规格）。
-> **采集时点**：2026-11-17（Asia/Taipei），证据基于 HEAD `2a35dcb` 与同批未提交改动
-> （`AGENTS.md`、`CLAUDE.md`、`.githooks/`、`scripts/install-hooks.mjs`、`package.json` 的 `check`/`hooks:install`）。
-> **维护纪律**：规则改动需 owner 同意并记入 §11；行号只用于定位，**规则以「哪个文件、什么要点」为准**。
+> **维护纪律**：代码、配置、测试与当前规格共同维护现行规则。发现不一致时，应在同一改动中更新真正的权威文件。
 
 ## 目录
 
@@ -20,19 +18,19 @@
 8. [依赖与包体](#8-依赖与包体)
 9. [提交与发布](#9-提交与发布)
 10. [已知坑清单](#10-已知坑清单)
-11. [未决项、已知缺口与变更记录](#11-未决项已知缺口与变更记录)
+11. [自动化门禁的现行边界](#11-自动化门禁的现行边界)
 
 ---
 ## 1. 这份规范怎么用
 
 **它是什么**：本仓「怎么改代码」的唯一正文。入口是根目录 [AGENTS.md](../../AGENTS.md)（一页纸：
 必读顺序、十条硬规则、提交前命令），本文件是它的展开与证据。产品面（该做什么、文案怎么说）
-在 [GLOSSARY.md](../../GLOSSARY.md) 与 [m0-ux-spec.md](../product/m0-ux-spec.md)，不在这里重复。
+在 [Docs 正式术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md)、[UI-COPY-STANDARDS.md](../../UI-COPY-STANDARDS.md) 与 [m0-ux-spec.md](../product/m0-ux-spec.md)，不在这里重复。
 
 ### 1.1 优先级：冲突时按这个顺序
 
 1. **owner 的原话**（决策、验收口径）——任何文档与之冲突，先改文档；
-2. **术语与产品规则**：GLOSSARY → m0-ux-spec §0/§4；
+2. **术语与产品规则**：Docs 正式术语表 → UI-COPY-STANDARDS → m0-ux-spec §0/§4；
 3. **本规范**（工程实现方式：分层、门禁、测试、发布）；
 4. **个人/团队习惯**（格式化偏好、命名品味、编辑器配置）。
 
@@ -410,7 +408,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 | `bracketSpacing` | `true` | `.prettierrc.json:8` |
 | `endOfLine` | `lf` | `.prettierrc.json:9` |
 | 与 ESLint 的关系 | `eslint-config-prettier` 关闭所有格式类 lint 规则（`eslint.config.js:5,192`） | 格式只由 Prettier 判定 |
-| 忽略 | `node_modules`、`dist*`、`coverage`、`pnpm-lock.yaml`、`.research`、`docs`、`errors.generated.ts`、`build-id.generated.ts`、`GLOSSARY.md`、**`ledger/`**（`.prettierignore:1-19`） | `ledger/` 由外部台账工具写表头，格式化会被工具改回，故永不参与 |
+| 忽略 | `node_modules`、`dist*`、`coverage`、`pnpm-lock.yaml`、`.research`、`docs`、`errors.generated.ts`、`build-id.generated.ts`、`UI-COPY-STANDARDS.md`（`.prettierignore`） | 项目规范文档不参与源代码格式化 |
 
 **反例**
 
@@ -488,7 +486,7 @@ CI 校验 ABI 清单中的部署来源，工作区来源会拦下构建。完整
 | --- | --- | --- | --- |
 | 4-1 | 中文只有一个出口 | `shared/config/copy.ts`（首屏）/ `shared/config/copy-pages.ts`（懒加载页与弹层）/ `config/errors.generated.ts`（生成） | `src/architecture.test.ts:158-163`、`:198-206` |
 | 4-2 | 一句话 = 一个函数 | `copy.airdrop.eligible.shareLine(percent, symbol)` | `src/shared/config/copy-pages.ts:293-294` |
-| 4-3 | 术语按 GLOSSARY，一词一义 | 空投动作写「空投铸造」，不写「领取」 | `GLOSSARY.md:27`、`:145` |
+| 4-3 | 术语按 Docs 术语表和 UI-COPY-STANDARDS，一词一义 | 空投动作写「空投铸造」，不写「领取」 | `UI-COPY-STANDARDS.md` 中的术语规则 |
 | 4-4 | 数字只走 `shared/lib/format*.ts`（金额 `format.ts` / 极小值与可见值 `format-tiny.ts` / 费率与百分比 `format-rates.ts`） | `formatTokenAmount(value, decimals)` | `src/shared/lib/format.ts:186-196` |
 | 4-5 | 按钮文案全局同形 | `授权 {symbol}` / `立即铸造` / `已铸造` | `copy-pages.ts:1081-1082`、`:301`、`:314` |
 | 4-6 | 同一内容不在同一页面出现两次 | 解锁状态只在摘要卡出现一次，动作区不重复 | 本节 §4.7；`m0-ux-spec.md` §3.14 |
@@ -586,16 +584,16 @@ expected: (amount: string, symbol: string) => `预计可铸造空投 ${amount} $
 - **单位归上游**：份额百分比自带 `%`，函数不得再补一个（`copy-pages.ts:288-292` 明确写了这一点）。
 - **同一句话的两行显示用 aria-label 补全**：金额行只渲染数字，完整句子给读屏（`claim-airdrop-panel.tsx:361-370` 的 `shareLine` + `expected` 组合）。
 
-### 4.4 GLOSSARY 术语纪律（高发项）
+### 4.4 界面文案与术语引用纪律（高发项）
 
 | 概念 | 唯一写法 | 禁止写法 | 证据 |
 | --- | --- | --- | --- |
-| 空投动作 | 「空投铸造」/「已铸造」/「立即铸造」 | 领取、领取空投、一键领取、claim（界面文案） | `GLOSSARY.md:27`、`:145`；`copy-pages.ts:301`、`:314` |
-| 空投对象 | 「空投份额」 | 铸造空投份额、奖励 | `GLOSSARY.md:145`；`copy-pages.ts:342` |
-| LP | 「流动性凭证」/「份额」 | LP 代币、算力、积分 | `GLOSSARY.md:129`；`copy-pages.ts:1098` |
-| 激励 | 「激励」/「铸造激励」 | 奖励、收益、空投奖励 | `GLOSSARY.md:91`、`:161-163` |
-| 授权 | 「授权」 | approve、allowance、批准 | `GLOSSARY.md:122` |
-| 轮次等待 | 「约 X 分钟」 | 阶段数字（`Phase`）、绝对解锁时间 | `GLOSSARY.md:75`；`copy-pages.ts:284` |
+| 空投动作 | 「空投铸造」/「已铸造」/「立即铸造」 | 领取、领取空投、一键领取、claim（界面文案） | `UI-COPY-STANDARDS.md` 中的术语规则；`copy-pages.ts:301`、`:314` |
+| 空投对象 | 「空投份额」 | 铸造空投份额、奖励 | `UI-COPY-STANDARDS.md` 中的术语规则；`copy-pages.ts:342` |
+| LP | 「流动性凭证」/「份额」 | LP 代币、算力、积分 | `UI-COPY-STANDARDS.md` 中的术语规则；`copy-pages.ts:1098` |
+| 激励 | 「激励」/「铸造激励」 | 奖励、收益、空投奖励 | `UI-COPY-STANDARDS.md` 中的术语规则 |
+| 授权 | 「授权」 | approve、allowance、批准 | `UI-COPY-STANDARDS.md` 中的术语规则 |
+| 轮次等待 | 「约 X 分钟」 | 阶段数字（`Phase`）、绝对解锁时间 | `Docs 正式术语表`；`copy-pages.ts:284` |
 
 **反例 / 正例**（空投动作）：
 
@@ -646,7 +644,7 @@ const amountText =
 {`${formatVisibleTokenAmount(record.total, record.decimals)} ${record.symbol}`}
 ```
 
-### 4.5.1 数字显示规范：小数位按数量级自适应（owner 2026-11-19）
+### 4.5.1 数字显示规范：小数位按数量级自适应
 
 规则：**同一数量级用同一小数位**，整数部分一律千分位，小数一律**截断、不四舍五入**；未知值仍是「—」。
 
@@ -792,7 +790,7 @@ approved: '已授权',
 - [ ] 新增中文没有落在 `copy.ts` / `copy-pages.ts` 之外（`pnpm vitest run src/architecture.test.ts`）。
 - [ ] 新字符串进的是对的模块：首屏路径进 `copy.ts`，懒加载页/弹层进 `copy-pages.ts`。
 - [ ] 句子是函数；组件里没有 `+`/模板串拼中文。
-- [ ] 术语逐条过 `GLOSSARY.md`：空投=空投铸造、LP=流动性凭证、激励≠奖励。
+- [ ] 术语逐条过 `UI-COPY-STANDARDS.md`：空投=空投铸造、LP=流动性凭证、激励≠奖励。
 - [ ] 数字走 `format.*`；没有新的 `toLocaleString` / `toFixed` / `Number(...)/1e18`。
 - [ ] 金额位数跟数量级走（§4.5.1）：调用点没有写死位数；极小非零金额按有效位显示、**不设位数上限**（18 位精度 1 wei 也要显示出来），`< 最小可见单位` 只作显式压位数的极端兜底；「占比」类百分比用 `formatTinyPercent`（`< 0.01%` 时`0.{x}yyyy` 形式（x=前导零个数，最多 4 位非零数字，无 x 上限）），有份额时不会显示成 `0.00%`、也不再写 `<0.00000001%`。
 - [ ] 用户能看到的数字（含输入框示例）都按 §4.5.2 千分位；标识编号保持原值、不分组。
@@ -990,9 +988,9 @@ setError(String(error));           // 或 error.message
 | --- | --- | --- | --- |
 | gas / gas fee | 用户不认识，且不是他能算的数 | 网络手续费 | `m0-ux-spec.md:10`、`:750` |
 | revert / selector / `0x…` 堆栈 | 泄露实现、不可读 | 操作没有完成 / 交易被合约拒绝 | `errors.ts:97-101`；`errors.generated.ts:5-6` |
-| approve / allowance | 是函数名不是动作 | 授权 / 长期授权 | `GLOSSARY.md:122` |
+| approve / allowance | 是函数名不是动作 | 授权 / 长期授权 | `UI-COPY-STANDARDS.md` 中的术语规则 |
 | nonce | 用户无法操作 | 「这笔交易还卡在钱包里」+ 恢复按钮 | `m0-ux-spec.md:717` |
-| 滑点 | 易被理解成手续费 | 最多可接受的价格变化 | `GLOSSARY.md:137` |
+| 滑点 | 易被理解成手续费 | 最多可接受的价格变化 | Docs 正式术语表 |
 | 区块 / 合约地址 / 轮次序号 | 只属于高级视图 | `/about` 与折叠技术详情 | `m0-ux-spec.md:10` |
 
 这条也写在 copy 模块的头注释里，改文案时会被强制读到：`src/shared/config/copy.ts:8-9`（「Never write gas/approve/allowance/nonce/revert on the happy path.」）。
@@ -1345,10 +1343,10 @@ const restoreAnchorFocus = (event: Event) => {
 
 | 触发条件 | 必须做三线 | 说明 | 证据 |
 | --- | --- | --- | --- |
-| 新增/修改一个读写链上数值的页面 | 是，**四件交付物缺一不可** | ①`docs/product/three-line/<page>.md`（§0 环境、§1 理论线、§2 合约线、§3 前端线、§4 对照表）②`scripts/verify/<page>-contract.mjs` ③`e2e/<page>-numbers.spec.ts` ④四档截图 | `three-line-verification.md:32-42` |
+| 新增/修改一个读写链上数值的页面 | 是，**三项交付物缺一不可** | ①`docs/product/three-line/<page>.md`（§0 环境、§1 理论线、§2 合约线、§3 前端线、§4 对照表）②`scripts/verify/<page>-contract.mjs` ③`e2e/<page>-numbers.spec.ts` | `three-line-verification.md:32-42` |
 | 页面上出现**新的数值口径**（合计/到账/授权额度/份额/舍入/截断/预留） | 是 | 新口径 = 新公式，理论线要重算 | `three-line-verification.md:44-49`；实例 `docs/product/three-line/batch-transfer.md:42-44`（基线口径、可花余额、gasLimit 默认值） |
 | 页面行为变了、但数值不变（交互/文案/刷新按钮） | 不作废理论线 | 只更新 §3/§4 并在头部注明「非反向修改」 | `three-line/batch-transfer.md:7`（2026-11-14 修订）、`:9`（2026-11-17 改版「理论值不变」） |
-| 只改配色/主题 | 走**配色三线**（WCAG 手算 → `getComputedStyle` → 截图像素） | 主题页没有链上数值，按同一精神另立三线 | `docs/product/three-line/theme.md:3-6,9-16` |
+| 只改配色/主题 | 走配色理论计算与浏览器断言 | 主题页没有链上数值 | `docs/product/three-line/theme.md:3-6,9-16` |
 | 纯工具页（关于、应用目录、我的） | 否 | 不读写链上数值 | `three-line-verification.md:5` 的适用范围反向推出 |
 
 三条不可协商的硬约束：
@@ -1371,13 +1369,13 @@ const restoreAnchorFocus = (event: Event) => {
 | 触发条件 | 要求 | 证据 |
 | --- | --- | --- |
 | 新增或修改**写链路径**（approve / transfer / mint / claim / swap / 加撤流动性 / 批量转账） | 必须有一条 spec 走到**真实交易 + 回执**（不是 mock 回执） | `e2e/mint-identity.spec.ts:275-383`（approve → mint → 回执 → `cast` 复核 tokenId 的 owner）；`e2e/home-my-nft.spec.ts:550-606` |
-| 页面渲染字符串/布局/主题/截图有变 | 补 spec 断言 + 重出四档截图 | `e2e/transfer-numbers.spec.ts:8-13,440-446` |
+| 页面渲染字符串/布局/主题有变 | 补对应 spec 断言，覆盖改变的布局和主题状态 | `e2e/transfer-numbers.spec.ts` |
 | 新增 e2e spec 文件 | 文件顶部 `isolateChain()`、`test.describe.configure({ mode: 'serial' })` | `e2e/mint-identity.spec.ts:66-69`；`e2e/chain.ts:153-182` |
 | 改了 e2e harness / 链脚本 / 挖矿模式相关代码 | **全量连跑两遍都应全绿**（同链、无二次 bootstrap） | `e2e/README.md:18-20` |
 | 改了交易恢复/慢钱包/重放这类时序逻辑 | 必须跑对应 spec；卡住态断言「纯提示卡、无 button/link、mine 后自动回执」，不写重发行为 | `e2e/README.md:38`；`e2e/gov-stake-recovery.spec.ts` |
-| 只改 `docs/`、台账、ADR、截图、spec 文本 | 不跑 e2e；pre-commit 也会自动跳过 | `.githooks/pre-commit:19-26` |
+| 只改 `docs/`、ADR、spec 文本 | 不跑 e2e；pre-commit 也会自动跳过 | `.githooks/pre-commit:19-26` |
 
-**e2e 不在 CI 门禁里**：CI 的 `check` job 只有 Typecheck → Lint → Unit tests → Build（`.github/workflows/deploy.yml:149-159`），没有 e2e 步骤；e2e 通过的是本地门禁 + worklog 记录（`ledger/worklog/202611/16-1438-c467-…md:110-112` 记了 `pnpm test 761 passed（111 files）` 与 `pnpm e2e --grep "流动性" 17 passed`）。因此「等 CI 绿」不能代替跑 e2e。
+**e2e 不在 CI 门禁里**：CI 的 `check` job 执行 Typecheck、Lint、Unit tests 和 Build（`.github/workflows/deploy.yml`），不运行 e2e。需要验证浏览器行为时，开发者应按 [e2e/README.md](../../e2e/README.md) 在本地运行对应 spec。因此「等 CI 绿」不能代替跑 e2e。
 
 ### 7.7 e2e 链隔离硬边界
 
@@ -1409,16 +1407,9 @@ const restoreAnchorFocus = (event: Event) => {
 
 记住快照**不恢复挖矿模式**（`anvil_snapshot` 不含它），这是上表第三条存在的理由（`e2e/README.md:75-76`）。
 
-### 7.9 截图规范
+### 7.9 本地排查截图
 
-| 项 | 规定 | 证据 |
-| --- | --- | --- |
-| 四档组合 | 移动 390×844、桌面 1280×800 × 浅色 + 深色，共 4 张/态 | `three-line-verification.md:42`；实现见 `e2e/transfer-numbers.spec.ts:440-446`（`{key:'mobile',390,844}` / `{key:'desktop',1280,800}` × `THEMES`） |
-| 落盘位置 | `docs/product/screenshots/`，幂等覆盖写（不跨运行累积） | `three-line-verification.md:42`；`e2e/README.md:89,116`（2026-11-17 实测 179 张 `.png`，分母见 `docs/STATUS.md:35`） |
-| 命名 | `<page>-<state>-<theme>-<viewport>.png` | `e2e/transfer-numbers.spec.ts:484,501,524,544`（`form-light-mobile.png` 等） |
-| 主题怎么切 | 写 `love20:theme` 后**真实加载一次**，断言 `html[data-theme]` | `e2e/transfer-numbers.spec.ts:450-459` |
-| 用途 | 验收证据，不是装饰：三线文档 §3 与 STATUS 都指向具体文件名 | `docs/STATUS.md:35`（逐前缀计数）、`three-line/batch-transfer.md:206`（「截图 12 张已刷新」） |
-| **每次重跑都会改写文件字节** | 同一次改动、同一套 UI，重跑全量 e2e 后仍有 ~65 张 PNG 因渲染噪声字节变化（差几十到几百字节，肉眼无差）。**提交前先看 `git status docs/product/screenshots/`**：UI 没变就把这些 PNG 从暂存区撤掉，别让 65 个二进制混进一个格式/文档提交（见 §10.11） | 2026-11-17 实测：`git diff --stat` 显示 65 个 `Bin N -> M bytes`，`0 insertions` |
+浏览器测试可以按需生成页面截图，写入 `.gitignore` 排除的 `docs/product/screenshots/`，仅用于本地排查。验收依据为当前交互规格和可重复运行的 Playwright 断言。截图不作为版本化交付物。
 
 ### 7.10 断言纪律：禁止宽松匹配
 
@@ -1433,7 +1424,7 @@ const restoreAnchorFocus = (event: Event) => {
 | 目的 | 命令 | 备注 |
 | --- | --- | --- |
 | 单测（含 build-id） | `pnpm test` | `package.json:14`；`pnpm test:watch` 不带 build-id（`:15`） |
-| 只跑某组 e2e | `pnpm e2e --grep "流动性"` | **不要写 `pnpm e2e -- --grep …`**：`--` 会被透传给 Playwright，过滤失效、跑全量（`ledger/worklog/202611/16-1438-c467-…md:78-79`） |
+| 只跑某组 e2e | `pnpm e2e --grep "流动性"` | **不要写 `pnpm e2e -- --grep …`**：`--` 会被透传给 Playwright，过滤失效、跑全量（详见 `scripts/e2e-chain.mjs` 的参数透传行为） |
 | 复用/查看 e2e 链 | `pnpm e2e:ensure-chain` / `pnpm e2e:reset-chain` | `package.json:23-24`；`e2e/README.md:22-25` |
 | 指定端点与端口 | `E2E_PORT=4178 E2E_ANVIL_RPC=http://127.0.0.1:8569 pnpm e2e` | `e2e/README.md:32,51`；`three-line/batch-transfer.md:200-206` |
 | 强制重启本地 preview | `E2E_REUSE_PREVIEW=0` | `e2e/README.md:32`；`playwright.config.ts:234` |
@@ -1603,7 +1594,7 @@ git config --get core.hooksPath           # 应输出 .githooks
 | 情况 | 行为 |
 | --- | --- |
 | 改了源码/测试/脚本/配置 | 检查暂存的 ABI 清单来源，再跑完整 `pnpm check`，失败即拦下提交 |
-| 只改 `docs/`、`ledger/`、截图等 | 自动跳过（不匹配白名单路径），不浪费时间 |
+| 只改 `docs/` 等文档 | 自动跳过（不匹配白名单路径），不浪费时间 |
 | 机器上没有 `pnpm` | 报错退出，**不静默放行**，并提示装 pnpm 或显式跳过 |
 | 紧急情况 | `SKIP_PRE_COMMIT=1 git commit …` 或 `git commit --no-verify`；允许，但必须在提交信息里写明原因 |
 | 耗时 | typecheck 11.4s + lint 9.5s + 单测 27.6s ≈ **49s**（并行负载下实测到 70s） |
@@ -1656,7 +1647,7 @@ git config --get core.hooksPath           # 应输出 .githooks
 | 发到 `interface-test` 后页面显示「未配置」 | 预期行为，不是故障：test/prod 地址簿各 24 个零地址槽，入口按「未配置」禁用；**不得把 anvil 地址抄进 test/prod** | `docs/STATUS.md:60,130`、`adr/0002…:135` |
 | 判断线上站点到底是哪一次构建 | 直接读该站 `/build-id.json`，与仓库 `src/config/build-id.generated.ts` 的机制对照；不一致时页面会弹「有新版本，请刷新」阻塞提示 | `README.md:197-201`、`docs/STATUS.md:32` |
 | 部署卡住（`in progress`） | 已知结构事实：Pages 部署走 `concurrency.group: pages` 且 `cancel-in-progress: false`，即**串行排队、前一次不结束后续不会开始**；触发面只有 `push: main` 与 `workflow_dispatch` | `.github/workflows/deploy.yml:35-38,45-47` |
-| 部署卡住的具体手工处置 | 仓内没有记录（grep `in progress` / `queued` / `deployment failed` 0 命中）→ 见 §11.4 B6，不要在规范里编流程 | `docs/`、`ledger/` 全文 grep |
+| 部署卡住的具体处置 | 按 GitHub Actions 与 Pages 当前显示状态处理，并以平台记录核验 | GitHub Actions 与 Pages 部署状态 |
 
 ### 9.6 发布禁区
 
@@ -1741,17 +1732,7 @@ git config --get core.hooksPath           # 应输出 .githooks
 - **现象**：想只跑 3 条用例，结果跑了全量 149 条、耗时 8 分钟。
 - **根因**：`pnpm run` 的 `--` 会被原样转发到脚本参数里；`scripts/e2e-chain.mjs` 只剥自己的 `--ensure-only` / `--reset-chain`，其余参数原样透传，于是 `--` 也进了 Playwright 的参数数组，过滤失效。
 - **正确写法**：直接 `pnpm e2e --grep "流动性"`，不加 `--`。
-- **证据**：`ledger/worklog/202611/16-1438-c467-社区流动性查询-按旧库-tkm-布局重做并支持查询任意地址的流动性.md:78-79`（原文记录了这次踩坑与正确写法）。
-
-### 10.11 重跑 e2e 会改写截图字节，容易误带进提交
-
-- **现象**：只跑了一次全量 e2e 做验证，`git status` 里冒出 65 个 `docs/product/screenshots/*.png`；一个本该「只改文档/格式」的提交因此混进 65 个二进制文件。
-- **根因**：截图由 e2e 幂等覆盖写，但渲染噪声（子像素抗锯齿、字体 hinting）让同画面的 PNG 每次字节都不同——不是 UI 变化。
-- **正确写法**：提交前 `git status docs/product/screenshots/`；**只有 UI 真的变了才暂存这些 PNG**，否则 `git restore --staged docs/product/screenshots`（工作区文件留着无妨，它已被 `.gitignore` 之外的仓库跟踪，下次 e2e 再刷新）。
-- **证据**：2026-11-17 全仓格式化验证跑完后，`git diff --stat HEAD~1 HEAD -- docs/product/screenshots` = 65 files changed, **0 insertions**, 全是 `Bin 65897 -> 65816 bytes` 这类字节差。
-
----
-
+- **入口**：[浏览器测试运行说明](../../e2e/README.md)与 `scripts/e2e-chain.mjs` 的参数转发。
 
 ### 10.12 交易卡住态不要提供站内重发
 
@@ -1827,61 +1808,15 @@ git config --get core.hooksPath           # 应输出 .githooks
   用 `import.meta.glob` 自动收录生成模块，不手维护第二份清单；干净检出没有兄弟 anvil 仓时整组 `describe.skipIf`。
 - **证据**：`src/config/abis/conformance.test.ts`（反向验证过：注入过期 selector / 错地址都会红）。
 
-## 11. 未决项、已知缺口与变更记录
+## 11. 自动化门禁的现行边界
 
-本节是这份规范的「诚实尾巴」：**哪些不一致这次修掉了、哪些要 owner 拍板、哪些现状没有门禁保护、哪些是欠下的代码债。**
-读规范时如果发现某条规则"看起来应该被自动拦"，先来这里确认它到底是 [门禁] 还是 [必守]。
-
-### 11.1 本次整理（2026-11-17）修掉的不一致
-
-| 问题 | 处理 |
-| --- | --- |
-| 关键文档没有入口：`AGENTS.md`/`CLAUDE.md`/`.cursorrules` 全不存在，README 只提了 ADR、m0-scope、GLOSSARY 三份，`three-line-verification`/`e2e/README`/`copy-audit`/`m0-ux-spec §4` 在 README 里 0 次提及 | 新增 `AGENTS.md`（入口）+ `CLAUDE.md`/`.github/copilot-instructions.md`/`.cursor/rules/love20.mdc` 三个指针 shim；README 补「开发规范」索引节并把这些文档做成真链接；shim 由 `src/architecture.test.ts` 强制「必须指向 AGENTS.md 且 ≤30 行」，防多处漂移 |
-| README 称中文文案「由测试/ESLint 门禁强制」，但 `eslint.config.js` 没有任何 CJK 规则，唯一实现是 `src/architecture.test.ts` | README 改为只认架构测试，并指到本规范 §3 |
-| 包体数字四处并存（README ~157 kB、ADR-0001 158.9 kB、`check-bundle` 159.2 kB、dev 变体 160.6 kB） | 本规范 §8.4 统一口径：**只承认 `scripts/check-bundle.mjs` 的输出**，并注明变体与提交；其余历史数字视为旧产物记录 |
-| 提交前门禁不存在（无 husky、无 `.githooks/`），所有门禁只在 CI 或"人记得跑"时生效 | 落地 pre-commit（§9.2）：`.githooks/pre-commit` + `scripts/install-hooks.mjs` + `pnpm check`；不引依赖 |
-| 任务书曾把 `src/` 说成「九层」，实际是 8 个层目录（`src/test/` 是测试装配、被门禁排除） | 本规范按 8 层写（§2.1），`src/test/` 单列说明 |
-| `src/*.ts` 根文件不在架构测试的分层扫描范围内（做钩子联调时踩到：把违规文件放在 `src/` 根目录，门禁不报） | 记录为已知限制（§3.11）。根目录目前只有 `main.tsx`/`index.css`/`vite-env.d.ts`，风险低；新增业务文件**不得**放在 `src/` 根 |
-| `docs/product/acceptance/run.mjs` 的 step8 仍在等死组件的旧文案「你参与了销毁活动，获得空投铸造资格」与旧选择器 `aria-labelledby="airdrop-eligibility-title"`（该组件 2026-11-17 已删，现役是 `src/pages/home/airdrop-reminder.tsx`） | 改为现役文案「你有空投资格」与选择器 `home-reminder-airdrop`。这条是「陌生 AI 入职演练」按本规范读完后当场指出的「文档写 A、代码做 B」 |
-
-### 11.2 需要 owner 拍板
-
-| # | 决定 | 现状 | 建议 |
-| --- | --- | --- | --- |
-| D1 | **Prettier 要不要变成门禁** | **已决 2026-11-17：选 A**。一次性全仓格式化（71 个文件，`ledger/` 加入 `.prettierignore`）→ `format:check` 并入 `pnpm check` → CI 加独立步。现状：`pnpm format:check` 全绿，格式是 [门禁] | — |
-| D2 | **e2e 要不要进 CI** | 格式和 ABI 清单来源已在 CI 校验。e2e 在本地用 Anvil 链运行 | 如果 M1 并行开发需要定期回归，考虑在 `main` 增加定时 e2e |
-| D3 | **三线校验端口是否强制钉死** | 规范钉 8566；实际任务里出现过 8569 / 8574（原因未记录） | 建议强制「换端口必须在三线文档 §0 写明本次端口与原因」，避免复现时对不上环境 |
-
-### 11.3 现状记录（[必守] 或干脆没有门禁，别误以为有保护）
-
-| # | 现状 | 影响 |
+| 检查项 | 当前实现 | 维护入口 |
 | --- | --- | --- |
-| S1 | **CJK 门禁只有架构测试**，ESLint 无对应规则 | 只要跑 `pnpm check` 就有效；单跑 `pnpm lint` 拦不住 |
-| S2 | **硬编码颜色没有任何自动门禁**（`ADR-0005` 要求只用语义 token） | 唯一兜底是 `e2e/theme-colors.spec.ts` 的计算样式断言；新页面写死色值大概率漏网 |
-| S3 | **`refetch()` 的 `enabled` 守卫只补在个别 hook**（§5.2 有正例与踩坑记录，`use-member-identity.ts`、`use-member-recipient.ts`），存量调用点没有逐条核对 | 同类 `AbiEncodingLengthMismatchError` 仍可能在其他读模型上复现（见 11.4） |
-| S4 | **测试文件的跨层相对导入无人拦**：ESLint 层规则只匹配 `@/…`，架构测试跳过 `*.test.*` | 测试代码可以越层，属有意放宽，但别把业务逻辑写进测试 |
-| S5 | **`vitest` 把 `VITE_ENV` 写死为 `dev`**（`vitest.config.ts` 的 `define`） | 单测通过不代表 test/prod 变体的地址簿可用；包体只能由构建产物测 |
-| S6 | **`.research/`、`dist-analysis*/` 不入库**，`docs/` 与 `GLOSSARY.md` 被 Prettier 忽略 | 规范文档本身不受格式检查，别在里面跑格式化 |
-| S7 | **e2e 条数口径**：STATUS 记 152（实跑口径），`grep '^\s*test('` 粗数 150（多行声明与条件 skip 造成差异） | 对外只报「实跑条数」，别拿 grep 数当验收数 |
+| 中文界面文案 | 架构测试限制用户可见中文字符串的存放位置；ESLint 本身没有 CJK 检查规则 | `src/architecture.test.ts`、`UI-COPY-STANDARDS.md` |
+| 依赖方向 | ESLint 检查别名导入；架构测试补充检查相对路径 | `eslint.config.js`、`src/architecture.test.ts` |
+| 链上数值页面 | 理论计算、合约线脚本和浏览器断言共同验收 | `docs/product/three-line-verification.md` |
+| e2e | GitHub Actions 的 `check` 工作流不运行浏览器套件；需按改动范围在本地运行对应 Playwright spec | `e2e/README.md`、`.github/workflows/deploy.yml` |
+| 截图 | 仅在本地用于排查，Git 忽略 | `.gitignore`、`e2e/README.md` |
+| 部署报告 | 当前链上的部署与验证事实以部署清单和构建产物为准；单次运行日志不构成长期回归证据 | `src/config/abis/manifest.json`、`scripts/check-abis.mjs` |
 
-### 11.4 欠下的债（本次不做，登记在案）
-
-| # | 债 | 来源 |
-| --- | --- | --- |
-| B1 | `three-line/swap-fee.md` 的交付物不齐：`scripts/verify/` 只有 airdrop/approvals/batch-transfer/liquidity/transfer 五个脚本，`e2e/` 没有 `swap-numbers.spec.ts` | 三线规范要求四件套，兑换页费率这条没闭环 |
-| B2 | `three-line/theme.md` 是「配色三线」（对比度计算），严格说不属于「读写链上数值」的三线校验 | 两份规范的从属关系需要统一，避免以后有人拿配色三线当数值三线 |
-| B3 | `refetch()` 存量调用点的 `enabled` 复检（疑似同类缺陷，例如流动性读取） | §5.2、§10.1 |
-| B4 | `dist-analysis/`、`dist-analysis2/` 全仓零引用，来源不明 | 是否删除待定（`.gitignore` 已忽略 `dist-*/`） |
-| B5 | e2e 用例数需要用一次全量实跑与 STATUS 对齐（见 S7） | §7.1 |
-| B6 | GitHub Pages 卡在 `in progress deployment` 时的处置步骤无仓内依据（只知道 `concurrency.group: pages` + `cancel-in-progress: false` 会让前一次阻塞后一次） | §9.5 |
-
-### 11.5 变更记录
-
-| 日期 | 变更 | 决策 |
-| --- | --- | --- |
-| 2026-11-17 | 首版：新增入口 `AGENTS.md` + 3 个指针 shim + 本规范（11 章）+ `pnpm check` + pre-commit 钩子 + README 文档索引 | owner 选 A 档（完整规范 + 轻量 pre-commit） |
-| 2026-11-17 | **D1 执行**：`ledger/` 加入 `.prettierignore`；全仓一次性格式化（71 文件 / 522+ 556- 行，纯换行与缩进）；`format:check` 并入 `pnpm check` 与 CI `check` job；`pnpm format:check` 从 118 文件失败变为全绿 | owner 选 A（一次性付清 + 纳入门禁） |
-| 2026-11-19 | 新增 §4.5.1 数字显示规范：小数位按数量级自适应（按显示值整数部分的绝对值：小于 1 → 6 位 / 1–999 → 4 位 / 1e3–1e6 → 2 位 / 大于等于 1e6 → 0 位，千分位 + 截断；百分比固定 2 位；未知「—」；非零被截断成 0 用 `< 最小可见单位`）。`formatTokenAmount` 默认改用 `fractionDigitsForMagnitude`；显式位数只保留价格（6 位）与输入框无损原文两个已登记例外 | owner 2026-11-19 拍板 |
-| 2026-11-22 | 新增 §4.9「空态不给肯定结论」：输入/价格未就绪时结论行、错误行、授权行都不渲染；口诀「这句话在用户什么都没填时是否仍然成立」；§4.8 检查清单同步 +1 条。来源是 2026-11-21 全站走查抓到的 3 处同源缺陷（铸造「已授权」、流动性「不需要授权」、质押「两侧都要大于 0」）。同一轮 mUX §1.4（错网络保留社区名 chip）与 §1.6（钱包弹层不再有合约地址入口，统一走 `/about`）回写 | owner 2026-11-21 走查后拍板 |
-| 2026-12-07 | 新增 §4.5.2「数字一律千分位」：全站所有展示数字（金额 / 比例 / 倍数 / 层数 / 条数 / 页数 / 票数 / 字节数 / 轮次 / 阶段）默认每三位一个逗号，**输入框示例数字同样分组**；标识编号（身份 / 提案 / 验证人编号）保持原值。输入侧接受千分位（`stripGroupingSeparators`），`formatCount` 成为计数类唯一出口，`formatPhase` 由「不分组」改为分组。`§4.10` 换算口径同步 | owner 2026-12-07 拍板（全局规范） |
-| 2026-11-19 | 新增 §4.7「同一内容不在同一页面出现两次」（原 §4.7 检查清单改为 §4.8；`4-6` 铁律新增）：状态只在摘要卡出现一次、动作区不重复；页面级帮助 / 提示除外 | owner 2026-11-19 拍板（取消质押页重复状态） |
+规范中按文件和符号说明实现约束。需要更新一条规则时，同时核对对应配置或测试，避免本文件成为独立于实现的第二份事实来源。

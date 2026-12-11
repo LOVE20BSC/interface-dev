@@ -36,7 +36,7 @@
  *     `round <= unlockRequestPhase + promisedWaitingPhases`, and the
  *     `canWithdraw` view mirrors that with a strictly-greater comparison.
  *   - `phasesToMinutes` — a wall-clock hint only. A Phase counts blocks, and
- *     `sync()` may change the block length (CI-008), so the caller passes the
+ *     `sync()` may change the configured block length, so the caller passes the
  *     observed `secondsPerPhase`; the page always renders this as an estimate.
  *
  * Conventions the callers rely on:

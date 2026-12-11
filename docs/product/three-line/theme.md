@@ -1,19 +1,15 @@
-# 应用·主题 配色三线校验（理论线 → 浏览器线 → 截图像素线）
+# 应用·主题配色校验（WCAG 理论值 → 浏览器计算样式）
 
-> **2026-11-19 品牌主色统一后的复跑状态**：线二 `e2e/theme-colors.spec.ts` 3/3 passed（浅色 token 断言已改为 `#fcd535 / #856500 / #fef8dd / #181a20`）；线三 `theme-*.png` 已随该次全量 e2e 重拍（浅色品牌像素抽样由 lead 后续回填；对比度数值见 §1.2）。
-
-> 任务：`ledger/worklog/202611/13-2104-ca4f-应用-主题-浅色-深色-深色仿币安配色.md`「三线校验」；
-> 浅色取值整改：`ledger/worklog/202611/14-0136-7667-主题-浅色层次与对比度整改.md`（owner 2026-11-14：「浅色主题下，很多页面感觉有点不太清楚」）。
-> 主题页没有链上数值，按同一精神做**配色三线**：线一是 WCAG 公式纯手算（先于截图完成），线二在浏览器里 `getComputedStyle` 读真实 token 并重算，线三从截图取样像素值与理论色值比对。三线必须完全相等。
+> 本文从当前浅色、深色主题 token 推导 WCAG 对比度，并用浏览器计算样式和自动化断言复核。截图由本地调试脚本按需生成，不作为版本化验收证据。
 
 ## §0 环境与方法
 
 | 项 | 值 |
 | --- | --- |
 | 代码 | `src/index.css`（`@theme` 浅色 + `[data-theme='dark']` 深色）、`src/shared/lib/theme.ts`、`index.html` 引导脚本 |
-| 理论线 | Python 3 + 纯 WCAG 公式（§5 附录可复现），2026-11-14 05:27 完成；浅色整改的 §1.1.1 / §1.2 / §1.3 于 2026-11-14 10:01 重算，**早于任何实现与截图**；2026-11-19 品牌主色统一后，§1.1 的 brand 四值换成新 token，§1.2 的 brand 相关行按 §0 公式重算（见下），线二（§2）与线三（§3）**待复跑回填** |
+| 理论线 | Python 3 + 纯 WCAG 公式（§5 附录可复现）；当前 token 值如下表 |
 | 浏览器线 | `node scripts/theme-screenshots.mjs`，Vite dev server `http://127.0.0.1:5175`（不产 dist），Chromium headless；`getComputedStyle(document.documentElement).getPropertyValue('--color-*')` + `document.body` 计算色；结果写 `THEME_REPORT_PATH`（默认 `/tmp/theme-line2.json`） |
-| 截图像素线 | 同一脚本输出 PNG（`docs/product/screenshots/theme-*`），Pillow 9.4.0 取像素；坐标见 §3 |
+| 截图像素线 | 同一脚本输出浏览器计算样式与 WCAG 比值，结果写入 `/tmp/theme-line2.json` |
 | e2e 断言 | `e2e/theme-colors.spec.ts`：逐 token 断言 `getComputedStyle` 值 = 本文件 §1 理论值，并断言 `data-theme` / `.dark` / `color-scheme` / `meta[name=theme-color]` / 刷新后仍生效 |
 | 视口 | 390×844（deviceScaleFactor 1）、1280×800 |
 | 人工链 | 截图脚本对 `http://127.0.0.1:8545` 的请求一律 abort，全程 0 请求；本任务不写任何链 |
@@ -24,7 +20,7 @@
 - 对比度 `(L_light + 0.05) / (L_dark + 0.05)`（L_light 为较亮一方）；
 - 判定：正文/按钮/链接文字 ≥ **4.5:1**，次要文字与非文字指示（焦点环、图标）≥ **3:1**。
 
-## §1 理论线（公式 + 手算，先于实现与截图）
+## §1 当前主题 token 与理论对比度
 
 ### 1.1 两套 token 理论值
 
@@ -50,7 +46,7 @@
 | `--color-success` | `#047857` | `#0ecb81` |
 | `--color-success-soft` | `#d1fae5` | `#123027` |
 
-owner 指定的深色值全部原样保留：canvas `#0B0E11`、卡片 `#1E2329`、抬升/悬停 `#2B3139`、弱分隔 `#2B3139`、强分隔 `#474D57`、正文 `#EAECEF`、次要 `#848E9C`、品牌黄 `#FCD535`（其上文字 `#181A20`）、成功/涨 `#0ECB81`、危险/跌 `#F6465D`。**2026-11-19 品牌主色统一（owner）**：浅色不再用蓝，浅色 / 深色共用品牌黄 `#fcd535`；浅色下文字链接 / 边框 / focus ring 改用深金 `#856500`（on 画布 4.80:1、on 白卡 5.44:1、on `brand-soft` 5.10:1），`brand` 只作填充、其上文字 `#181a20`（12.18:1），`brand-soft` 改为 `#fef8dd`。深色 token 一个都没动。`--color-elevated-hover` 在深色与 `elevated` 同值（规范给的是「抬升/悬停 #2B3139」）；`--color-danger-strong` 是新增缺口 token，因为 `#f6465d` 作正文色压 `#1e2329` 只有 4.48:1（详见 §5）。
+深色主题使用以下语义值：canvas `#0B0E11`、卡片 `#1E2329`、抬升/悬停 `#2B3139`、弱分隔 `#2B3139`、强分隔 `#474D57`、正文 `#EAECEF`、次要 `#848E9C`、品牌黄 `#FCD535`（其上文字 `#181A20`）、成功/涨 `#0ECB81`、危险/跌 `#F6465D`。浅色品牌值使用黄色主色：浅色不再用蓝，浅色 / 深色共用品牌黄 `#fcd535`；浅色下文字链接 / 边框 / focus ring 改用深金 `#856500`（on 画布 4.80:1、on 白卡 5.44:1、on `brand-soft` 5.10:1），`brand` 只作填充、其上文字 `#181a20`（12.18:1），`brand-soft` 改为 `#fef8dd`。深色 token 一个都没动。`--color-elevated-hover` 在深色与 `elevated` 同值（规范给的是「抬升/悬停 #2B3139」）；`--color-danger-strong` 是新增缺口 token，因为 `#f6465d` 作正文色压 `#1e2329` 只有 4.48:1（详见 §5）。
 
 #### 1.1.1 浅色改前 → 改后（为什么动这 6 个）
 
@@ -95,7 +91,7 @@ owner 指定的深色值全部原样保留：canvas `#0B0E11`、卡片 `#1E2329`
 
 ### 1.3 面与线层次（相邻面分离度，设计事实）
 
-WCAG 不要求「相邻表面」达到 3:1（3:1 只约束焦点环/图标等状态指示）；但 owner 的「不清楚」主要来自这些分隔度。整改把三件事一起调（画布/卡片/线），任何单独一项都不足以让卡片「浮起来」。
+WCAG 不要求「相邻表面」达到 3:1（3:1 只约束焦点环/图标等状态指示）；但 相邻面分离度由画布、卡片和分隔线共同提供。
 
 | 层次对 | 浅色改前 | 浅色改后 | 说明 |
 | --- | --- | --- | --- |
@@ -118,118 +114,47 @@ WCAG 不要求「相邻表面」达到 3:1（3:1 只约束焦点环/图标等状
 
 禁用态按 WCAG 1.4.3 属豁免项，但 1.8:1 的白字蓝底在浅色下确实「看不清」，所以按可读性一并整改；深色禁用色阶（`elevated` + `muted`）来自现有深色 token，不改取值。
 
-焦点环：现在统一用 `brand-strong`——浅色深金 `#856500` 压 `surface` 5.44:1、压 `background` 4.80:1；深色 `#fcd535` 压 `surface` 11.08:1、压 `background` 13.55:1（两套都 ≥3:1）。原 `ring-brand/40` 在浅色下只有约 2.1:1，2026-11-14 已统一改为实色焦点环；2026-11-19 品牌主色统一后又从蓝色换成深金。
+焦点环使用 `brand-strong`——浅色深金 `#856500` 压 `surface` 5.44:1、压 `background` 4.80:1；深色 `#fcd535` 压 `surface` 11.08:1、压 `background` 13.55:1（两套都 ≥3:1）。原 `ring-brand/40` 在浅色下只有约 2.1:1，2026-11-14 已统一改为实色焦点环；2026-11-19 品牌主色统一后又从蓝色换成深金。
 
-## §2 浏览器线（`getComputedStyle` 真实值）
+## §2 浏览器计算样式
+
+在本地启动开发服务器后运行检查脚本。脚本读取主题切换页的 CSS 自定义属性、`color-scheme`、`data-theme`、`meta[name="theme-color"]` 和 body 前景/背景色，独立重算 WCAG 对比度。输出写至 `THEME_REPORT_PATH`，默认 `/tmp/theme-line2.json`。脚本还会在忽略目录生成本地调试截图。
 
 ```bash
-export PATH=/Users/BigPolarBear/.nvm/versions/node/v24.12.0/bin:$HOME/Library/pnpm/bin:$PATH
-pnpm dev --port 5175 &          # Vite dev server，不产 dist
-node scripts/theme-screenshots.mjs   # 本次整改用 5176：THEME_BASE_URL=http://127.0.0.1:5176
+pnpm dev --port 5175
+# 另一个终端
+node scripts/theme-screenshots.mjs
 ```
 
-脚本对每个主题先 `localStorage.setItem('love20:theme', theme)` 再加载 `/theme`，读回：
+浏览器检查的逐 token 断言和主题持久化用例见 [`e2e/theme-colors.spec.ts`](../../../e2e/theme-colors.spec.ts)。该套件共三个用例，覆盖默认深色、存储的深色主题和页面切换后的持久化。比较 DOM 读取的当前 token 与 §1 表格，任一差异或正文对比度低于 WCAG AA 即失败。
 
-| 断言 | 浅色 | 深色 |
+- 预期 `data-theme` 与 `color-scheme` 均与主题相同。深色主题须包含 `.dark` class，浅色不包含。
+- `background`、`surface`、正文色和主题色元数据须与当前 token 一致。
+- 文本对比度按 §1 的正文/次要文字门槛校验，程序输出逐 token 差异及失败项。
+
+## §3 验收范围
+
+浏览器脚本与 `e2e/theme-colors.spec.ts` 检查当前主题 token 和 WCAG 对比度。逐像素截图结果不作为自动化门禁或长期证据。
+
+## §4 当前验收要求
+
+| 条目 | 来源 | 通过条件 |
 | --- | --- | --- |
-| `documentElement.dataset.theme` | `light` | `dark` |
-| `.dark` class | false | true |
-| `color-scheme`（计算值） | `light` | `dark` |
-| `meta[name=theme-color]` | `#edf1f7` | `#0b0e11` |
-| `body` 计算 `background-color` | `rgb(237, 241, 247)` = `#edf1f7` | `rgb(11, 14, 17)` = `#0b0e11` |
-| `body` 计算 `color` | `rgb(15, 23, 42)` = `#0f172a` | `rgb(234, 236, 239)` = `#eaecef` |
-| 19 个 `--color-*` token 与 §1.1 逐项比对 | 0 处不一致（2026-11-14 版；**2026-11-19 品牌 token 改值后待复跑**） | 0 处不一致 |
+| 浅色、深色 token | `src/index.css` 与浏览器计算样式 | 每个 `--color-*` 值与表格逐项一致 |
+| 主题语义 | `theme-colors.spec.ts` | `data-theme`、`.dark`、`color-scheme` 和 `theme-color` 与当前主题相符 |
+| 文本可读性 | WCAG 2.1 对比度公式 | 正文和主要操作文字至少 4.5:1，次要文字按 §1 标记的语义门槛验收 |
+| 主题持久化 | `e2e/theme-colors.spec.ts` | 切换主题并刷新后保留选择 |
 
-浏览器线复算出的 16 组对比度与 §1.2 **逐项相等**（差值 0.00；浅色 muted/background 5.31、muted/elevated 5.54、muted/surface 6.02 与理论一致）。`e2e/theme-colors.spec.ts` 把「计算样式 = 理论色值」固化成断言（3 个用例：默认深色（owner 2026-11-19 改，原为默认浅色）、持久化深色、页面切换 + 刷新）。**2026-11-19 品牌主色统一后，本节（线二）与 §3（线三）的 brand 相关读数需要重跑 `/tmp/theme-line2.json` 与重拍截图后回填；上表与下一节保留的是 2026-11-14 蓝色品牌版读数。**
+## §5 主题设计规则
 
-## §3 截图像素线（取样像素 = 理论色值）
+1. 深色 `elevated` 与 `elevated-hover` 同值 `#2b3139`，交互状态变化由页面结构和其它状态样式表达。
+2. 深色 `danger` 用于填充和边框。正文危险文字使用 `--color-danger-strong`，避免 `#f6465d` 对 `surface` 的对比度低于 4.5:1。
+3. 焦点环使用不透明 `brand-strong`，达到至少 3:1 的非文字状态指示要求。
+4. 浅色相邻面分离度是设计值，不是 WCAG 门槛。WCAG 不要求卡片与画布达到 3:1。
+5. 按钮禁用态用 `bg-elevated`、`text-muted` 和无阴影表现。少量功能级禁用控件仍使用 `disabled:opacity-50/60`，后续可并入统一禁用色阶。
+6. 占位符使用全不透明 `text-muted`，不采用降低透明度的文字。
 
-截图：`docs/product/screenshots/theme-{light,dark}-{home,apps,theme}-{mobile,desktop}.png`（12 张，390×844 / 1280×800）。取样工具 Pillow 9.4.0，坐标为 PNG 像素坐标（左上角为原点）。
-
-> 2026-11-19 品牌主色统一后，浅色品牌相关取样需要重拍（旧截图仍是蓝色品牌）；下表浅色品牌行的「截图取样 / 偏差」标为待重拍 / 待复跑，由 lead 回填。深色行与画布/卡片/正文行不受影响。
-
-| 主题 | 截图与取样位置 | 理论色 | 截图取样 | 偏差 |
-| --- | --- | --- | --- | --- |
-| 浅色 | `theme-light-home-mobile.png` (200,600) 画布 | `#edf1f7` | `#edf1f7` | 0 |
-| 浅色 | `theme-light-home-mobile.png` (200,150) 卡片 | `#ffffff` | `#ffffff` | 0 |
-| 浅色 | `theme-light-home-mobile.png` (60,242) 实心按钮底 | `#fcd535` | 待重拍 | 待复跑 |
-| 浅色 | `theme-light-home-mobile.png` 文本区 (16,295)–(80,340) 最深像素 | `#0f172a` | `#0f172a` | 0 |
-| 浅色 | `theme-light-apps-desktop.png` (485,150) 图标底 | `#fef8dd` | 待重拍 | 待复跑 |
-| 浅色 | `theme-light-apps-desktop.png` (700,150) 目录行底 | `#ffffff` | `#ffffff` | 0 |
-| 浅色 | `theme-light-theme-mobile.png` (32,201) 选中卡描边 | `#856500` | 待重拍 | 待复跑 |
-| 深色 | `theme-dark-home-mobile.png` (200,600) 画布 | `#0b0e11` | `#0b0e11` | 0 |
-| 深色 | `theme-dark-home-mobile.png` (200,150) 卡片 | `#1e2329` | `#1e2329` | 0 |
-| 深色 | `theme-dark-home-mobile.png` (60,242) 实心按钮底 | `#fcd535` | `#fcd535` | 0 |
-| 深色 | `theme-dark-home-mobile.png` 文本区 (16,295)–(80,340) 最亮像素 | `#eaecef` | `#eaecef` | 0 |
-| 深色 | `theme-dark-apps-desktop.png` (485,150) 图标底 | `#3a331a` | `#3a331a` | 0 |
-| 深色 | `theme-dark-apps-desktop.png` (700,150) 目录行底 | `#1e2329` | `#1e2329` | 0 |
-| 深色 | `theme-dark-theme-mobile.png` (217,201) 选中卡描边 | `#fcd535` | `#fcd535` | 0 |
-
-**半透明复合色**（桌面侧栏 `bg-surface/90`，验证 alpha 合成而不是直接取 token）：
-
-| 主题 | 公式 | 理论复合值 | `theme-*-apps-desktop.png` (200,600) 取样 | 偏差 |
-| --- | --- | --- | --- | --- |
-| 浅色 | 0.9·`#ffffff` + 0.1·`#edf1f7` | `rgb(253.2, 253.6, 254.2)` → `#fdfefe` | `#fdfdfe` | 绿/蓝通道 1/255（backdrop-blur 采样），肉眼不可辨 |
-| 深色 | 0.9·`#1e2329` + 0.1·`#0b0e11` | `rgb(28.1, 32.9, 38.6)` → `#1c2127` | `#1c2127` | 0 |
-
-## §4 三线对照表
-
-token 级（理论 = 浏览器 = 截图）：
-
-| 用例 | 理论值（§1.1） | 浏览器值（§2） | 截图取样（§3） | 结论 |
-| --- | --- | --- | --- | --- |
-| 浅色画布 | `#edf1f7` | `#edf1f7` | `#edf1f7` | ✅ |
-| 浅色卡片 | `#ffffff` | `#ffffff` | `#ffffff` | ✅ |
-| 浅色正文 | `#0f172a` | `#0f172a` | `#0f172a`（文本像素） | ✅ |
-| 浅色品牌填充 | `#fcd535` | 待复跑 | 待重拍 | 待复跑 |
-| 浅色品牌浅底 | `#fef8dd` | 待复跑 | 待重拍 | 待复跑 |
-| 浅色品牌文字 / 描边（`brand-strong`） | `#856500` | 待复跑 | 待重拍 | 待复跑 |
-| 深色画布 | `#0b0e11` | `#0b0e11` | `#0b0e11` | ✅ |
-| 深色卡片 | `#1e2329` | `#1e2329` | `#1e2329` | ✅ |
-| 深色正文 | `#eaecef` | `#eaecef` | `#eaecef`（文本像素） | ✅ |
-| 深色品牌填充 | `#fcd535` | `#fcd535` | `#fcd535` | ✅ |
-| 深色品牌浅底 | `#3a331a` | `#3a331a` | `#3a331a` | ✅ |
-| 深色侧栏复合面 | `#1c2127` | `#1c2127`（token 计算） | `#1c2127` | ✅ |
-| 浅色侧栏复合面 | `#fdfefe` | `#fdfdfe`（见 §3 说明） | `#fdfdfe` | ✅（±1/255 采样误差） |
-
-对比度级（线一 = 线二；线三抽查的 token 与理论完全相等，同一组前景/背景的比值必然相等）：
-
-| 用例 | 理论比值 | 浏览器重算 | 结论 |
-| --- | --- | --- | --- |
-| foreground / background （正文） | 浅 15.75 · 深 16.35 | 浅 15.75 · 深 16.35 | ✅ |
-| foreground / surface （正文） | 浅 17.85 · 深 13.36 | 浅 17.85 · 深 13.36 | ✅ |
-| foreground / elevated （正文） | 浅 16.45 · 深 11.08 | 浅 16.45 · 深 11.08 | ✅ |
-| foreground / elevated-hover （正文） | 浅 14.88 · 深 11.08 | 浅 14.88 · 深 11.08 | ✅ |
-| brand-strong / background （正文） | 浅 4.80 · 深 13.55 | 待复跑 | 待复跑 |
-| brand-strong / surface （正文） | 浅 5.44 · 深 11.08 | 待复跑 | 待复跑 |
-| brand-strong / brand-soft （正文） | 浅 5.10 · 深 8.82 | 待复跑 | 待复跑 |
-| on-brand / brand （正文） | 浅 12.18 · 深 12.18 | 待复跑 | 待复跑 |
-| on-brand / danger （正文） | 浅 4.83 · 深 4.93 | 浅 4.83 · 深 4.93 | ✅ |
-| danger-strong / surface （正文） | 浅 6.47 · 深 5.75 | 浅 6.47 · 深 5.75 | ✅ |
-| danger-strong / danger-soft （正文） | 浅 5.30 · 深 5.49 | 浅 5.30 · 深 5.49 | ✅ |
-| warning / warning-soft （正文） | 浅 4.51 · 深 7.08 | 浅 4.51 · 深 7.08 | ✅ |
-| success / success-soft （正文） | 浅 4.84 · 深 6.68 | 浅 4.84 · 深 6.68 | ✅ |
-| muted / background （次要） | 浅 5.31 · 深 5.83 | 浅 5.31 · 深 5.83 | ✅ |
-| muted / surface （次要） | 浅 6.02 · 深 4.77 | 浅 6.02 · 深 4.77 | ✅ |
-| muted / elevated （次要） | 浅 5.54 · 深 3.95 | 浅 5.54 · 深 3.95 | ✅ |
-| muted / elevated-hover （次要） | 浅 5.01 · 深 3.95 | 浅 5.01 · 深 3.95 | ✅ |
-| brand-strong / surface （次要 / 非文字） | 浅 5.44 · 深 11.08 | 待复跑 | 待复跑 |
-
-**2026-11-14 版结论：三线一致，全部 ✅。** 理论线（WCAG 公式手算）→ 浏览器线（`getComputedStyle` 重算）→ 截图像素线（PNG 取样）没有一处数值不一致；未达标项 0 个。**2026-11-19 品牌主色统一后**：品牌相关行（token 级与对比度级）的理论值已按新 token 重算并满足 AA，线二 `getComputedStyle` 复算与线三重拍取样**待复跑回填**；非品牌行结论不变。
-
-## §5 已知取舍与遗留
-
-1. **深色 `elevated` 与 `elevated-hover` 同值 `#2b3139`**：owner 的语义是「抬升/悬停 #2B3139」，悬停反馈靠「卡片 → 抬升面」这一档；已经处于抬升面上的次级按钮（转让抽屉地址后缀、代币选择「加载更多」）悬停不再变亮。若要更亮一档，需要 owner 追加 `--color-elevated-pressed`（如 `#363d47`），本任务不擅自偏离配色规范。
-2. **深色 `danger` 只作填充/边框**：`#f6465d` 作正文色压 `surface` 4.48:1（差 0.02）。危险文字统一改用 `--color-danger-strong`（浅 `#b91c1c` / 深 `#ff6b7a`）；若 owner 要求危险文字也用 `#F6465D`，需把 surface 调亮或放宽该单点，得 owner 定。
-3. **焦点环由 `ring-brand/40` 改为实色 `brand-strong`**：浅色 40% 透明度环对白底约 2.1:1，不满足非文字 3:1；2026-11-19 品牌色统一后浅色用深金 `#856500`（压白卡 5.44:1、压画布 4.80:1），深色用 `#fcd535`（压卡片 11.08:1、压画布 13.55:1）。
-4. **截图是「未连接钱包」状态**：截图脚本不注入钱包、且对 8545 一律 abort（本任务不碰人工链），首页显示连接入口卡；配色与暗色适配不受影响。
-5. 浅色侧栏 `bg-surface/90` 的截图取样比理论多 1/255（绿/蓝通道），来自 `backdrop-blur` 与 PNG 量化，不是 token 偏差。
-6. **浅色相邻面分离度（1.13:1 等）是设计值，不是 WCAG 门槛**：WCAG 不要求卡片与画布的对比度，1.3 的线与 `shadow-soft` 的 1px 接触阴影一起承担「卡片浮起来」。若 owner 仍觉得浅色画布太浅，可再把 `background` 下压到 `#e9eef6`（卡片/画布 1.17:1），需同步改 §1.1 表并重跑三线。
-7. **禁用态是跨主题的样式改动**：`buttonStyles` 的禁用表现从「整控件 `opacity-60`」改为「`bg-elevated` + `text-muted` + 无阴影」，深色 token 未动，但深色实心禁用按钮从「半透明品牌黄」变成「抬升灰」。好处是浅色 1.80→5.54、深色 2.82→3.95；若 owner 要求深色保留黄色淡出，需要新增 `--color-disabled-*` token 并重跑三线。
-8. **占位符统一为 `text-muted` 全不透明**：从 alpha（1.7–2.7:1）改到 5.31–6.02（深 4.77–5.83），满足 1.4.3；代价是占位符比原设计「重」，与输入值（`foreground` 15.75:1）仍有明显差距。若要更轻，建议新增 `--color-placeholder` token（取 3:1 档）而不是回退 alpha。
-9. **少量功能级禁用控件仍是 `disabled:opacity-50/60`**（分页箭头、代币「全部」、币种切换、抽屉地址后缀等 11 处，非 `Button` 组件）：禁用态 WCAG 豁免，本次未逐一改写；如要完全统一，可后续迁移到同一禁用色阶。
-
-## 附录：线一可复现命令（不读页面、不读截图）
+## 附录：WCAG 对比度复算命令
 
 ```bash
 python3 - <<'PY'

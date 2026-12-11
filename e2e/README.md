@@ -125,7 +125,7 @@ the object destructuring pattern`），而 `tsc` / `eslint` / 单测全绿、发
    统一注入 `VITE_TX_DEADLINE_MS=4000`（与 `scripts/e2e-chain.mjs` 同值），所以
    `pnpm e2e` 和直接 `playwright test` 两个入口都会真跑它们（W-IF-07）。
 
-不隔离的东西：浏览器 local storage（每个测试有独立 context）、`docs/product/screenshots/` 里的截图文件、构建产物、**挖矿模式**（靠上面的约定恢复，不靠快照）。截图是幂等覆盖写，不会跨运行累积。
+不隔离的东西：浏览器 local storage（每个测试有独立 context）、`docs/product/screenshots/` 里的本地截图、构建产物、**挖矿模式**（靠上面的约定恢复，不靠快照）。截图是幂等覆盖写，不会跨运行累积。`.local/` 已被 Git 忽略。
 
 ## 同一时刻只跑一个 e2e 进程（文件锁）
 
@@ -152,6 +152,6 @@ the object destructuring pattern`），而 `tsc` / `eslint` / 单测全绿、发
 
 ## 产物
 
-失败时 trace 在 `test-results/`；通过的用例会把 390×844 截图写进 `docs/product/screenshots/`（可用作验收证据）。
+失败时 trace 在 `test-results/`；需要人工查看时，用例会把 390×844 截图写进 `docs/product/screenshots/`（该目录由 `.gitignore` 排除）。可重复运行的 Playwright 断言作为版本化回归证据。
 
-空投的独立理论、合约线与前端线见 [空投三线校验](../docs/product/three-line/airdrop.md)：`scripts/verify/airdrop-contract.mjs` 与 `e2e/airdrop-numbers.spec.ts` 各覆盖 8 例，使用专用 8566 链；包括非整数金额、轮次/余额边界、重复铸造、真实失败回滚及本地快照零 Pages 请求，并保存浅深主题的手机/桌面截图。
+空投的独立理论、合约线与前端线见 [空投三线校验](../docs/product/three-line/airdrop.md)：`scripts/verify/airdrop-contract.mjs` 与 `e2e/airdrop-numbers.spec.ts` 各覆盖 8 例，使用专用 8566 链；包括非整数金额、轮次/余额边界、重复铸造、真实失败回滚及本地快照零 Pages 请求。浏览器图片只作为本地排查产物。

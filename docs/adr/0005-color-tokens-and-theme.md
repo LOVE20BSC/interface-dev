@@ -1,7 +1,7 @@
 # ADR-0005：语义颜色 token 与浅色 / 深色主题
 
 - 状态：已接受（2026-11-14）
-- 关联任务：`ledger/worklog/202611/13-2104-ca4f-应用-主题-浅色-深色-深色仿币安配色.md`
+- 关联任务：
 - 关联文档：[m0-ux-spec](../product/m0-ux-spec.md) §3.9、[配色三线校验](../product/three-line/theme.md)
 
 ## 背景
@@ -28,7 +28,7 @@
 | `danger` / `danger-strong` / `danger-soft` | 危险填充 / 文字 / 浅底 | `#dc2626` / `#b91c1c` / `#fee2e2` | `#f6465d` / `#ff6b7a` / `#3a1e24` |
 | `warning` / `warning-soft` | 警示 | `#b45309` / `#fef3c7` | `#f0b90b` / `#3a3212` |
 | `success` / `success-soft` | 成功/涨 | `#047857` / `#d1fae5` | `#0ecb81` / `#123027` |
-| `overlay` | sheet/弹层遮罩 | `rgb(15 23 42 / .45)` | `rgb(0 0 0 / .62)` |
+| `overlay` | sheet/弹层遮罩 | `rgb(15 23 42 /.45)` | `rgb(0 0 0 /.62)` |
 
 `danger-strong` 是必要缺口：`#f6465d` 作正文色压 `surface` 只有 4.48:1（差 0.02），所以危险**文字**统一用 `#ff6b7a`（5.75:1），`danger` 只作填充/边框。
 

@@ -77,7 +77,8 @@ function successBool(result: { status: string; result?: unknown } | undefined): 
  * never polled.
  *
  * The round gate reads the same Phase the distributor uses and turns the block
- * distance into 「约 X 分钟」 (never an absolute timestamp, CI-008).
+ * distance into 「约 X 分钟」. Phase length can change, so never render an
+ * absolute timestamp.
  */
 export function useAirdropClaim(): AirdropClaimState {
   const { address: account } = useAccount();

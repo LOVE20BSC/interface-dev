@@ -4,7 +4,7 @@ import { claimedAmountView } from './claimed-amount-view';
 
 /**
  * S6 branch is chain-free: the amount is injected, so the "no amount available"
- * path (test/prod until CI-014 ships) is tested without a node.
+ * path (when no readable amount is configured) is tested without a node.
  */
 describe('claimedAmountView', () => {
   it('renders 「已铸造 {X} LOVE20」 when the adapter returned a real amount', () => {

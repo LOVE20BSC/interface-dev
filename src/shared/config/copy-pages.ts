@@ -334,7 +334,7 @@ export const copy = {
       title: '已铸造',
       /** S6 with a real on-chain amount: 「已铸造 {X} LOVE20」 (spec §3.4). */
       amountLine: (amount: string, symbol: string) => `已铸造 ${amount} ${symbol}`,
-      /** S6 without a readable amount (no CI-014 view): never invent one. */
+      /** S6 without a readable amount: never invent one. */
       unknownBody: '这次空投已经铸造过，暂时读不到具体金额。',
       unknownBodyExplorer: '这次空投已经铸造过。金额可以在区块浏览器里查看。',
       hashLabel: '交易哈希',

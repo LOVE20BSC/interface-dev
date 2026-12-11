@@ -1,11 +1,6 @@
 # 应用·兑换 手续费率三线校验（理论线 → 合约线 → 前端线）
 
-> 任务：`ledger/worklog/202611/14-0136-08df-兑换-手续费率从-stake-读取并取消再兑换一次.md`「三线校验补一条」；规范：`docs/product/three-line-verification.md`。
->
-> **理论线先于实现完成**：本文 §0/§1 写于 2026-11-14 11:01（CST），代码基线 `ea35318`，早于 `src/features/swap-token/lib/swap-fee.ts`、`model/use-swap-fee.ts`、`swap-info.tsx` 的改动。实现、`e2e/swap.spec.ts` 的新断言都按本文件写，不反向修改理论值。
->
-> 三条线相互独立：§1 只用「部署的费率参数 + 1e18 定点换算规则」手算；§2 只用 `cast` 直接打链读两个 getter；§3 只读页面渲染出来的文字。
-
+> 本文说明页面如何从合约费率参数计算兑换手续费。理论值用整数定点运算推导，链上和浏览器断言分别运行。
 ## §0 环境与初始状态
 
 | 项 | 值 |
@@ -27,14 +22,6 @@
 - 读不到（地址簿没有 `stake`、getter revert、RPC 失败、参数违反合约不变量）→ 只写中性文案「以链上费率为准」，**不显示任何数字、不用默认 0.3% 兜底**。
 - 原生币 ↔ 包装原生币（1:1 包装/解包）不经过交易对，该行写「无手续费（1:1 包装/解包）」，与费率无关。
 
-### §0.1 关于台账里「swap 费率 = 1e18 − lp − proto」的核对
-
-台账与任务描述写的是「`1e18` 定点，swap 费率 = `1e18 − lp − proto`」。按合约与部署参数逐项核对后，本文件把两个 ratio 当作**手续费占成交额的比例**，因此：
-
-- `1e18 − lp − proto = 997000000000000000` 是**参与兑换的净比例**（本地 = 99.7%），不是费率；
-- 费率 = `lp + proto` = `3000000000000000` = **0.30%**。
-
-证据（均可复核）：`../anvil/params/anvil31337_dev/core.params:85` 注释 `0.30%, all of it to LPs`；`core/src/Stake.sol:157-163` 用 `lp > proto`、`lp + proto < 1e18` 防的是「费率把成交额吃光」；`../anvil/script/DeployLocal.s.sol:719-724` 注释说这套档案是「pair `_mintFee` 的协议占比 = `proto/(lp+proto)`」，pair 本身（`dex/lib/v2-core/contracts/UniswapV2Pair.sol:180`）硬编码 0.3%。若把 `1e18 − lp − proto` 当费率，页面会显示 `99.70%`，与 owner 期望（0.30%）和 UX spec「本地 anvil 为 0.30%」冲突。**故理论线取 `lp + proto`，并把这条差异写进 worklog 的 `## Process`；不改台账原文。**
 
 ## §1 理论线（手算，先于实现）
 
@@ -110,18 +97,8 @@ cast call $HUB   "SWAP_FEE_FOR_LP_RATIO()(uint256)" --rpc-url $RPC
 cast call $HUB   "SWAP_FEE_FOR_PROTOCOL_RATIO()(uint256)" --rpc-url $RPC
 ```
 
-2026-11-14 11:02 实测（退出码 0）：
 
-| 读数 | 合约值 | 与理论线差值 |
-| --- | --- | --- |
-| `chain-id` | `31337` | — |
-| `block-number` | `161` | — |
-| `Stake.SWAP_FEE_FOR_LP_RATIO()` | `3000000000000000` | 0（= §0 部署参数） |
-| `Stake.SWAP_FEE_FOR_PROTOCOL_RATIO()` | `0` | 0 |
-| `Hub.SWAP_FEE_FOR_LP_RATIO()`（交叉核对） | `3000000000000000` | 0（Hub 从 Stake 复制，`DeployLocal.s.sol:719`） |
-| `Hub.SWAP_FEE_FOR_PROTOCOL_RATIO()`（交叉核对） | `0` | 0 |
-| 由合约读数算 `f` | `3000000000000000` | 0 |
-| 由合约读数算 `p` / `h` | `0.3` / `30` | 0 |
+链上两项费率应与部署参数一致。`Hub` 的 getter 用于交叉核对其费率副本。
 
 ## §3 前端线（`e2e/swap.spec.ts`）
 
@@ -129,14 +106,14 @@ cast call $HUB   "SWAP_FEE_FOR_PROTOCOL_RATIO()(uint256)" --rpc-url $RPC
 
 ```bash
 export PATH="/Users/BigPolarBear/.foundry/bin:/Users/BigPolarBear/.nvm/versions/node/v24.12.0/bin:$PATH"
-# 本任务实跑（连同截图用例、以及刷新 global-actions 截图）：
+# 页面费率断言与其它兑换用例
 E2E_PORT=4180 E2E_ANVIL_RPC=http://127.0.0.1:8571 \
   pnpm e2e e2e/swap.spec.ts e2e/global-actions-screens.spec.ts
 # 只跑费率用例：
 E2E_PORT=4180 E2E_ANVIL_RPC=http://127.0.0.1:8571 pnpm e2e --grep "手续费率"
 ```
 
-2026-11-14 11:13 实测 **12 passed (1.3m)**（退出码 0；`build` + `vite preview` 由套件自己跑，构建 `160.1 kB` gzip ≤ 161 kB 预算）。费率用例的控制台输出（spec 自己 `cast` 算出、与页面逐字比对）：
+页面用例从 `Stake` 读取两项费率并独立算出显示值，与页面文案逐字核对：
 
 ```
 swap fee (three-line): lp+proto → 0.30% page="0.30%（已含在报价里）" \
@@ -150,10 +127,11 @@ spec 自己用 `cast` 读两个 ratio（**独立算术，不 import 应用代码
 | A 正常路径 | `swap: 手续费率来自 Stake 的两个 ratio（三线校验，页面不写死）` | `0.30%（已含在报价里）` | 0 |
 | A 反向断言 | 同上 | 该行**不再**是 `以链上费率为准`（证明不是写死/兜底） | 0 |
 | E 包装/解包 | 同上（wrap 段） | `无手续费（1:1 包装/解包）` | 0 |
-| C/D 边界 | `src/features/swap-token/lib/swap-fee.test.ts`（纯函数，venv 内跑 `pnpm test`） | 未配置/反转/单边失败/`sum ≥ 1e18`/`0+0` → `undefined`（页面渲染 `以链上费率为准`） | 0 |
+| C/D 边界 | `src/features/swap-token/lib/swap-fee.test.ts`（纯函数，运行 `pnpm test -- src/features/swap-token/lib/swap-fee.test.ts`） | 未配置/反转/单边失败/`sum ≥ 1e18`/`0+0` → `undefined`（页面渲染 `以链上费率为准`） | 0 |
 | B1/B2 非整数与 `proto` 非零 | 同上单测 | `0.12`、`0.80` | 0 |
 
-截图（同一 spec 的命令产出，390×844 / 1280×800 × 浅色 / 深色，整页）：`docs/product/screenshots/swap-fee-light-mobile.png`、`swap-fee-dark-mobile.png`、`swap-fee-light-desktop.png`、`swap-fee-dark-desktop.png`（另有移动端单张 `swap-fee.png`）；`/swap` 的既有截图 `swap-form.png` / `swap-info.png` / `swap-receipt.png` 与 `global-actions-swap-*.png` 同轮刷新。
+
+主题、视口和读数错误状态由当前浏览器测试覆盖；截图只保存在本地，不作为版本化验收材料。
 
 > 说明：C/D/B 的前端线以「纯函数 + 单测」形态执行——页面文案由 A 在真实页面上逐字验证，边界分支由同一函数在单测里逐字验证；这样三线的基准仍是 §1 的手算值，不引入第二条数据源。
 
@@ -165,8 +143,8 @@ spec 自己用 `cast` 读两个 ratio（**独立算术，不 import 应用代码
 | A `f = lp + proto` | `3000000000000000` | `3000000000000000` | — | ✅ |
 | A `p` / `h` | `0.3` / `30` | `0.3` / `30` | `0.30%（已含在报价里）` | ✅ |
 | A 净比例（不是费率） | `997000000000000000` | `997000000000000000`（`1e18 − lp − proto`） | 不显示 | ✅ |
-| B1 非整数截断 | `0.1234567890123456%` → `0.12` | 不可在线重现（假想档案） | 单测 `0.12` | ✅ |
-| B2 `proto` 非零 | `0.8%` → `0.80` | 不可在线重现（假想档案） | 单测 `0.80` | ✅ |
+| B1 非整数截断 | `0.1234567890123456%` → `0.12` | 单测模拟配置 | 单测 `0.12` | ✅ |
+| B2 `proto` 非零 | `0.8%` → `0.80` | 单测模拟配置 | 单测 `0.80` | ✅ |
 | C 读不到 | 不显示数字 | — | `以链上费率为准` | ✅ |
 | D 参数非法 | 不显示数字 | — | `以链上费率为准` | ✅ |
 | E 包装/解包 | 无费率 | 不查交易对 | `无手续费（1:1 包装/解包）` | ✅ |

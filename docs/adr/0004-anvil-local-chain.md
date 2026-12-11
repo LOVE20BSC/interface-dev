@@ -9,7 +9,7 @@
 
 前端需要一个不依赖公开测试网、可反复重建、地址确定的链来跑 E2E 与手工验收。身份、空投、兑换与治理流水线都需要真实的合约状态；公开测试网目前没有可用的部署参数（合约仓的 `script/network/` 只有 `anvil31337_dev`），而本地链可以把“部署 → seed → 验证”压缩到一条命令。
 
-证据是 `anvil/README.md` 与 `anvil/export/deployments/anvil31337_dev.json`（2026-11-11 的验证产物；`export/VERIFIED.md` 记录全部断言通过）。
+现行操作说明见 `anvil/README.md`。地址和部署区块由 `anvil/export/deployments/anvil31337_dev.json` 记录。每次 `make verify` 都会将当次链上观测、指纹和断言结果写入所选 `$EXPORT_DIR/VERIFIED.md`，该文件是带时间戳的本地运行报告，由 Git 忽略，不作为长期验收证据。
 
 约束：
 

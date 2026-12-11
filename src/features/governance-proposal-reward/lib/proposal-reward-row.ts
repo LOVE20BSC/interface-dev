@@ -65,8 +65,7 @@ export function proposalRewardRowView(
  * 行内「激励」金额。
  *
  * `Mint.proposalRewardSettlement` 只在「已销毁」或「票数到门槛」时返回金额；对
- * **不达标且未销毁**的提案返回 0（[CI-011](../../../../docs/contract-issues/011-silent-zero-ambiguity.md)
- * 的歧义 0：既可能是真的 0，也可能是「还能被销毁的那部分」）。这一页拿到的是同一轮的
+ * **不达标且未销毁**的提案返回 0。页面另行读取同一轮的池子、总票数和该提案票数，按合约公式还原可销毁金额。这一页拿到的是同一轮的
  * 真实读值（池子 / 总票数 / 该提案票数），按 `Mint.sol:311-318` 的公式
  * （`domain/gov-core#proposalRewardShare`）能还原出确切金额——它就是销毁事件里的
  * `amount`，也是达标提案铸造出来的那个数。

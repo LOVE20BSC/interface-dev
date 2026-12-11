@@ -117,8 +117,8 @@ export function ClaimAirdropPanel({
   const receipt = tx.receipt ?? localReceipt;
   const receiptView = selectAirdropReceiptView(receipt, dismissedReceipt, claim.status);
 
-  // S6 only: the single injected adapter read (dev log scan today; CI-014 view
-  // later). A disabled/undefined result renders the honest fallback, never a
+  // S6 only: the single injected adapter read. A disabled/undefined result
+  // renders the honest fallback, never a
   // fabricated or cached amount.
   const claimedAmount = useClaimedAmount({
     enabled: claim.status === 'claimed' && (receipt === null || dismissedReceipt),

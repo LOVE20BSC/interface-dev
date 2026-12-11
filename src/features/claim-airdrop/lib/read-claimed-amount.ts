@@ -5,11 +5,9 @@ import type { HexAddress } from '@/config/networks';
 /**
  * ONE adapter for "how much did this wallet already mint from the airdrop?".
  *
- * `AirdropDistributor.claimedAmount(token, account)` is a
- * single `eth_call`, available on every chain this app ships to (CI-014). The
- * old dev-only `AirdropClaimed` log scan described in CI-014 is gone: it was a
- * fallback for a pre-CI-014 chain that no longer exists, and a whole-history
- * `eth_getLogs` is never a product read path (no backend/indexer on BSC).
+ * `AirdropDistributor.claimedAmount(token, account)` is one `eth_call` and is
+ * available on every chain this app supports. No event-history scan or indexer
+ * is needed.
  *
  * A failed read still returns `undefined`; S6 then says 「已铸造」 without
  * inventing a number (spec §3.4).

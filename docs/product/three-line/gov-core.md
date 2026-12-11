@@ -174,7 +174,7 @@
 | 用例 | 覆盖 | 断言口径 |
 | --- | --- | --- |
 | G1 | `/vote` 空态 → `/submit/new` 填表推举 → `/vote/:id` 投 100 票 → 回执 → 返回 `/vote` | 回执是 `本次合计投出 100 票`。返回列表时显示 `我已投 100 票`、`该提案本轮共 100 票` 与本轮剩余额度，无需重载页面。`expectedAmount()` 独立实现格式化规则 |
-| G2 | 推举和投票四档截图（`suspendMining` 冻结当轮再拍） | `gov-core-submit-submitted-*`、`gov-core-submit-history-*`、`gov-core-vote-voted-*`、`gov-core-vote-detail-*` 各四张（390×844 / 1280×800 × 浅/深） |
+| G2 | 推举和投票四种状态 | Playwright 断言覆盖手机、桌面、浅色和深色状态；图片只在本地忽略目录生成。 |
 | G3 | `anvil_mine` 推一轮 → `/gov/rewards` 出现可铸造行 → 铸造（真实交易）→ 行变「已铸造」 | `1 轮可铸造` → `2,250,001` → `已铸造` / `0 轮可铸造` |
 | G4 | `/gov/proposal-rewards` 默认上一轮 → 池 / 总票数 / 门槛 / 行金额 / 达标说明 → `prev` 到空轮 → `next` 回 | `4,500,002` / `100` / `5` / `100 / 5` / `待结算` |
 | G5 | `/gov` 「我的投票」卡显示本轮已投、记录预览和完整记录入口 | 已投按当轮读回值校验，记录只预览两轮 |
@@ -186,18 +186,18 @@
 | G13 | `/vote` 和 `/vote/:id` 的阶段读取失败与恢复 | 两页给出「重试」，恢复后分别显示额度和提案 |
 | G14 | `/vote` 和 `/vote/:id` 单独读不到提案总票数 | 额度和「我已投」仍可读，总票数显示 `—`，详情仍有投票入口。点对应「重试」后，列表恢复显示 `该提案本轮共 0 票`，详情显示 `0 票` |
 | G15 | 链上夹具创建正常 Callback 提案 → `/vote` 列表「去投票」→ 详情可投票（该执行器不收附件） | 先处理 `Phase == 0` 的创世前哨兵：按 `ORIGIN_BLOCKS` 推到首个阶段并 `sync`，确认轮次大于 0 后才创建行动。使用已部署 `LpExecutor` 和有效 `pair`，创建接口为 `onProposalCreated(address,uint256,bytes)`，`creationData = abi.encode(pair, 1e18, 0)`，创建后 `joinTokenAddress` 返回同一 `pair`。列表给「去投票」入口，说明句是「这个提案执行地址不接受投票数据，直接投票就行」；详情渲染额度与票数输入，**不渲染投票数据填写框**（只给一句说明），且没有只读卡；用例不真的提交投票（`LpExecutor.onProposalVoted` 对非空载荷回滚 `UnexpectedVoteData`）。夹具快照后回滚 |
-| G16 | `/submit/new` 依次填 `LpExecutor` / `GroupActionExecutor` / `GroupServiceExecutor` 三个地址 → 「按字段填」→ 检查编码和字节数 → 切「原始数据」再切回 → 检查 `?executor=` 深链、回调地址预检、字段错误 → 用 `LpExecutor` 真实推举 | 链群行动继续对拍既有平铺参数的预览字节，链群服务对拍单个动态 tuple 及两个可见输入。LP 分支显示 `96 / 16,384 字节`，提交后检查推举回执并通过 `LpExecutor.joinTokenAddress` 读回同一交易对。截图为 `gov-core-submit-structured-*` 与 `gov-core-submit-executor-picker-*` |
+| G16 | `/submit/new` 依次填 `LpExecutor` / `GroupActionExecutor` / `GroupServiceExecutor` 三个地址 → 「按字段填」→ 检查编码和字节数 → 切「原始数据」再切回 → 检查 `?executor=` 深链、回调地址预检、字段错误 → 用 `LpExecutor` 真实推举 | 链群行动对拍既有平铺参数的预览字节，链群服务对拍单个动态 tuple 及两个可见输入。LP 分支显示 `96 / 16,384 字节`，提交后检查推举回执并通过 `LpExecutor.joinTokenAddress` 读回同一交易对。页面状态由 Playwright 断言覆盖。 |
 | G17 | `/submit/new` 选择链群服务 → 先验证 `0/10` 被拦、小于 100 的单框 `2,5` 被格式错误拦住且不生成隐藏层、清空层被拦，再恢复 `0/0` 真实推举；下一轮填 `20.5/10` 真实推举 | 两个可见比例输入默认都是 `0`。`0/0` 的单个动态 tuple 为 192 字节，读回空数组；`20.5/10` 为 256 字节，读回 `[205000000000000000, 100000000000000000]`。浏览器回归覆盖浅深主题与手机、桌面视口，并核对真实回执和链上数组读回 |
 
 2026-12-11 更新 G17：链群服务页面、单测与 8566 脚本都按单个动态 tuple 实现。`E2E_ANVIL_RPC=http://127.0.0.1:8566 pnpm e2e e2e/gov-core-numbers.spec.ts --grep 'G16|G17'` 为 **2/2 PASS**，G17 的 `0/0` 与 `20.5/10` 两次真实推举均有回执和数组读回，并在手机与桌面视口、浅色与深色主题下覆盖页面状态。固定比例输入将 `2,5` 和 `2，5` 判为格式错误，G17 覆盖 `2,5` 错误提示、`0/0` 和两层比例的真实推举与数组读回。链群行动仍保留既有平铺编码，本轮没有改变它的表单路径或写入行为。[G16/G17 源码](../../../e2e/gov-core-numbers.spec.ts) · [ADR-0016 ABI 复核](../../adr/0016-executor-payload-adapters.md#创建载荷的-abi)
 
-历史 8566 浏览器回归中，`gov-core-numbers.spec.ts` **12/12 通过**，不含本轮新增的 G15。当时验收截图覆盖投票列表和详情的浅色、深色、手机与桌面。 [投票列表](../screenshots/gov-core-vote-voted-dark-mobile.png) · [投票详情](../screenshots/gov-core-vote-detail-light-desktop.png)
+Playwright 断言覆盖投票列表、详情及手机和桌面视口。
 
 2026-12-02 当前源码快照（前端 HEAD `0bf2fd5`）已增加 G15 及对应 UI 单测，离线测试也核对了 `Phase.ORIGIN_BLOCKS()`、`LpExecutor.onProposalCreated` 和 `joinTokenAddress` 的导出接口。新 Action pin `6f7259a` 的最终正式候选全量实测 **178/178 passed（15.9m，0 failed，0 skipped）**，G13/G14/G15 均通过，其中 G15 为第 73 项、用时 16.0s，流动性 spec 16/16。首轮曾因隔离 runner 漏放 sibling Dex 夹具 `out/WETH9Configurable.sol/WETH9Configurable.json`，在用例 114 进入页面操作前失败；补齐同 pin 夹具后该用例与全部 178 项均通过，日志为 `full-e2e-owned-20261202T092047Z.log`。
 
-2026-12-06（本轮，ADR-0016）在 8555（复用链 + 复用 preview，build id `e2e-e5891c79de-b7f9ae2f0f`）实测 `e2e/gov-core-numbers.spec.ts` **14/14 passed（5.1m，EXIT 0）**；新增 **G16** 用时 11.4s（含 4 张 `gov-core-submit-structured-*` 截图与一次真实推举）。同一轮发现并修正 **G15 一条从未跑过的错断言**：`VoteDetailPanel#canSubmit` 要求票数输入合法，空输入时主按钮本就禁用，原断言直接要求可点；改为「空输入禁用 → 填 1 票后启用」（G15 不提交投票，因此不触碰 `LpExecutor.onProposalVoted` 的 `UnexpectedVoteData` 边界）。`gov-core-callback-detail-*` 四张按「已填 1 票」状态重拍。
 
-当前 pin 已生成并登记 G15 截图：`docs/product/screenshots/gov-core-callback-list-{light,dark}-{mobile,desktop}.png` 与 `docs/product/screenshots/gov-core-callback-detail-{light,dark}-{mobile,desktop}.png`。八张均为 390×844（移动）或 1280×800（桌面），并已逐张检查列表只读说明、详情只读说明、主题和布局；它们来自最终 `178/178` 全量运行中的第 73 项。
+
+Playwright 用例通过可重复断言检查投票列表、详情、创建表单和多个视口与主题。运行时截图仅供本地排查，不随版本管理。
 
 独立执行命令与环境要求：
 
@@ -222,7 +222,7 @@ E2E_ANVIL_RPC=http://127.0.0.1:8566 pnpm e2e e2e/gov-core-numbers.spec.ts --grep
 ```
 Running 4 tests using 1 worker
   ✓ 1 用例 G1 · /submit 推举提案 → /vote 投 100 票（同一轮真实写链） (7.7s)
-  ✓ 2 用例 G2 · 治理核心：推举 / 投票两态的验收截图 (7.5s)
+  ✓ 2 用例 G2 · 治理核心：推举 / 投票两态 (7.5s)
   ✓ 3 用例 G3 · 推进阶段后 /gov/rewards 铸造治理激励 (10.4s)
   ✓ 4 用例 G4 · /gov/proposal-rewards 提案激励结算（上一轮） (4.2s)
   6 passed (1.5m)   EXIT=0     # 2026-11-21 增补 G5（我的投票卡）+ G6（/vote/records）
@@ -230,7 +230,7 @@ Running 4 tests using 1 worker
 
 同一条 8555 链第二遍：`4 passed (49.1s) EXIT=0`；跑后回读 `automine=false`、`intervalMining=1`（挖矿模式未泄漏）。**8545 全程未被自动化触碰。**
 
-历史回调参数复验使用 8574 临时链。G1–G6 均通过，G2 重拍了推举和投票成功状态的八张截图。
+历史回调参数复验使用 8574 临时链。G1–G6 均通过，G2 覆盖推举和投票成功状态。
 
 ## §4 三线对照表
 
@@ -258,9 +258,9 @@ Running 4 tests using 1 worker
 | 创建载荷长度（G16） | `abi.encode(address,uint256,uint256) = 96` 字节 | 同左：`LpExecutor.onProposalCreated` 按 96 字节解码 | `96 / 16,384 字节`（`gov-submit-creation-encoded-counter`） | ✅ |
 | 创建载荷内容（G16） | `abi.encode(pair, 1e18, 0)` | 同左：`joinTokenAddress(token, id)` 读回 `pair` | 编码结果整串与 viem 独立编码相等（`gov-submit-creation-encoded`） | ✅ |
 | 链群行动创建载荷（G16） | `abi.encode(GroupActionCreationParams(...))`，单个动态 tuple，两个清单为空时为 384 字节 | 合约按结构体解码，正确编码已离线对拍 | 当前 G16 比较平铺参数的预览字节 | tuple 对齐另案处理，当前输入路径与写行为未改 |
-| 链群服务 `0/0` | 单个动态 tuple，空数组 **192 字节** | 8566 用例组 C 已写入 `0/0 → []` 的真实创建与读回 | G17 默认两个 `0`，检查 192 字节预览、空数组读回与四档截图 | ✅ |
+| 链群服务 `0/0` | 单个动态 tuple，空数组 **192 字节** | 8566 用例组 C 已写入 `0/0 → []` 的真实创建与读回 | G17 默认两个 `0`，检查 192 字节预览、空数组读回 | ✅ |
 | 链群服务 `20.5/0` | 单个动态 tuple，末尾 0 省略，**224 字节** | 8566 用例组 C 已写入 `[205000000000000000]` 并读取 | 编码单测覆盖一层结果；G16 的两层样例不替代此用例 | ✅（合约线 + 编码单测） |
-| 链群服务 `20.5/10` | 单个动态 tuple，两层保留，**256 字节** | 8566 用例组 C 已写入 `[205000000000000000, 100000000000000000]` 并读取 | G17 真实推举、256 字节预览、数组读回与四档截图 | ✅ |
+| 链群服务 `20.5/10` | 单个动态 tuple，两层保留，**256 字节** | 8566 用例组 C 已写入 `[205000000000000000, 100000000000000000]` 并读取 | G17 真实推举、256 字节预览、数组读回 | ✅ |
 | 投票附件能力 | LP 和链群服务对非空 `voteData` 回滚 `UnexpectedVoteData`。链群行动接受空值或 32 字节验证人编号 | 三个回调的源码见 §1.1b | G15 检查 LP 隐藏附件框，组件单测核对另两个插件的可见性，注册表单测比较链群行动附件编码 | 前端展示与编码已覆盖 |
 
 前端线按预期字符串精确校验，并独立实现格式化规则。部分旧用例用直连链的读数作为输入，§1 保留独立手算的数值基线。达标提案的 `mintProposalReward` 只能由提案的 `executor` 调用，`recipient` 是调用时另行指定的接收方；当前页面只展示状态。

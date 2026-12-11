@@ -9,8 +9,8 @@ import { configuredAddress, type HexAddress } from '@/config/networks';
  * （对应旧库 `/vote/records` 的按轮分组明细）。
  *
  * 为什么是扫描：`Vote.votedProposalIdsByMemberId(token, round, memberId, …)` 仍然是
- * `(token, 轮次, 身份)` 三维键，链上没有「我投过哪些轮」的反向索引
- * （[CI-001](../../../../docs/contract-issues/001-no-member-round-index.md)）。所以从
+ * `(token, 轮次, 身份)` 三维键，链上没有按身份 NFT 索引全部参与轮次的入口。
+ * 所以从
  * `currentPhase`（含当前轮，当轮投票要能立刻看到）往回扫，一页 10 轮，滚到底再往前。
  *
  * 空轮不渲染：扫到没有投票的轮次时只推进页码，不产生空卡（旧库每个轮次都渲染

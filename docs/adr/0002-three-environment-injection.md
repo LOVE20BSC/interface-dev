@@ -32,7 +32,7 @@ owner 同时否决了在仓内追加发布日志（`docs/release-log.md`）：�
 | --- | --- | --- |
 | `chainId` | 31337（dev，本地 anvil）；97 或 56 上的公开测试合约（test，待定）；56（prod） | 每个变体**只暴露一条链**；不渲染网络选择器 |
 | RPC | 主 + 备 + fallback 顺序、`batchSize ≤ 100`、`retryCount`、`timeout` | 不用 viem 的链默认 RPC |
-| `contracts` | 地址簿：`tokenAddress`、`memberNFT`、`stake`、`submit`、`vote`、`mint`、`launch`、`actionTarget`、三个 executor、`groupChat` 系列、`weth`、`factory`、`router`、`multicall3`、`airdrop` | 字段名沿用跨仓唯一写法（`tokenAddress`、`memberId`、`groupId`、`actionId`、`proposalId`、`verifierId`、`providerId`） |
+| `contracts` | 地址簿：`tokenAddress`、`memberNFT`、`stake`、`submit`、`vote`、`mint`、`launch`、三个 Proposal Executor、`groupChat` 系列、`weth`、`factory`、`router`、`multicall3`、`airdrop` | 字段名沿用跨仓唯一写法（`tokenAddress`、`memberId`、`groupId`、`actionId`、`proposalId`、`verifierId`、`providerId`） |
 | `deployment` | 部署块高、Phase 参数摘要、`firstTokenAddress` | 供分页与“合同已上线”判断使用 |
 | `abis` | 产物清单：文件名、ABI 条目数、**来源仓库 + 提交 SHA** | 生成物提交进仓，见 §3 |
 | `brand` | 站点名、`VITE_SITE_ORIGIN`、测试网横幅文案、生产「正式版」徽章 | test / dev 必须在页头常驻“测试网，无真实价值”；prod 必须常驻可见的「正式版」徽章（名字不含 `dev` / `test` 的 fork 也会按 prod 构建，见 §5） |

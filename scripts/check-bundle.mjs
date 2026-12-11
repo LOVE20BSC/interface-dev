@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 const HARD_LIMIT_KB = 200;
 const TARGET_LIMIT_KB = 160;
 
-// Documented variant allowance for the dev build (M0 acceptance finding O1).
+// Documented dev-build allowance for deployment data.
 //
 // The entry chunk is the same source graph in all three variants; the dev build
 // measures +0.8 kB gzip (M0 re-check: 160.1 vs 159.3 kB) at an effectively

@@ -23,7 +23,7 @@ export interface MintConfigState {
  * MemberNFT configuration + the payment token state the mint page needs.
  *
  * The payment token is read from MemberNFT.LOVE20_TOKEN_ADDRESS(), not from the
- * community in the URL (CI-005): switching community must not change what the
+ * community in the URL: switching community must not change what the
  * mint costs or which token is approved. Both phases are single Multicall3
  * batches via wagmi's useReadContracts.
  */

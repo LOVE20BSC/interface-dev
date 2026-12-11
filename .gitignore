@@ -23,6 +23,17 @@ build-id.json
 # research inputs are local-only and must never be committed
 .research/
 
+# 本地开发过程记录与生成的验收产物
+/docs/contract-issues/
+/docs/product/delivery-*.md
+/docs/product/reviews/
+/ledger/
+/docs/product/screenshots/
+/docs/product/acceptance/*.png
+/docs/product/acceptance/logs/
+/docs/product/acceptance/results.json
+/.local/
+
 # tests
 playwright-report/
 test-results/

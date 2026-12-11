@@ -16,6 +16,6 @@ src/config/build-id.generated.ts
 ledger
 
 # Read-only product inputs (do not reformat)
-GLOSSARY.md
+UI-COPY-STANDARDS.md
 docs
 .research

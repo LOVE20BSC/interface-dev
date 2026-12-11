@@ -5,7 +5,7 @@
  * Every consumer now derives its view from this one document:
  *   - `merkleRoot`      → snapshot-root validation;
  *   - `claimableFromRound` → the S5-G round gate;
- *   - `snapshotUri`     → which snapshot document to load (CI-017);
+ *   - `snapshotUri`     → which snapshot document to load;
  *   - `totalClaimedShare` / `totalRemainingShare` → share accounting;
  *   - `totalClaimedAmount` / `remainingAmount` → pool/claimed display.
  *
@@ -24,9 +24,9 @@ export interface AirdropInfo {
   readonly remainingAmount: bigint;
   /**
    * http(s) URI the launcher registered for this token's Merkle snapshot. New deployments write the
-   * genesis URI at construction time (core `45e82c5`); deployments older than that can still report
-   * an empty string for the genesis token (CI-017). Never treated as trusted data on its own: the
-   * snapshot must also match `merkleRoot`.
+   * genesis URI at construction time (core `45e82c5`); older deployments can report an empty string
+   * for the genesis token. Never treated as trusted data on its own: the snapshot must also match
+   * `merkleRoot`.
    */
   readonly snapshotUri: string;
 }

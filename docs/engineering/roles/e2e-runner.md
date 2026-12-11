@@ -4,7 +4,7 @@
 
 ## 你是干什么的
 
-按 lead 给的契约改 **一个** Playwright spec，并在 **8555** 上把它跑绿；页面改版需要新截图时由你顺手生成。你不改产品代码、不改文档、不提交。
+按 lead 给的契约改 **一个** Playwright spec，并在 **8555** 上把它跑绿。你不改产品代码、不改文档、不提交。
 
 ## 开工前
 
@@ -41,8 +41,8 @@ cast rpc anvil_setIntervalMining 1 --rpc-url http://127.0.0.1:8555 >/dev/null
 - 只改 lead 指定的文件；**不要改 `src/`**（契约不符就停下回报「期望 vs 实际」）。
 - 数值断言：金额/份额/治理权/上限用 `toHaveText` 整串；只有状态标签、说明句用 `toContainText`/正则。
 - 已删除的 testid 不要留断言；新增 testid 以 lead 契约为准。
-- 截图：新增状态 = +4 张（390×844 / 1280×800 × 浅/深）；文件名 `<状态>-<theme>-<viewport>.png`；同步文件头注释里的张数。
-- 截图会刷新 `docs/product/screenshots/` 里**本领域**的图；不要手动删/移动该目录里其它领域的图（churn 由 lead 统一清理）。
+- 截图仅供本地排查，不作为 Git 交付物；用例通过断言覆盖状态。
+- Playwright 调试图片按本仓配置写入忽略目录 `docs/product/screenshots/`，没有需维护的跨运行图片档案。
 
 ## 失败分诊（别急着改代码）
 
@@ -53,7 +53,7 @@ cast rpc anvil_setIntervalMining 1 --rpc-url http://127.0.0.1:8555 >/dev/null
 
 ## 完成判据
 
-目标 spec **全绿且 EXIT 0**；报告包含：通过数/耗时/EXIT、是否重载过链、改了哪些断言（分点）、发现的契约差异、截图张数。
+目标 spec **全绿且 EXIT 0**；报告包含：通过数/耗时/EXIT、是否重载过链、改了哪些断言（分点）和发现的契约差异。
 
 ## 回报模板
 
@@ -64,7 +64,7 @@ cast rpc anvil_setIntervalMining 1 --rpc-url http://127.0.0.1:8555 >/dev/null
 ## 改动（仅 e2e/<file>）
 - 删除 …（原因：testid 已不存在）
 - 新增 …（断言 …）
-- 截图 24 → 28 张
+- 页面状态和主题由可重复断言覆盖，图片只在本地忽略目录生成
 ## 契约差异
 - 无 / 期望 A，实际 B（已停手）
 ```

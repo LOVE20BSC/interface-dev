@@ -19,7 +19,7 @@ export interface MintFundsBranchProps {
  * The one fork when the wallet cannot afford the mint (UX spec §3.3).
  *
  * Both destinations are pinned to the genesis/payment token, never the current
- * community: buying a child token would not pay for the mint (CI-005).
+ * community: buying a child token would not pay for the mint.
  */
 export function MintFundsBranch({
   eligibility,

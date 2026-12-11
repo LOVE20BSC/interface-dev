@@ -16,8 +16,7 @@ import { GovAccessGate } from '@/widgets/gov-access-gate/gov-access-gate';
  *
  * 数据源只有 `entities/gov-core/model/use-gov-rewards`：它从 `currentPhase - 1` 往回
  * 倒序扫描**已结束**的轮次（合约 `_checkSettlementRound` 只允许已结束的轮次），一页
- * 20 轮、滚到底再往前——链上没有「我参加过哪些轮」的反向索引
- * （[CI-001](../../../../docs/contract-issues/001-no-member-round-index.md)）。
+ * 20 轮、滚到底再往前。链上没有按身份 NFT 索引全部参与轮次的入口。
  *
  * 因此页面不承诺「一次铸完所有轮」：批量铸造只传**已加载**的轮次里确认可铸的那些。
  */

@@ -13,21 +13,22 @@ LOVE20BSC 协议前端的 **dev 变体**：纯静态、移动优先、无后端�
 
 ## 1. 必读顺序（别跳，按这个次序）
 
-写协议相关文案前，查 [LOVE20BSC 正式术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md)（本地 `../docs/GLOSSARY.md`）。按钮文案、页面状态和交互按本仓的产品规格与文案规则。
+写协议相关文案前，查 [LOVE20BSC Docs 正式术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md)（本地 `../docs/GLOSSARY.md`）。按钮、页面状态和交互用语按本仓的产品规格与 [UI-COPY-STANDARDS.md](UI-COPY-STANDARDS.md)。
 改空投页面时，读[交互规格 §3.4 空投铸造](docs/product/m0-ux-spec.md#34-空投铸造)。
 
-| #   | 读什么                                                                                                  | 什么时候必须读                                                                                                                                                  |
-| --- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | [agent-role.md](docs/engineering/agent-role.md) + [lead-playbook.md](docs/engineering/lead-playbook.md) | **你是接手这个项目的总负责人**（拆活 / 派活 / 复核 / 对 owner 汇报）时：前者讲角色边界，后者是时间分配 / 并行拆分 / 链与 flake 的经验手册；只做单一子任务不用读 |
-| 1   | 本文件                                                                                                  | 开工前                                                                                                                                                          |
-| 2   | 正式术语表 + [GLOSSARY.md](GLOSSARY.md)                                                                 | **写任何中文文案前**（词条 + 项目文案规则）                                                                                                                     |
-| 3   | [m0-ux-spec.md](docs/product/m0-ux-spec.md) §0 设计原则 + §4 横切交互规范                               | 动任何页面/交互前                                                                                                                                               |
-| 4   | [frontend-standards.md](docs/engineering/frontend-standards.md)                                         | 按需查章（目录见 §4）                                                                                                                                           |
-| 5   | [three-line-verification.md](docs/product/three-line-verification.md)                                   | 改会读写链上数值的页面时（**硬门槛**）                                                                                                                          |
-| 6   | [e2e/README.md](e2e/README.md)                                                                          | 跑 e2e 前（8545/8555 硬边界，违反会毁掉人工测试链）                                                                                                             |
-| 7   | [docs/adr/](docs/adr/)、[docs/contract-issues/](docs/contract-issues/)                                  | 要改架构、或怀疑合约缺陷时                                                                                                                                      |
+| #   | 读什么                                                                                                       | 什么时候必须读                                                                                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | [agent-role.md](docs/engineering/agent-role.md) + [lead-playbook.md](docs/engineering/lead-playbook.md)      | **你是接手这个项目的总负责人**（拆活 / 派活 / 复核 / 对 owner 汇报）时：前者讲角色边界，后者是时间分配 / 并行拆分 / 链与 flake 的经验手册；只做单一子任务不用读 |
+| 1   | 本文件                                                                                                       | 开工前                                                                                                                                                          |
+| 2   | [Docs 正式协议术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md)（本地 `../docs/GLOSSARY.md`） | **写协议相关说明或引用协议术语前**，核对正式定义                                                                                                                |
+| 3   | [UI-COPY-STANDARDS.md](UI-COPY-STANDARDS.md)                                                                 | **写任何中文界面文案前**，核对本仓界面表达约定                                                                                                                  |
+| 4   | [m0-ux-spec.md](docs/product/m0-ux-spec.md) §0 设计原则 + §4 横切交互规范                                    | 动任何页面/交互前                                                                                                                                               |
+| 5   | [frontend-standards.md](docs/engineering/frontend-standards.md)                                              | 按需查章（目录见 §4）                                                                                                                                           |
+| 6   | [three-line-verification.md](docs/product/three-line-verification.md)                                        | 改会读写链上数值的页面时（**硬门槛**）                                                                                                                          |
+| 7   | [e2e/README.md](e2e/README.md)                                                                               | 跑 e2e 前（8545/8555 硬边界，违反会毁掉人工测试链）                                                                                                             |
+| 8   | [docs/adr/](docs/adr/)                                                                                       | 要改架构，或需要理解已确认的设计取舍时                                                                                                                          |
 
-**设计速查（不另建 Design.md）**：动 UI 前按 §1 表第 3 行读 [m0-ux-spec.md](docs/product/m0-ux-spec.md) §0（设计原则）+ §4（横切交互）；样式/文案/可点态/数字看 [frontend-standards.md](docs/engineering/frontend-standards.md) §4 / §4.5.1 / §6；术语与禁用词看 [GLOSSARY.md](GLOSSARY.md)。设计规则只维护这几处，新增文档前先确认不会形成第四处真相来源。
+**设计速查（不另建 Design.md）**：动 UI 前按 §1 表第 3 行读 [m0-ux-spec.md](docs/product/m0-ux-spec.md) §0（设计原则）+ §4（横切交互）；样式/文案/可点态/数字看 [frontend-standards.md](docs/engineering/frontend-standards.md) §4 / §4.5.1 / §6；术语与禁用词看 [UI-COPY-STANDARDS.md](UI-COPY-STANDARDS.md)。设计规则只维护这几处，新增文档前先确认不会形成第四处真相来源。
 
 ## 2. 十条硬规则（违反会被门禁、验收或线上打回）
 
@@ -51,8 +52,8 @@ LOVE20BSC 协议前端的 **dev 变体**：纯静态、移动优先、无后端�
 9. **不手改生成物**：`src/config/errors.generated.ts`（`pnpm gen:errors`）、
    `src/config/*/network.json`（`pnpm sync:anvil`）、ABI 模块（`pnpm sync:anvil`）、
    `src/config/build-id.generated.ts`。改文案走 `scripts/error-messages.zh.json`。
-10. **已知合约缺陷不绕过、不硬编码绕过值**：写进 `docs/contract-issues/`（001–017 已有 17 条），
-    页面按「未配置 / 待接入 / 不支持，已停页」如实呈现，禁止编数据。
+10. **合约行为以源码和测试为准**：发现行为与当前规格不符时，先核对目标合约仓库的源码、测试和公开规格，
+    不在前端硬编码绕过值或编造数据。缺少的功能按「未配置 / 待接入 / 不支持」如实呈现。
 
 **另外两条事故级禁令**：自动化永不触碰 **8545** 人工链（见 e2e/README 顶部事故记录）；
 `git commit` 前必须让 pre-commit 门禁跑完，不要习惯性 `--no-verify`。
@@ -73,27 +74,28 @@ pnpm e2e            # 全量 Playwright（160 条，约 11 分钟；自己起/�
 
 ## 4. 找规则去哪个文件
 
-| 我要…                                          | 读                                                              |
-| ---------------------------------------------- | --------------------------------------------------------------- |
-| 判断新文件放哪个目录                           | 规范 §2.3                                                       |
-| 知道哪条规则会被机器拦                         | 规范 §3 门禁总表                                                |
-| 写按钮/状态/空态/错态文案                      | 规范 §4 + GLOSSARY                                              |
-| 处理读失败、loading、refetch                   | 规范 §5（`refetch()` 无视 `enabled:false`，这是踩过的坑）       |
-| 加 testid、写动效、用颜色                      | 规范 §6                                                         |
-| 决定要不要补测试 / 三线 / e2e                  | 规范 §7 三张判据表                                              |
-| 提交、发布、Pages 出事                         | 规范 §9                                                         |
-| 遇到「为什么会这样」                           | 规范 §10 已知坑清单（11 条，都有根因和正解）                    |
-| 交互细节（授权阶梯、pending 三态、nonce 口径） | m0-ux-spec §4                                                   |
-| 派子代理 / 给子代理立规矩                      | [roles/README.md](docs/engineering/roles/README.md)（角色手册） |
-| 术语、禁用词                                   | GLOSSARY.md                                                     |
+| 我要…                                          | 读                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| 判断新文件放哪个目录                           | 规范 §2.3                                                                      |
+| 知道哪条规则会被机器拦                         | 规范 §3 门禁总表                                                               |
+| 写按钮/状态/空态/错态文案                      | 规范 §4 + [UI-COPY-STANDARDS.md](UI-COPY-STANDARDS.md)                         |
+| 处理读失败、loading、refetch                   | 规范 §5（`refetch()` 无视 `enabled:false`，这是踩过的坑）                      |
+| 加 testid、写动效、用颜色                      | 规范 §6                                                                        |
+| 决定要不要补测试 / 三线 / e2e                  | 规范 §7 三张判据表                                                             |
+| 提交、发布、Pages 出事                         | 规范 §9                                                                        |
+| 遇到「为什么会这样」                           | 规范 §10 已知坑清单（11 条，都有根因和正解）                                   |
+| 交互细节（授权阶梯、pending 三态、nonce 口径） | m0-ux-spec §4                                                                  |
+| 派子代理 / 给子代理立规矩                      | [roles/README.md](docs/engineering/roles/README.md)（角色手册）                |
+| 协议术语与定义                                 | [Docs 正式协议术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md) |
+| 界面用语、文案禁用项                           | [UI-COPY-STANDARDS.md](UI-COPY-STANDARDS.md)                                   |
 
 ## 5. 收尾自查（在自己回复里逐条打勾，不要只说"已完成"）
 
 - [ ] `pnpm check` 通过（不是"应该能过"）
-- [ ] 新增/修改的中文都在 copy 文件里，且查过 GLOSSARY
+- [ ] 新增/修改的中文都在 copy 文件里，且核对 Docs 正式术语表与 UI-COPY-STANDARDS
 - [ ] 读失败 / 加载 / 未知三种状态都处理了，没有把未知渲染成 `0`
-- [ ] 动过数值页面 → 三线校验文档 + 合约线脚本 + 前端线 spec + 四张截图齐全
+- [ ] 动过数值页面 → 三线校验文档 + 合约线脚本 + 前端线 spec 齐全
 - [ ] 动过 UI → `pnpm e2e` 对应 spec 通过；动过共享逻辑 → 全量 e2e
-- [ ] 截图归档到 `docs/product/screenshots/`（390×844 / 1280×800，浅色 + 深色）
+- [ ] 浏览器回归覆盖要求由可复跑的 Playwright 断言满足；本地截图写入 `docs/product/screenshots/`，不作为交付证据
 - [ ] 三线/规范/STATUS 文档已同步；没有留下"文档写 A 代码做 B"
 - [ ] **交付附可访问的测试链接**（本地 `http://localhost:5190/<路由>?symbol=…` 或 Pages），并自己 curl 过 200
