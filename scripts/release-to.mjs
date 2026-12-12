@@ -62,6 +62,11 @@ const LOCAL_ONLY_PREFIXES = Object.freeze(['.research/', 'dist/']);
 const MAX_SUBJECTS = 20;
 const MAX_BUFFER = 10 * 1024 * 1024;
 
+// Read-only probes fail fast; the push is the one call that can legitimately move
+// hundreds of MiB (a release that sat out on a long dev stretch), so it gets its own
+// budget instead of the 120 s default and must not be killed mid-transfer.
+const PUSH_TIMEOUT_MS = 10 * 60 * 1000;
+
 // Set once main() has parsed its arguments, so `--help` also works outside a
 // repository checkout.
 let repoRoot = '';
@@ -695,13 +700,19 @@ async function main(argv) {
     }
   }
 
-  const pushed = git(['push', target.target, 'HEAD:main'], { allowFailure: true });
+  const pushed = git(['push', target.target, 'HEAD:main'], {
+    allowFailure: true,
+    timeoutMs: PUSH_TIMEOUT_MS,
+  });
   if (!pushed.ok) {
     fail(
       EXIT.PUSH,
       `git push ${shellArg(target.target)} HEAD:main failed (exit ${pushed.status}).`,
       [
         firstLines(pushed.stderr || pushed.stdout, 10),
+        pushed.status === null
+          ? `The push exceeded ${PUSH_TIMEOUT_MS / 60_000} min and was killed; the remote ref is unchanged, retry.`
+          : undefined,
         'Common causes: target main advanced since the fetch, branch protection, or auth.',
         'Do not force-push. Restore a fast-forwardable target, then retry.',
       ].filter(Boolean),
