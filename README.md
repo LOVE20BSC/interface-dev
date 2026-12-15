@@ -159,7 +159,7 @@ dev 地址簿由本地链导出文件填充。已提交的 test 与 prod 地址�
 | 链群行动     | `p`  | `p-1`                   | `p-2`                 | `p-3`                       |
 | GroupService | `p`  | `p-1`（仅读取来源数据） | `p-2`（用户无需操作） | `p-3`                       |
 
-计算结果小于 1 时，返回没有轮次哨兵值的**判别联合** `{ status: 'not-started', computedRound, opensAtPhase }`。`governanceMintWindow(p)` 返回可铸造的治理轮次（`p-1`），并用独立的 `awaiting-phase-end` 状态表示当前轮次尚待阶段结束。边界测试覆盖 `p = 1..4`、显示阶段、静默验证和无效阶段。开发 Action 时，请查阅当前的 [Action 轮次规格](https://github.com/LOVE20BSC/action/blob/main/docs/specs/02-phase-model.md) 和执行器接口。前端模型仍将 GroupService 的来源加入轮表示为加入阶段；实现该领域模型时，显示状态需体现服务只读参与视图。
+计算结果小于 1 时，返回没有轮次哨兵值的**判别联合** `{ status: 'not-started', computedRound, opensAtPhase }`。`governanceMintWindow(p)` 返回可铸造的治理轮次（`p-1`），并用独立的 `awaiting-phase-end` 状态表示当前轮次尚待阶段结束。边界测试覆盖 `p = 1..4`、显示阶段、静默验证和无效阶段。开发 Action 时，请查阅当前的 [Action 轮次规格](https://github.com/LOVE20BSC/action/blob/main/docs/specs/01-executor-base.md) 和执行器接口。前端模型仍将 GroupService 的来源加入轮表示为加入阶段；实现该领域模型时，显示状态需体现服务只读参与视图。
 
 ## 存储与错误
 

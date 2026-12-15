@@ -26,7 +26,7 @@
 
 推论：界面上不出现“项目方发放”“官方空投奖励”“某人给你发币”，也不把协议激励写成“领取 / claim / 一键领取”——那会把协议的**铸造**说成用户去**取**。提案执行地址负责授权铸造，接收方在铸造时另行指定，两者不能混称；`distributor` 的中心化与否只描述它后续的分配方式。空投合约的链上动作确实叫 `claim`，但界面仍统一写“空投铸造”，**不得**写成“领取空投”；“领取”只允许出现在引用合约原文的代码/接口说明里，不进入任何面向用户的文案（协议激励语境尤其禁止）。
 
-**3）阶段与轮次**。定义查[正式词条](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md#phase)，合约时序查 [Core 阶段规格](https://github.com/LOVE20BSC/core/blob/main/docs/specs/03-phase.md)和 [Action 轮次规格](https://github.com/LOVE20BSC/action/blob/main/docs/specs/02-phase-model.md)。页面轮次必须带类型前缀，具体阶段号只在高级视图展示。四类轮次的展示规则见[交互规格 §4.9](docs/product/m0-ux-spec.md#49-轮次与阶段的展示格式owner-2026-11-17)。
+**3）阶段与轮次**。定义查[正式词条](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md#phase)，合约时序查 [Core 阶段规格](https://github.com/LOVE20BSC/core/blob/main/docs/specs/03-phase.md)和 [Action 轮次规格](https://github.com/LOVE20BSC/action/blob/main/docs/specs/01-executor-base.md)。页面轮次必须带类型前缀，具体阶段号只在高级视图展示。四类轮次的展示规则见[交互规格 §4.9](docs/product/m0-ux-spec.md#49-轮次与阶段的展示格式owner-2026-11-17)。
 
 **4）跨仓一词一义**（`naming-standards.md` §十「跨仓术语」，逐字）
 
