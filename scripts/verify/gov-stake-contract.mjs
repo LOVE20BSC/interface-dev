@@ -159,10 +159,10 @@ const stakeAbi = parseAbi([
   'function totalGovPower(address,uint256) view returns (uint256)',
   'function totalGovPowerAdded(address,uint256) view returns (uint256)',
   'function totalGovPowerRemoved(address,uint256) view returns (uint256)',
-  'function validBoostShares(address,uint256,uint256) view returns (uint256)',
-  'function totalValidBoostShares(address,uint256) view returns (uint256)',
-  'function totalValidBoostSharesAdded(address,uint256) view returns (uint256)',
-  'function totalValidBoostSharesRemoved(address,uint256) view returns (uint256)',
+  'function boostPower(address,uint256,uint256) view returns (uint256)',
+  'function totalBoostPower(address,uint256) view returns (uint256)',
+  'function totalBoostPowerAdded(address,uint256) view returns (uint256)',
+  'function totalBoostPowerRemoved(address,uint256) view returns (uint256)',
   'function boostStakeCap(address,uint256) view returns (uint256,uint256)',
   'function canWithdraw(address,uint256) view returns (bool)',
   'function lastMajorStakeRound(address,uint256) view returns (uint256)',
@@ -444,9 +444,9 @@ async function main() {
     await read(STAKE, stakeAbi, 'totalGovPowerRemoved', [TOKEN, round0]),
   );
   check(
-    '§0 totalValidBoostShares = 0',
+    '§0 totalBoostPower = 0',
     0n,
-    await read(STAKE, stakeAbi, 'totalValidBoostShares', [TOKEN, round0]),
+    await read(STAKE, stakeAbi, 'totalBoostPower', [TOKEN, round0]),
   );
   check('§0 TestLOVE20.totalSupply', T.TOKEN_SUPPLY, await read(TOKEN, erc20Abi, 'totalSupply'));
   check('§0 TestLOVE20.MAX_SUPPLY', T.MAX_SUPPLY, await read(TOKEN, erc20Abi, 'MAX_SUPPLY'));
@@ -597,24 +597,24 @@ async function main() {
     check('C2 totalStake.totalBoostShares', T.C2_BOOST, t2.boost);
     check('C2 totalStake.totalLiquidityShares 不变', T.C1_TLS, t2.tls);
     check(
-      'C2 validBoostShares(round,5)',
+      'C2 boostPower(round,5)',
       T.C2_BOOST,
-      await read(STAKE, stakeAbi, 'validBoostShares', [TOKEN, c2.round, MEMBER_ID]),
+      await read(STAKE, stakeAbi, 'boostPower', [TOKEN, c2.round, MEMBER_ID]),
     );
     check(
-      'C2 totalValidBoostShares(round)',
+      'C2 totalBoostPower(round)',
       T.C2_BOOST,
-      await read(STAKE, stakeAbi, 'totalValidBoostShares', [TOKEN, c2.round]),
+      await read(STAKE, stakeAbi, 'totalBoostPower', [TOKEN, c2.round]),
     );
     check(
-      'C2 totalValidBoostSharesAdded(round)',
+      'C2 totalBoostPowerAdded(round)',
       T.C2_BOOST,
-      await read(STAKE, stakeAbi, 'totalValidBoostSharesAdded', [TOKEN, c2.round]),
+      await read(STAKE, stakeAbi, 'totalBoostPowerAdded', [TOKEN, c2.round]),
     );
     check(
-      'C2 totalValidBoostSharesRemoved(round)',
+      'C2 totalBoostPowerRemoved(round)',
       0n,
-      await read(STAKE, stakeAbi, 'totalValidBoostSharesRemoved', [TOKEN, c2.round]),
+      await read(STAKE, stakeAbi, 'totalBoostPowerRemoved', [TOKEN, c2.round]),
     );
     const capAfter = await read(STAKE, stakeAbi, 'boostStakeCap', [TOKEN, MEMBER_ID]);
     check('C2 boostStakeCap.memberCap 不变（交叉核对）', T.C2_MEMBER_CAP, capAfter[0]);
@@ -704,19 +704,19 @@ async function main() {
       await read(STAKE, stakeAbi, 'totalGovPowerRemoved', [TOKEN, unlockPhase]),
     );
     check(
-      'C4 validBoostShares = 0',
+      'C4 boostPower = 0',
       0n,
-      await read(STAKE, stakeAbi, 'validBoostShares', [TOKEN, unlockPhase, MEMBER_ID]),
+      await read(STAKE, stakeAbi, 'boostPower', [TOKEN, unlockPhase, MEMBER_ID]),
     );
     check(
-      'C4 totalValidBoostShares = 0',
+      'C4 totalBoostPower = 0',
       0n,
-      await read(STAKE, stakeAbi, 'totalValidBoostShares', [TOKEN, unlockPhase]),
+      await read(STAKE, stakeAbi, 'totalBoostPower', [TOKEN, unlockPhase]),
     );
     check(
-      'C4 totalValidBoostSharesRemoved',
+      'C4 totalBoostPowerRemoved',
       T.C2_BOOST,
-      await read(STAKE, stakeAbi, 'totalValidBoostSharesRemoved', [TOKEN, unlockPhase]),
+      await read(STAKE, stakeAbi, 'totalBoostPowerRemoved', [TOKEN, unlockPhase]),
     );
     check(
       'C4 未到期 canWithdraw = false',
@@ -921,7 +921,7 @@ async function main() {
       weth: await balanceOf(WETH, OWNER_5),
       liq: await read(STAKE, stakeAbi, 'liquidityTokenAmount', [TOKEN]),
       govPower: await read(STAKE, stakeAbi, 'govPower', [TOKEN, round, MEMBER_ID]),
-      validBoost: await read(STAKE, stakeAbi, 'validBoostShares', [TOKEN, round, MEMBER_ID]),
+      boostPower: await read(STAKE, stakeAbi, 'boostPower', [TOKEN, round, MEMBER_ID]),
     };
     const tx = await send({
       from: OWNER_5,
@@ -948,9 +948,9 @@ async function main() {
       await read(STAKE, stakeAbi, 'govPower', [TOKEN, round, MEMBER_ID]),
     );
     check(
-      'C6 回滚后 validBoostShares 不变',
-      before.validBoost,
-      await read(STAKE, stakeAbi, 'validBoostShares', [TOKEN, round, MEMBER_ID]),
+      'C6 回滚后 boostPower 不变',
+      before.boostPower,
+      await read(STAKE, stakeAbi, 'boostPower', [TOKEN, round, MEMBER_ID]),
     );
     check('C6 回滚后 TestLOVE20 余额 不变', before.token, await balanceOf(TOKEN, OWNER_5));
     check('C6 回滚后 TestWETH 余额 不变', before.weth, await balanceOf(WETH, OWNER_5));

@@ -80,7 +80,7 @@ function StakeTokenBody({ ctx, q }: { readonly ctx: GovContextValue; readonly q:
         <div className="mt-3">
           <StakeStatRow
             label={copy.gov.accelerated.valid}
-            value={formatTokenAmount(ctx.member.validBoostShares, token.decimals)}
+            value={formatTokenAmount(ctx.member.boostPower, token.decimals)}
             testId="gov-accelerated-valid"
           />
           <StakeStatRow

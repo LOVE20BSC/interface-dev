@@ -53,7 +53,7 @@
 | `stake.memberStake(TestLOVE20, 1)` | `(liquidityShares=4472135954999579391818, boostShares=0, promisedWaitingPhases=1, unlockRequestPhase=0, tokenAmountForLiquidity=199999999999999999955278, parentTokenAmountForLiquidity=99999999999999999977, firstGovVoteRound=2)` | 治理权 `= 4472135954999579391818 × 1` |
 | `stake.memberStake(TestLOVE20, 5)` | 全 `0`（未质押） | 本文件 C1–C4 的操作对象 |
 | `stake.govVotes(TestLOVE20, 211, 1)` / `totalGovVotes(211)` / `totalGovVotesAdded(211)` | `4472135954999579391818` / `4472135954999579391818` / `4472135954999579391818` | `totalGovVotesRemoved(211) = 0` |
-| `stake.totalValidBoostShares(211)` | `0` | 尚无加速质押 |
+| `stake.totalBoostPower(211)` | `0` | 尚无加速质押 |
 | TestLOVE20 `totalSupply()` / `MAX_SUPPLY()` | `999995499999099999909999997` / `10000000000000000000000000000` | 加速上限的唯一供应量输入（`totalSupply` 只在空投铸造与销毁时变化；本链无 swap → 无销毁）。**这个数就是基线错误的敏感点**（旧 8545 口径是 `999994599998649999819999988`，差 `900000450000090000009 wei`） |
 | MemberNFT `totalSupply()` | `5` | 只有 memberId 1–5（`ownerOf(6)` revert `ERC721NonexistentToken(6)`）；owner 见 §0.5 |
 
@@ -138,7 +138,7 @@ anvil 固定账户（mnemonic `test test … junk`）；本文件把「anvil 第
    ```
    注意 `liquidityTokenAmount` 是**全社区累计本金**（不是该成员的），`V_m/V_tot` 用**当轮**治理权。
 3. 上限校验：`member.boostShares + boostAmount ≤ memberCap`，否则 `BoostCapExceeded(token, memberId, boostAmount, memberCap − boostShares)`（`allowed` 是**余量**，不是 `memberCap`）。
-4. 效果：`boostShares += boostAmount`、`totalBoostShares += boostAmount`、`validBoostShares(memberId, P) += boostAmount`、`totalValidBoostSharesAdded(P) += boostAmount`；**若 `phases` 未变则治理权不变**（加速质押本身不产生治理权）；`phases` 抬高时才 `govPowerAdded = liquidityShares × (phases − prevPhases)`。
+4. 效果：`boostShares += boostAmount`、`totalBoostShares += boostAmount`、`boostPower(memberId, P) += boostAmount`、`totalBoostPowerAdded(P) += boostAmount`；**若 `phases` 未变则治理权不变**（加速质押本身不产生治理权）；`phases` 抬高时才 `govPowerAdded = liquidityShares × (phases − prevPhases)`。
 
 **③ 增加解锁期 `increasePromisedWaitingPhases(token, memberId, phases)`**（owner only）
 
@@ -147,7 +147,7 @@ anvil 固定账户（mnemonic `test test … junk`）；本文件把「anvil 第
 **④ 申请解锁 `unstake(token, memberId)`**（owner only）
 
 前置：有流动性、无在途申请、**本阶段该成员没投过票也没推举过**（否则 `GovPowerUsed`）。
-效果：`unlockRequestPhase = P`；`govPowerRemoved = V_m = shares × phases`（治理权清零）；`validBoostShares(memberId, P) −= boostShares`（`totalValidBoostSharesRemoved(P) += boostShares`）；**`member.liquidityShares` / `boostShares` 不清零**（撤出时才处理）。
+效果：`unlockRequestPhase = P`；`govPowerRemoved = V_m = shares × phases`（治理权清零）；`boostPower(memberId, P) −= boostShares`（`totalBoostPowerRemoved(P) += boostShares`）；**`member.liquidityShares` / `boostShares` 不清零**（撤出时才处理）。
 
 **⑤ 撤出 `withdraw(token, memberId, deadline)`**（owner only）
 
@@ -228,8 +228,8 @@ C2 执行后：
 | --- | --- | --- |
 | `memberStake(t,5).boostShares` | `9571385499991385715425` | `9,571.38` |
 | `stake.totalStake(t).totalBoostShares` | `9571385499991385715425` | `9,571.38` |
-| `stake.validBoostShares(t,211,5)` | `9571385499991385715425` | `9,571.38` |
-| `stake.totalValidBoostSharesAdded(t,211)` | `9571385499991385715425` | — |
+| `stake.boostPower(t,211,5)` | `9571385499991385715425` | `9,571.38` |
+| `stake.totalBoostPowerAdded(t,211)` | `9571385499991385715425` | — |
 | **治理权（不变）** | `223606797749978969640` / `totalGovPower = 4695742752749558361458` | `223.6067` |
 | 账户 TestLOVE20 扣款 | `9571385499991385715425` | — |
 
@@ -255,8 +255,8 @@ C4 从 C3 的状态出发。`unlockRequestPhase = P = 211`（实测，与 §0 �
 | `unstake` 移除治理权 | `22360679774997896964 × 25` | `559016994374947424100` | `我的治理权归 0` |
 | `unlockRequestPhase` | `= P` | `211` | 「还要再等 26 个阶段（约 52 分钟）才能撤出」 |
 | `canWithdraw`（未到期） | `211 ≤ 211 + 25` → `false` | `false` | 未到期 |
-| `totalValidBoostSharesRemoved(t,211)` | `= boostShares` | `9571385499991385715425` | 加速份额归 0 |
-| `validBoostShares(t,211,5)` | `0` | `0` | — |
+| `totalBoostPowerRemoved(t,211)` | `= boostShares` | `9571385499991385715425` | 加速份额归 0 |
+| `boostPower(t,211,5)` | `0` | `0` | — |
 | `totalGovPower(211)`（unstake 后） | `5031152949374526815918 − 559016994374947424100` | `4472135954999579391818` | `4,472.13`（社区总治理权） |
 
 到期条件：`P_withdraw > 211 + 25 = 236` → **阶段 237**（`phaseInfo(212) = (25321, 120)`，阶段 n 起始块 `= 25201 + (n−211)×120`，故阶段 237 起始块 `= 25201 + 26×120 = 28321`）。`anvil_mine` 推块到 28321 后 `withdraw`：
@@ -302,7 +302,7 @@ C4 执行后的链上终态：
 | 交易回执 | `status = reverted`（gas 照扣，资产不动） |
 | `totalStake.totalBoostShares` | 与提交前完全相同（`9571385499991385715425`） |
 | `memberStake(t,5).boostShares` | 完全相同（`9571385499991385715425`） |
-| `validBoostShares(t,current,5)` / `totalValidBoostShares(current)` | 完全相同 |
+| `boostPower(t,current,5)` / `totalBoostPower(current)` | 完全相同 |
 | 账户 TestLOVE20 / TestWETH / pair 储备 / `totalLiquidityShares` | 完全相同 |
 | 治理权 / `liquidityTokenAmount` | 完全相同 |
 
@@ -337,16 +337,16 @@ node scripts/verify/gov-stake-contract.mjs
 | --- | --- | --- | --- |
 | §0 初始状态（37 项） | `pair.getReserves` / `pair.totalSupply` / `stake.totalStake` / `stake.memberStake(1)` / `stake.memberStake(5)` / `stake.liquidityTokenAmount` / `token.totalSupply` / `token.MAX_SUPPLY` / `MemberNFT.totalSupply`+`ownerOf(1)`+`ownerOf(5)` / 8 个协议参数 / 账户余额 | 逐字等于 §0.3–§0.5（含 `token.totalSupply = 999995499999099999909999997`、`MAX_SUPPLY = 1e28`、`MemberNFT.totalSupply = 5`、`ownerOf(5) = 0x15d3…6A65`） | 0 |
 | C1 流动性质押 | tx `0xf442444543bff63eade3f1c2263fd493b0c57ecbfb6bf237f4e91749d20ac8e6`（`stakeLiquidity`，block 25235） | `memberStake(5)`：`liquidityShares = 22360679774997896964`、`phases = 10`、`firstGovVoteRound = 211`、`tokenAmountForLiquidity = 999999999999999999995`、`parentTokenAmountForLiquidity = 499999999999999999`；`totalStake`：`totalLiquidityShares = totalLp = withdrawableLp = 4494496634774577288782`、`feeLp = 0`、`tokenAmountForLiquidity = 200999999999999999955278`、`parent = 100499999999999999977`；`liquidityTokenAmount = 201000000000000000000000`；`govVotes = 223606797749978969640`；`totalGovVotes = totalGovVotesAdded = 4695742752749558361458`；pair `totalSupply = 4494496634774577289782`、储备 `201000000000000000000000` / `100500000000000000000`；扣款 TestLOVE20 `1e21`、TestWETH 净 `+5e17` | 0 |
-| C2 加速质押 | tx `0x24b7780f968eadc0037e42be1b2a9c4425f3bf1a4d840d17adc53c6ab4c44a58`（`stakeBoost`，block 25237；前一笔 `approve` 在 25236） | `boostStakeCap` = `(19142770999982771430850, 0)` → 交易后 `(19142770999982771430850, 9571385499991385715425)`；`member.boostShares = totalStake.totalBoostShares = validBoostShares = totalValidBoostSharesAdded = 9571385499991385715425`；`totalValidBoostSharesRemoved = 0`；`lastMajorStakeRound = 211`（tx 所在阶段）；**治理权 `223606797749978969640` 与 `totalGovVotes 4695742752749558361458` 不变**；扣款 `9571385499991385715425` | 0 |
+| C2 加速质押 | tx `0x24b7780f968eadc0037e42be1b2a9c4425f3bf1a4d840d17adc53c6ab4c44a58`（`stakeBoost`，block 25237；前一笔 `approve` 在 25236） | `boostStakeCap` = `(19142770999982771430850, 0)` → 交易后 `(19142770999982771430850, 9571385499991385715425)`；`member.boostShares = totalStake.totalBoostShares = boostPower = totalBoostPowerAdded = 9571385499991385715425`；`totalBoostPowerRemoved = 0`；`lastMajorStakeRound = 211`（tx 所在阶段）；**治理权 `223606797749978969640` 与 `totalGovVotes 4695742752749558361458` 不变**；扣款 `9571385499991385715425` | 0 |
 | C3 增加解锁期 | tx `0xffc74e1372a6f977fea59a83732ea8b7f7f757164093b7c99686738435b46430`（`increasePromisedWaitingPhases`，block 25238） | `phases = 25`；`govVotes = 559016994374947424100`；`totalGovVotesAdded = totalGovVotes = 5031152949374526815918` | 0 |
-| C4 申请解锁 | tx `0x620dee58299a15c4520a4d1c54d4b428d0afa5c391288287bbe5a4d0dc3ff0cf`（`unstake`，block 25239，phase 211） | `unlockRequestPhase = 211`；`govVotes = 0`；`totalGovVotes = 4472135954999579391818`；`totalGovVotesRemoved = 559016994374947424100`；`validBoostShares = totalValidBoostShares = 0`；`totalValidBoostSharesRemoved = 9571385499991385715425`；`liquidityShares` / `boostShares` 不清零（`22360679774997896964` / `9571385499991385715425`）；`canWithdraw = false` | 0 |
+| C4 申请解锁 | tx `0x620dee58299a15c4520a4d1c54d4b428d0afa5c391288287bbe5a4d0dc3ff0cf`（`unstake`，block 25239，phase 211） | `unlockRequestPhase = 211`；`govVotes = 0`；`totalGovVotes = 4472135954999579391818`；`totalGovVotesRemoved = 559016994374947424100`；`boostPower = totalBoostPower = 0`；`totalBoostPowerRemoved = 9571385499991385715425`；`liquidityShares` / `boostShares` 不清零（`22360679774997896964` / `9571385499991385715425`）；`canWithdraw = false` | 0 |
 | C4 到期判定 | `phaseInfo(237) = (28321, 120)`；`anvil_mine` 推到 block 28321 → `phaseAtBlock = 237` | `237 > 211 + 25 = 236` → `canWithdraw = true` | 0 |
 | C4 撤出 | tx `0x22dc43434a3a076fca0042dd75d9851b8ad4aae7cd46a4134f1193a9b8a21d44`（`withdraw`，block 28322，phase 237） | 到账 `+10571385499991385715420 TestLOVE20`、`+499999999999999999 TestWETH`；`memberStake(5)` 全 0（含 `unlockRequestPhase`、`firstGovVoteRound`）；`totalLiquidityShares = withdrawableLp = 4472135954999579391818`、`totalBoostShares = 0`、`liquidityTokenAmount = 199999999999999999999782`；pair `totalSupply = 4472135954999579392818`、储备 `200000000000000000000005` / `100000000000000000001`；Stake 的代币/WETH 余额都回 0 | 0 |
 | C5① 超上限 | C1+C2 状态后 `eth_call` `stakeBoost(t, 9571385499991385715426, 10, 5, deadline)` | revert `0x837ed964` = `BoostCapExceeded(0x8aCd…41FF, 5, 9571385499991385715426, 9571385499991385715425)`（参数逐个相等，`allowed` 是**余量**）；随后用满余量的真交易 tx `0x2a5885b9dcba6a447a82f2b4e755d61a7d5faf41107aee9969091fc54c800490` 成功，`boostShares = 19142770999982771430850 = memberCap` | 0 |
 | C5② 解锁期越界 | `eth_call` `stakeLiquidity(t, 1e21, 5e17, {0,101}, 5, deadline)` | `0x50a046ad` = `InvalidPromisedWaitingPhases(0, 1, 100)` / `(101, 1, 100)` | 0 |
 | C5③ 金额 0 | `eth_call` 三条 | `0x82c4a8c9` `ZeroTokenAmount()` / `0xe6e1b13a` `ZeroParentTokenAmount()` / `0xbbaa8875` `ZeroBoostAmount()` | 0 |
 | C5④ 未质押就加速 | §0 状态 `eth_call` `stakeBoost(t, 1e18, 1, 5, deadline)` | `0x42b29552` = `NoStakedLiquidity(0x8aCd…41FF, 5)` | 0 |
-| C6 失败回滚 | tx `0x1265155bb8fd4c5f149cc9c39621a06b223b5a286e9d75bd71e8878b797f4e7d`（C1+C2 之后发超上限 `stakeBoost`） | 回执 `status = reverted`；`totalBoostShares` / `member.boostShares` / `totalLiquidityShares` / `liquidityTokenAmount` / 治理权 / `validBoostShares` / 两侧余额 / pair 储备与 `totalSupply` 全部与提交前逐 wei 相同 | 0 |
+| C6 失败回滚 | tx `0x1265155bb8fd4c5f149cc9c39621a06b223b5a286e9d75bd71e8878b797f4e7d`（C1+C2 之后发超上限 `stakeBoost`） | 回执 `status = reverted`；`totalBoostShares` / `member.boostShares` / `totalLiquidityShares` / `liquidityTokenAmount` / 治理权 / `boostPower` / 两侧余额 / pair 储备与 `totalSupply` 全部与提交前逐 wei 相同 | 0 |
 
 以下命令从同一份 Anvil 导出取地址，查询链上的当前状态。脚本结束时会回滚场景交易，验证时的读数和交易哈希可在脚本日志中查询。
 
@@ -364,7 +364,7 @@ cast call "$STAKE" 'canWithdraw(address,uint256)(bool)' "$TOKEN" 5 --rpc-url "$R
 
 补充事实（供复核）：
 
-- 脚本的期望值全部是 §1 的**常量**；`boostStakeCap` / `memberStake` / `totalStake` / `govPower` / `validBoostShares` 只作为「交叉核对」行出现（标签里写明），不参与任何期望值推导。
+- 脚本的期望值全部是 §1 的**常量**；`boostStakeCap` / `memberStake` / `totalStake` / `govPower` / `boostPower` 只作为「交叉核对」行出现（标签里写明），不参与任何期望值推导。
 - **基线敏感性**：C2 的 `mintedShare` 是唯一吃 `token.totalSupply()` 的量（`mulDiv(201000000000000000000000, 999995499999099999909999997, 1e28)`）。换回 8545 基线（`999994599998649999819999988`）会得到 `20099891459972864996381` / `memberCap 19142753771402728571985` / `boost 9571376885701364285992`——这正是本文件 13:10 前那一版的值，**已作废**。C1/C3 的数值与基线无关（不吃 `totalSupply`），两版逐 wei 相同。
 - **授权是逐笔消耗的**：C1 的 `approve(Stake, 1e21)` 正好用完，C2 的加速质押必须再 `approve(Stake, boostAmount)`，否则会 revert 在 `ERC20InsufficientAllowance`（selector `0xfb8f41b2`）而不是 `BoostCapExceeded`。
 - 本轮用 `anvil_mine` 推到 `phaseInfo(P + phases + 1)` 给出的阶段起始块。C4 在阶段 3 申请解锁，首个可撤阶段是 29，起始块为 3361，`withdraw` 落在区块 3362。
@@ -418,7 +418,7 @@ cast call "$STAKE" 'canWithdraw(address,uint256)(bool)' "$TOKEN" 5 --rpc-url "$R
 | 页面字段 | 应显示（逐字，数值部分） | 来源（§1 理论值 wei） |
 | --- | --- | --- |
 | 申请解锁回执 | `扣除治理权 559.0169` | `Unstaked.govPowerRemoved = 559016994374947424100` |
-| 申请解锁后：我的治理权 / 本阶段有效加速份额 | `0` / `0` | `unstake` 扣除治理权与有效加速份额，已质押的流动性份额 `22.3606` 和加速质押量 `9,571.38` 留待撤出 |
+| 申请解锁后：我的治理权 / 本阶段加速权 | `0` / `0` | `unstake` 扣除治理权与加速权，已质押的流动性份额 `22.3606` 和加速质押量 `9,571.38` 留待撤出 |
 | 解锁状态 | `已申请解锁` + `还要再等 26 个阶段（约 52 分钟）才能撤出` | 申请阶段 `Q`，`phases = 25` |
 | 到期可用态 | 撤出按钮可点（`canWithdraw = true`） | 首个可撤阶段为 `Q + 26` |
 | **撤出回执两侧金额** | `10,571.38 TestLOVE20` + `0.499999 TestWETH` | `10571385499991385715420` / `499999999999999999` |
@@ -496,8 +496,8 @@ spec（**2026-11-17 晚按 TKM 多页面 IA 重写后为 8 条 `test()`**；下�
 
 **2026-11-18 20:05 变更（owner：首页两 tab 按旧版截图重排 + 首押承诺解锁期改下拉 + 非智能模式两侧联动）**：数值口径（§1）一个 wei 没变，变的是版面与输入方式：
 
-- **首页「我的」**：2×2 摘要 = `我的有效治理权 223.6067` / `我承诺的解锁期 10 个阶段`（下一行 `约 20 分钟`）/ `我的治理权占比 4.76%` / `加速质押占比 0%` → 两个入口 `流动性质押获取治理权` / `加速质押增加加速激励` → 描边按钮 `铸造 治理激励`；有仓位时下面是明细（份额 `22.3606` 等）与解锁动作。
-- **首页「社区」**：头条 `社区总治理权 4,695.74`（本阶段；**2026-11-19 起该「本阶段」小字已删**）→ 治理公示（`投票中的行动` / `验证中的行动`）→ 四格 `4,494.49` / `4,494.49` / `0` / `0`（社区流动性质押份额 / 流动性凭证总量 / 本阶段有效加速份额 / 累计销毁社区代币）→ 两个入口。旧版头条「APY」与「预计新增铸币 / SL / ST 凭证」在 `Stake` 里没有对应 view，按硬规则 4 换成真实口径，不编数；完整社区口径仍在 `/stake/liquid`。
+- **首页「我的」**：2×2 摘要 = `我的有效治理权 223.6067` / `我承诺的解锁期 10 个阶段`（下一行 `约 20 分钟`）/ `我的治理权占比 4.76%` / `加速权占比 0%` → 两个入口 `流动性质押获取治理权` / `加速质押增加加速激励` → 描边按钮 `铸造 治理激励`；有仓位时下面是明细（份额 `22.3606` 等）与解锁动作。
+- **首页「社区」**：头条 `社区总治理权 4,695.74`（本阶段；**2026-11-19 起该「本阶段」小字已删**）→ 治理公示（`投票中的行动` / `验证中的行动`）→ 四格 `4,494.49` / `4,494.49` / `0` / `0`（社区流动性质押份额 / 流动性凭证总量 / 本阶段加速权 / 累计销毁社区代币）→ 两个入口。旧版头条「APY」与「预计新增铸币 / SL / ST 凭证」在 `Stake` 里没有对应 view，按硬规则 4 换成真实口径，不编数；完整社区口径仍在 `/stake/liquid`。
 - **首次质押承诺解锁期**：下拉列表（选项来自 `PROMISED_WAITING_PHASES_MIN..MAX`，每项 `N 个阶段 · 约 X`；本链 `1 个阶段 · 约 2 分钟` … `100 个阶段 · 约 3.3 小时`），默认 `1`；选择后回执与 §1 的 `10 个阶段` 一致。
 - **非智能模式两侧联动**：填 `1000` TestLOVE20 → 父币自动 `0.5`；再改父币 `1` → 社区代币自动 `2000`；因此 C1 不再需要「先填 1 再被合约截断成 0.5」，但 C1 期望值不变（`按池子比例实际存入 1,000 TestLOVE20 + 0.5 TestWETH。` → `223.6067`）。
 - **文案**：顶卡按钮 `调整` → `提高`，回执标题 `承诺解锁期已增加` → `承诺解锁期已提高`；`质押LP` 相关可见文案改为 `流动性质押` / `去质押流动性`。
@@ -507,8 +507,8 @@ spec（**2026-11-17 晚按 TKM 多页面 IA 重写后为 8 条 `test()`**；下�
 
 **2026-11-18 23:20 变更（owner：质押资产卡挪到我的页 + 查询只按身份 NFT）**：**C1–C4 数值口径（§1）不变**，改的是页面位置与查询入口：
 
-- **`/gov` 我的 tab**：只剩摘要卡（2×2 统计「我的有效治理权 / 我承诺的解锁期 / 我的治理权占比 / 加速质押占比」→ 两个质押入口 → 描边按钮「铸造 治理激励」）与治理权作用卡；原「我的流动性质押」明细卡（份额 / 加速份额 / 预计可取回 / 解锁状态 + 提高承诺解锁期 / 申请解锁 / 撤出）**整体删除并移到 `/me`**。无仓位时仍是「立即成为治理者」引导卡。
-- **`/gov` 社区 tab**：摘要卡 = 「社区总治理权」头条（本阶段；**2026-11-19 起「本阶段」小字已删**）+ 一个行动入口按钮（`投票中的行动`；**「验证中的行动」在新协议里不存在，按钮已移除**，20:05 记录里的该入口随之作废；**不再有「治理公示」标题和外框**）+ 2×2 统计（社区流动性质押份额 / 流动性凭证总量 / 本阶段有效加速份额 / 累计销毁社区代币）；**两个质押入口链接删除**。
+- **`/gov` 我的 tab**：只剩摘要卡（2×2 统计「我的有效治理权 / 我承诺的解锁期 / 我的治理权占比 / 加速权占比」→ 两个质押入口 → 描边按钮「铸造 治理激励」）与治理权作用卡；原「我的流动性质押」明细卡（份额 / 加速份额 / 预计可取回 / 解锁状态 + 提高承诺解锁期 / 申请解锁 / 撤出）**整体删除并移到 `/me`**。无仓位时仍是「立即成为治理者」引导卡。
+- **`/gov` 社区 tab**：摘要卡 = 「社区总治理权」头条（本阶段；**2026-11-19 起「本阶段」小字已删**）+ 一个行动入口按钮（`投票中的行动`；**「验证中的行动」在新协议里不存在，按钮已移除**，20:05 记录里的该入口随之作废；**不再有「治理公示」标题和外框**）+ 2×2 统计（社区流动性质押份额 / 流动性凭证总量 / 本阶段加速权 / 累计销毁社区代币）；**两个质押入口链接删除**。
 - **`/me`（我的页）**：新增 `钱包余额` / `质押资产` 两个标签（默认钱包余额，切到「质押资产」才挂载治理域读）。「质押资产」下是精简后的「我的流动性质押」卡：两行——**流动性质押份额**（旁一个信息按钮，弹层显示份额与预计可取回社区代币 / 父币，有加速量时再加预计可取回加速代币）与**加速激励质押量**（原「加速质押份额」改名，删掉「只统计本阶段有效的加速份额」小字；数据源 = `memberStake.boostShares`，即已质押的加速量，不按阶段折算，申请解锁后仍在、撤出才清零）；**删掉**「正常质押中」状态框与「提高承诺解锁期」按钮（承诺解锁期统一在流动性质押 / 加速激励质押页顶部调整）；**申请解锁**改为卡片右上角链接，未申请 `申请解锁` / 解锁中 `查看解锁进度` / 可撤出 `撤出`，均指向 `/stake/unstake`，解锁中额外一行剩余阶段提示；无仓位为空态卡 + `去质押流动性`；未连接 / 无身份 NFT 走治理域统一门禁阶梯。
 - **治理权查询**：移除按钱包地址查询；只按身份 NFT，两模式 `NFT ID` / `NFT 名称`（名称用链上 `memberId(name)` 解析成编号，O(1)）。结果仍显示 NFT ID / 名称 / 当前持有人地址 / 查询目标地址 / 治理权 / 占总治理权比例（均带复制）与备注；不再有按地址枚举身份 NFT 的汇总口径。**2026-11-19 起改为输入即查询**：ID 模式输入合法编号即查、名称模式 300 ms 防抖后自动解析再查，不用先点「查询」；「查询」按钮保留为手动重取，名称占位「输入身份 NFT 名称」；仍只按身份 NFT ID / 名称，不提供按钱包地址查询。
 - **浏览器回归**：治理 spec 的页面状态、视口和主题均由可重复断言覆盖，截图仅写入本地忽略目录。

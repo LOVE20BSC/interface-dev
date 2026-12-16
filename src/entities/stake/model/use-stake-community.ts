@@ -16,8 +16,8 @@ export interface StakeCommunity {
   readonly feeLp: bigint | undefined;
   /** 本阶段社区总治理权（`totalGovPower(token, 当前阶段)`）。 */
   readonly totalGovPower: bigint | undefined;
-  /** 本阶段社区有效加速份额（`totalValidBoostShares(token, 当前阶段)`）。 */
-  readonly totalValidBoostShares: bigint | undefined;
+  /** 本阶段社区加速权（`totalBoostPower(token, 当前阶段)`）。 */
+  readonly totalBoostPower: bigint | undefined;
   /** 累计销毁的社区代币（`totalBurnedToken`）。 */
   readonly totalBurnedToken: bigint | undefined;
   /** 累计存入的社区代币本金（`liquidityTokenAmount`，加速上限的基数）。 */
@@ -36,7 +36,7 @@ const IDLE: StakeCommunity = {
   totalBoostShares: undefined,
   feeLp: undefined,
   totalGovPower: undefined,
-  totalValidBoostShares: undefined,
+  totalBoostPower: undefined,
   totalBurnedToken: undefined,
   liquidityTokenAmount: undefined,
   tokenAmountForLiquidity: undefined,
@@ -46,7 +46,7 @@ const IDLE: StakeCommunity = {
 
 /**
  * 当前社区的质押总量（`totalStake` 的八元组取前四项）+ 本阶段的社区总治理权与
- * 有效加速份额 + 累计销毁量。
+ * 加速权 + 累计销毁量。
  *
  * 用途：我的占比 = 我的治理权 / 社区总治理权；加速上限由合约自己算，这里只展示
  * 社区盘子的规模。所有阶段相关的读在阶段未知时保持禁用，避免 `RoundNotStarted`。
@@ -95,7 +95,7 @@ export function useStakeCommunity(
       {
         address: stake,
         abi: stakeAbi,
-        functionName: 'totalValidBoostShares' as const,
+        functionName: 'totalBoostPower' as const,
         args: [tokenAddress, currentPhase] as const,
       },
     ];
@@ -139,7 +139,7 @@ export function useStakeCommunity(
     totalBoostShares: totalTuple?.[4],
     feeLp: totalTuple?.[3],
     totalGovPower: uintOf(govPowerEntry),
-    totalValidBoostShares: uintOf(boostEntry),
+    totalBoostPower: uintOf(boostEntry),
     totalBurnedToken: uintOf(burnedEntry),
     liquidityTokenAmount: uintOf(principalEntry),
     tokenAmountForLiquidity: totalTuple?.[5],

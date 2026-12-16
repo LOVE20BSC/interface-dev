@@ -1,6 +1,6 @@
 # ADR-0016 · 已知执行器 = 一个插件：结构化载荷放在 `entities`，`domain` 只留口径
 
-> **2026-12-11 修订。** LP 行动与链群服务的创建表单已有链上创建与读回证据。链群服务按单个动态 tuple 编码，`0/0`、`20.5/0`、`20.5/10` 均通过专用 8566 合约线读回，空数组与两层非零也通过 G17 浏览器推举读回。链群行动仍保留既有平铺编码，tuple 对齐另案处理。[创建载荷的 ABI](#创建载荷的-abi)
+> **2026-12-17 修订。** 同步 action `ebda0c6`（core `bcce92f`）：LP 行动创建载荷缩为两个字段、固定 64 字节；链群行动新增 `minJoinAmount`、移除 `activationMinGovRatio`，并改为 `abiEncoding: 'tuple'` 的单个动态结构体；链群服务不变。2026-12-11 的 LP / 链群服务 / G17 读回证据仍有效，链群行动的平铺编码叙述为当时历史。[创建载荷的 ABI](#创建载荷的-abi)
 
 - 状态：Accepted
 - 日期：2026-12-06
@@ -19,8 +19,8 @@
 
 | 执行器 | 创建载荷 | 投票附件 |
 | --- | --- | --- |
-| `LpExecutor` | `LpCreationParams`，三个静态字段，固定 96 字节 | 非空 `voteData` 回滚 `UnexpectedVoteData` |
-| `GroupActionExecutor` | `GroupActionCreationParams`，七个标量和两个动态清单；当前前端仍使用既有平铺编码 | 可选 32 字节验证人编号 |
+| `LpExecutor` | `LpCreationParams`，两个静态字段，固定 64 字节 | 非空 `voteData` 回滚 `UnexpectedVoteData` |
+| `GroupActionExecutor` | `GroupActionCreationParams`，七个标量（含 `minJoinAmount`）和两个动态清单；声明为单个动态 tuple | 可选 32 字节验证人编号 |
 | `GroupServiceExecutor` | `GroupServiceCreationParams`，三个标量和一个动态比例数组；声明为单个动态 tuple | 非空 `voteData` 回滚 `UnexpectedVoteData` |
 
 两个硬约束决定了代码放哪：
@@ -107,21 +107,22 @@ interface ProposalExecutorPlugin {
 
 ## 创建载荷的 ABI
 
-复核基线为 `interface-dev@478b518`、`core@b544b116` 与 `action@56a8e09`。回调模式下，Core 将 `ProposalBody.creationData` 原样交给执行器。链群行动和链群服务各按**一个动态结构体**解码，对应 ABI 的单个 tuple。外层首个 32 字节字的值为 `0x20`，结构体内部按接口字段顺序排列。LP 结构体只有静态字段，单个 tuple 与平铺三个参数的结果逐字节相同。[Core Submit](https://github.com/LOVE20BSC/core/blob/b544b1163207f932a1cb267f9d402a7feb24b04c/src/Submit.sol#L115-L132) · [链群行动解码](https://github.com/LOVE20BSC/action/blob/56a8e0990501ece392ee83582056ff5381cb0071/src/GroupActionManager.sol#L55-L63) · [链群服务解码](https://github.com/LOVE20BSC/action/blob/56a8e0990501ece392ee83582056ff5381cb0071/src/GroupServiceExecutor.sol#L599-L618)
+复核基线为 action `ebda0c62d172cc71ed8569f81b72cc4c9d690823`（core `bcce92f957d8bf0bde4bf2c5801dee25644d332f`）。回调模式下，Core 将 `ProposalBody.creationData` 原样交给执行器。链群行动和链群服务各按**一个动态结构体**解码，对应 ABI 的单个 tuple。外层首个 32 字节字的值为 `0x20`，结构体内部按接口字段顺序排列。LP 结构体只有两个静态字段，单个 tuple 与平铺两个参数的结果逐字节相同（64 字节）。[Core Submit](https://github.com/LOVE20BSC/core/blob/bcce92f957d8bf0bde4bf2c5801dee25644d332f/src/Submit.sol#L115-L132) · [链群行动解码](https://github.com/LOVE20BSC/action/blob/ebda0c62d172cc71ed8569f81b72cc4c9d690823/src/GroupActionManager.sol#L58) · [链群服务解码](https://github.com/LOVE20BSC/action/blob/ebda0c62d172cc71ed8569f81b72cc4c9d690823/src/GroupServiceExecutor.sol#L570)
 
-当前 `encodeExecutorPayload` 的缺省路径仍用 `encodeAbiParameters(parameters, encoded)` 把各字段作为独立参数。链群服务创建规格声明 `abiEncoding: 'tuple'`，公共编码器按 Solidity 接口顺序和 ABI 类型组装 `components`，用 `encodeAbiParameters([{ type: 'tuple', components }], [values])` 生成 `creationData`。链群行动没有声明该开关，继续走原来的平铺路径。`/submit/new` 的预览和 `buildSubmit` 均通过创建适配器取值，最终写入口将 `body` 交给 `Submit.submitNewProposal`。链群行动的投票附件继续使用空值或单个 32 字节 `uint256 verifierId`。三个已知执行器的 `submitData` 固定传 `0x`。[插件与注册表](../../src/entities/proposal-executor/lib/registry.ts) · [编码器](../../src/entities/proposal-executor/lib/encode.ts) · [表单预览](../../src/features/governance-submit/ui/submit-panel.tsx) · [提交构建](../../src/features/governance-submit/lib/submit-form.ts) · [写入适配器](../../src/features/governance-submit/model/submit-write-adapter.ts)
+`encodeExecutorPayload` 的缺省路径用 `encodeAbiParameters(parameters, encoded)` 把各字段作为独立参数（LP 的静态结构体走这里）。链群行动与链群服务声明 `abiEncoding: 'tuple'`，公共编码器按 Solidity 接口顺序和 ABI 类型组装 `components`，用 `encodeAbiParameters([{ type: 'tuple', components }], [values])` 生成 `creationData`。`/submit/new` 的预览和 `buildSubmit` 均通过创建适配器取值，最终写入口将 `body` 交给 `Submit.submitNewProposal`。链群行动的投票附件继续使用空值或单个 32 字节 `uint256 verifierId`。三个已知执行器的 `submitData` 固定传 `0x`。[插件与注册表](../../src/entities/proposal-executor/lib/registry.ts) · [编码器](../../src/entities/proposal-executor/lib/encode.ts) · [表单预览](../../src/features/governance-submit/ui/submit-panel.tsx) · [提交构建](../../src/features/governance-submit/lib/submit-form.ts) · [写入适配器](../../src/features/governance-submit/model/submit-write-adapter.ts)
 
-| 创建数据样例 | 平铺参数的长度 | 合约要求的单个 tuple 长度 |
-| --- | ---: | ---: |
-| LP | 96 字节 | 96 字节 |
-| 链群行动，两个验证清单为空 | 352 字节 | 384 字节 |
-| 链群服务，Provider 比例数组为空 | 160 字节 | 192 字节 |
-| 链群服务，一个 Provider 比例 | 192 字节 | 224 字节 |
-| 链群服务，两个 Provider 比例 | 224 字节 | 256 字节 |
+| 创建数据样例 | 当前编码长度 |
+| --- | ---: |
+| LP | 64 字节 |
+| 链群行动，两个验证清单为空 | 384 字节 |
+| 链群行动，两个清单各两条 | 768 字节 |
+| 链群服务，Provider 比例数组为空 | 192 字节 |
+| 链群服务，一个 Provider 比例 | 224 字节 |
+| 链群服务，两个 Provider 比例 | 256 字节 |
 
 链群服务的长度下限是 192 字节，正确编码的空 Provider 比例数组恰好达到下限。表单固定显示两个百分数输入，内部用明确的两元素 JSON 表示，避免单框粘贴逗号被误认为新层。固定层只接受 `0..100` 的单值，半角与全角逗号都按格式错误拒绝，不能沿用单值百分数输入接受千分位逗号的规则。`0/0` 规范化成空数组，`20.5/0` 省掉末尾层，`20.5/10` 保留两层；第二层非零而第一层为 0 时按精确 `uint256` 值拒绝。已知执行地址命中插件时，「原始数据」只展示同一份编码结果。[链群服务规格](https://github.com/LOVE20BSC/action/blob/main/docs/specs/06-group-service-executor.md) · [空数组合约用例](https://github.com/LOVE20BSC/action/blob/56a8e0990501ece392ee83582056ff5381cb0071/test/GroupServiceConstructor.t.sol#L294-L301)
 
-2026-12-11 的 G16/G17 与注册表单测按各自实现区分：链群服务比较单个动态 tuple，链群行动继续比较既有平铺参数。专用 8566 独立验收中，`scripts/verify/gov-core-contract.mjs` 为 **221/221 PASS**，用例组 C 的 `0/0`、`20.5/0`、`20.5/10` 分别读回 `[]`、`[205000000000000000]`、`[205000000000000000, 100000000000000000]`。`gov-core-numbers.spec.ts --grep 'G16|G17'` 为 **2/2 PASS**，G17 的 `0/0` 与 `20.5/10` 两次真实推举均有回执与数组读回，并覆盖手机与桌面视口、浅色与深色主题。[注册表单测](../../src/entities/proposal-executor/lib/registry.test.ts) · [G16/G17](../../e2e/gov-core-numbers.spec.ts) · [三线对照](../product/three-line/gov-core.md)
+2026-12-17 同步后，G16 与注册表单测对三个执行器都按各自实际编码对拍：LP 为 `abi.encode(address,uint256)` 64 字节；链群行动为 `abi.encode(GroupActionCreationParams)` 单个动态 tuple，两条验证项时 768 字节；链群服务仍为单个动态 tuple。2026-12-11 的专用 8566 独立验收中，`scripts/verify/gov-core-contract.mjs` 为 **221/221 PASS**，用例组 C 的 `0/0`、`20.5/0`、`20.5/10` 分别读回 `[]`、`[205000000000000000]`、`[205000000000000000, 100000000000000000]`；历史 G16/G17 为 **2/2 PASS**。[注册表单测](../../src/entities/proposal-executor/lib/registry.test.ts) · [G16/G17](../../e2e/gov-core-numbers.spec.ts) · [三线对照](../product/three-line/gov-core.md)
 
 ## Consequences
 

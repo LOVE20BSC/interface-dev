@@ -41,7 +41,7 @@ function readCallMatches(call: ReadCall, scope: ProposalRewardReadScope): boolea
 }
 
 /**
- * Matches the wagmi query entries whose results can change after a proposal reward is burned.
+ * Matches the wagmi query entries whose results can change after a proposal reward is cancelled.
  * Both `useReadContract` keys and each contract inside `useReadContracts` carry their call
  * parameters in the second query-key slot.
  */

@@ -1446,11 +1446,6 @@ export const copy = {
             hint: '按倍数填：5 就是 5 倍。它决定行动激励按治理权封顶的倍数，0 表示不封顶。',
             placeholder: '例如 5',
           },
-          minGovRatio: {
-            label: '最低治理权比例',
-            hint: '按百分比填：0.03 就是 0.03%。加入时治理权占比低于它会被拒绝。',
-            placeholder: '例如 0.03',
-          },
         },
         'group-action-executor': {
           joinTokenAddress: {
@@ -1463,15 +1458,15 @@ export const copy = {
             hint: '按代币个数填：10 万枚就写 100,000，精度自动换算。',
             placeholder: '例如 100,000',
           },
-          maxJoinAmountRatio: {
-            label: '单次加入上限比例',
-            hint: '按百分比填：1 就是 1%；相对池子的单次加入上限。',
+          minJoinAmount: {
+            label: '最低参与量',
+            hint: '按代币个数填：新成员首次加入时至少要有这么多；要大于 0，同一行动的所有链群共用。',
             placeholder: '例如 1',
           },
-          activationMinGovRatio: {
-            label: '激活所需最低治理权比例',
-            hint: '按百分比填：0.1 就是 0.1%；治理权占比低于它不能激活链群。',
-            placeholder: '例如 0.1',
+          maxJoinAmountRatio: {
+            label: '单人参与上限比例',
+            hint: '按百分比填：0 到 100。每人参与上限按参与代币总供应量、该比例和本行动的票数占比共同计算。',
+            placeholder: '例如 1',
           },
           verifierStakeAmount: {
             label: '验证人质押量',
@@ -1484,8 +1479,8 @@ export const copy = {
             placeholder: '例如 10',
           },
           providerTraceDepth: {
-            label: '体验代币提供者追溯层数',
-            hint: '往上追溯几层体验代币提供者；合约上限 7 层。',
+            label: '代币提供者追溯层数',
+            hint: '往上追溯几层代币提供者；合约上限 7 层。',
             placeholder: '例如 2',
           },
           verificationKeys: {
@@ -1586,7 +1581,7 @@ export const copy = {
       /** 下拉选项：阶段数 + 预估时长，例如「10 个阶段 · 约 20 分钟」。 */
       phasesWithDuration: (phases: string, duration: string) => `${phases} 个阶段 · ${duration}`,
       formula: '治理权 = 尚未申请解锁的流动性质押份额 × 承诺解锁期的阶段数',
-      boostNote: '只统计本阶段有效的加速份额',
+      boostNote: '只统计本阶段的加速权',
       loading: '读取质押状态中…',
       errorTitle: '质押状态暂时读不到',
       errorBody: '网络可能不稳，你的质押没有变化。',
@@ -1628,7 +1623,7 @@ export const copy = {
       aboutTitle: '加速激励质押的作用',
       aboutBody:
         '治理激励分两部分：投票激励和加速激励。加速激励质押不产生治理权，但会提高你在加速激励里的份额，让治理激励发得更快、更多。',
-      aboutNote: '加速份额按本阶段统计，下一阶段会按治理权占比重新计算上限。',
+      aboutNote: '加速权按本阶段统计，下一阶段会按治理权占比重新计算上限。',
       body: '存入社区代币，参与本阶段的加速激励分配；不产生治理权。',
       lockedTitle: '先完成流动性质押',
       lockedBody: '加速质押要挂在流动性质押上：先质押流动性，再回来加速。',
@@ -1654,7 +1649,7 @@ export const copy = {
       emptyAction: '去质押流动性',
       govPower: '我的治理权',
       shares: '流动性质押份额',
-      boost: '加速质押份额',
+      boost: '加速权',
       phases: '承诺解锁期',
       token: '预计可取回社区代币',
       parent: '预计可取回父币',
@@ -1700,14 +1695,14 @@ export const copy = {
       totalGovPower: '社区总治理权',
       totalShares: '社区总流动性质押份额',
       myShare: '我的占比',
-      totalBoost: '本阶段社区有效加速份额',
+      totalBoost: '本阶段社区加速权',
       burned: '已销毁社区代币',
       unavailable: '社区数据暂时读不到。',
     },
     rules: {
       title: '规则',
       boost:
-        '加速质押不产生治理权。投票时会按当时的加速份额记入这一轮；治理激励里「加速激励」那一部分，按它占社区加速份额的比例分配。',
+        '加速质押不产生治理权。投票时会按当时的加速权记入这一轮；治理激励里「加速激励」那一部分，按它占社区加速权的比例分配。',
       unlock:
         '解锁分两步：先申请解锁（治理权立刻清零），等承诺解锁期走完，再撤出拿回代币。申请解锁的当前阶段不能已经投过票或推举过。',
       fees: '交易手续费的一部分会进入质押合约，用于回购并销毁社区代币；销毁之后协议才能再预留新的激励。',
@@ -1739,7 +1734,7 @@ export const copy = {
      * 「我的」= 2×2 统计 + 两个质押入口 + 铸造治理激励；「社区」= 一个头条数字 +
      * 治理公示 + 2×2 统计 + 两个质押入口。旧版的「预估年化收益率 APY / 预计新增
      * 铸币 / SL·ST 代币」在本协议没有对应只读 view，换成同样位置的真实口径
-     * （社区总治理权 / 流动性凭证总量 / 本阶段有效加速份额 / 累计销毁量），不编数。
+     * （社区总治理权 / 流动性凭证总量 / 本阶段社区加速权 / 累计销毁量），不编数。
      */
     home: {
       tabs: { mine: '我的', community: '社区' },
@@ -1747,7 +1742,7 @@ export const copy = {
       myGovPower: '我的有效治理权',
       myPhases: '我承诺的解锁期',
       myShare: '我的治理权占比',
-      myBoostShare: '加速质押占比',
+      myBoostShare: '加速权占比',
       /** 两个质押入口（旧版「质押 获取治理票 / 质押 增加治理收益」）。 */
       liquidityLink: '增加治理权',
       boostLink: '增加加速激励',
@@ -1756,7 +1751,7 @@ export const copy = {
       communityGovPower: '社区总治理权',
       communityShares: '社区流动性质押份额',
       communityLp: '流动性凭证总量',
-      communityBoost: '本阶段有效加速份额',
+      communityBoost: '本阶段社区加速权',
       communityBurned: '累计销毁社区代币',
       becomeTitle: '想给自己喜欢的提案投票？',
       becomeBody: '质押社区代币的流动性，拿到治理权后就能参与投票与激励分配。',
@@ -1813,7 +1808,7 @@ export const copy = {
     },
     accelerated: {
       title: '我的加速质押',
-      valid: '本阶段有效的加速份额',
+      valid: '本阶段加速权',
       used: '已加速',
       remaining: '本阶段还能加速',
       capNote: '加速份额在本阶段投票时被链上记入这一轮；上限随治理权占比变化。',
@@ -2221,13 +2216,13 @@ export const copy = {
         `铸造了 ${rounds} 轮，共 ${amount} ${symbol}`,
     },
     /**
-     * 治理·提案激励结算（core `Mint` 的提案侧）。core 覆盖范围内**只有读取与销毁**：
+     * 治理·提案激励结算（core `Mint` 的提案侧）。core 覆盖范围内**只有读取与取消**：
      * 提案执行地址负责授权铸造并指定接收方（`onlyProposalExecutor`），两者可以不同。
      */
     proposalRewards: {
       title: '提案激励',
       intro:
-        '提案激励按提案票数分配：票数达到本轮门槛后，由提案执行地址授权铸造并指定接收方；不回调提案没到门槛时，任何人都可以销毁这部分激励。',
+        '提案激励按提案票数分配：票数达到本轮门槛后，由提案执行地址授权铸造并指定接收方；票数没到门槛的提案，任何人都可以取消这部分预留额度。',
       roundHint: '选一轮已经结束的治理轮次查看结算。',
       notStartedTitle: '还没有可结算的轮次',
       notStartedBody: '治理第 1 轮结束后，这里会显示提案激励结算。',
@@ -2250,23 +2245,24 @@ export const copy = {
       pageLabel: (page: string, total: string) => `第 ${page} / ${total} 页`,
       statusPending: '待结算',
       statusMinted: '已铸造',
-      statusBurned: '已销毁',
+      statusCancelled: '已取消',
       eligibleHint: '票数已过门槛，由提案执行地址授权铸造并指定接收方。',
       callbackReadOnlyHint: '这个提案使用回调执行模式，通用治理页只展示结算状态。',
-      ineligibleHint: '票数没到门槛，这部分激励可以被销毁。',
-      noVoteHint: '这一轮它没有被投票，没有可销毁的激励。',
-      burn: '销毁这部分',
-      burning: '销毁中…',
-      confirmedBurnedHint: '这笔销毁已在链上确认，金额以交易回执为准。',
-      confirmedNoEventHint: '交易已确认，这一提案在本会话中不能再销毁。',
+      ineligibleHint: '票数没到门槛，这部分激励可以被取消。',
+      noVoteHint: '这一轮它没有被投票，没有可取消的激励。',
+      cancel: '取消这部分',
+      cancelling: '取消中…',
+      confirmedCancelledHint: '这笔取消已在链上确认，金额以交易回执为准。',
+      confirmedNoEventHint: '交易已确认，这一提案在本会话中不能再取消。',
       reconcileRetry: '重试读取',
-      burnNote: '销毁不可撤销：这部分激励会永久离开流通。',
+      cancelNote:
+        '取消不可撤销：这部分预留额度会释放，供后续轮次使用；取消不会改变代币供应量或成员余额。',
       waitingWallet: '等待你在钱包确认',
       pending: '已提交，等待上链',
       revert: '交易上链了，但没有成功，激励没有变化。',
-      receiptTitle: '销毁结果',
+      receiptTitle: '取消结果',
       receiptLine: (id: string, amount: string, symbol: string) =>
-        `提案 #${id} 的 ${amount} ${symbol} 已销毁。`,
+        `提案 #${id} 的 ${amount} ${symbol} 已取消。`,
     },
   },
 };

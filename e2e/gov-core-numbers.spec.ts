@@ -31,7 +31,7 @@ import { ACCOUNTS, connect, installWallet, seedIdentity } from './wallet-stub';
  * - `/submit`                提案（core `Submit`）
  * - `/vote`                  投票（core `Vote`）
  * - `/gov/rewards`           治理激励铸造（core `Mint.mintGovReward*`）
- * - `/gov/proposal-rewards`  提案激励结算（core `Mint.proposalRewardSettlement` / `burnProposalReward`）
+ * - `/gov/proposal-rewards`  提案激励结算（core `Mint.proposalRewardSettlement` / `cancelProposalReward`）
  *
  * 本文件跑的是**真实写链**回归：钱包是注入的 EIP-1193 stub（`e2e/wallet-stub.ts`），
  * 交易真的打进 8555 自动化链，页面上的数字全部来自链上读数——没有 mock、没有夹具数字。
@@ -86,10 +86,10 @@ import { ACCOUNTS, connect, installWallet, seedIdentity } from './wallet-stub';
  *
  * ## 没覆盖到的部分（写在这里而不是留一个假断言）
  *
- * - `gov-proposal-rewards-burn-<id>` / `gov-proposal-rewards-receipt-close`：销毁只对
- *   「未结算 + 票数 > 0 + 票数 < 门槛」的提案开放（`Mint.burnProposalReward`，票数 0 或达标时
+ * - `gov-proposal-rewards-cancel-<id>` / `gov-proposal-rewards-receipt-close`：取消只对
+ *   「未结算 + 票数 > 0 + 票数 < 门槛」的提案开放（`Mint.cancelProposalReward`，票数 0 或达标时
  *   合约静默返回）。本轮只有一个提案、且它是唯一被投票的提案，票数占比 100% 必然达标，
- *   所以这一页在我们的链上状态下**结构性地**没有销毁按钮。要覆盖它需要同一轮里第二个
+ *   所以这一页在我们的链上状态下**结构性地**没有取消按钮。要覆盖它需要同一轮里第二个
  *   提案 + 第二个有治理权的身份（另做质押夹具），超出本 spec 的夹具范围。
  * - `gov-rewards-load-more`：分页按钮只在「已加载轮次 > 20」时出现，要连推 20 个阶段才能触发；
  *   这里的链只推进一轮，footer 是 `gov-rewards-exhausted`（已断言）。
@@ -209,7 +209,7 @@ const SUBMIT_ABI = parseAbi([
   'function submitInfos(address tokenAddress, uint256 round, uint256 offset, uint256 limit, bool reverse) view returns ((uint256 proposalId, uint256 submitterId)[] infos, uint256 totalCount)',
 ]);
 const MINT_ABI = parseAbi([
-  'function totalRewardBurned(address tokenAddress) view returns (uint256)',
+  'function totalRewardCancelled(address tokenAddress) view returns (uint256)',
   'function govReward(address tokenAddress, uint256 round) view returns (uint256)',
   'function govRewardByMemberId(address tokenAddress, uint256 round, uint256 memberId) view returns (uint256 voteReward, uint256 boostReward, bool minted)',
   'function proposalReward(address tokenAddress, uint256 round) view returns (uint256)',
@@ -762,7 +762,7 @@ async function seedProposal(
 }
 
 /**
- * 用已部署的 LpExecutor 建一个真实 Callback 提案。creationData 是 LpExecutor 接受的三字段
+ * 用已部署的 LpExecutor 建一个真实 Callback 提案。creationData 是 LpExecutor 接受的二字段
  * 结构，pair 必须由它当前使用的 factory 登记；这与 action 域的正常 LP 创建路径一致。
  */
 async function seedCallbackProposal(
@@ -772,8 +772,8 @@ async function seedCallbackProposal(
   title: string,
 ): Promise<bigint> {
   const creationData = encodeAbiParameters(
-    [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
-    [pair, 10n ** 18n, 0n],
+    [{ type: 'address' }, { type: 'uint256' }],
+    [pair, 10n ** 18n],
   );
   const args = [
     tokenAddress,
@@ -833,18 +833,14 @@ async function fillLpExecutorCreationViaPicker(target: Page): Promise<`0x${strin
   await target.getByTestId('gov-submit-details').fill(DETAILS);
   await target.getByTestId('gov-submit-executor-picker').selectOption('lp-executor');
   await target.getByTestId('gov-submit-payload-join-token-address').fill(pair);
-  // 人话单位：倍数按「5 倍」填、比例按「0.03%」填，编码时换成 1e18 定点。
+  // 人话单位：倍数按「5 倍」填，编码时换成 1e18 定点。
   await target.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
-  await target.getByTestId('gov-submit-payload-min-gov-ratio').fill('0.03');
-  return encodeAbiParameters(
-    [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
-    [pair, 5n * 10n ** 18n, 3n * 10n ** 14n],
-  );
+  return encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [pair, 5n * 10n ** 18n]);
 }
 
 /**
  * 在 `/submit/new` 上把创建数据填成链群行动执行器的 9 个字段（G16），返回页面应当显示的编码结果。
- * 期望值同样是 viem 独立编码，不复用 `src/` 的插件。
+ * 链群行动按单个动态 tuple 解码；期望值同样是 viem 独立编码，不复用 `src/` 的插件。
  */
 async function fillGroupActionCreation(target: Page): Promise<`0x${string}`> {
   await target.getByTestId('gov-submit-executor').fill(groupActionExecutor);
@@ -864,8 +860,8 @@ async function fillGroupActionCreation(target: Page): Promise<`0x${string}`> {
   );
   // 人话单位：质押量按「枚」、比例按百分比、层数按层；金额直接按示例的千分位写法填。
   await target.getByTestId('gov-submit-payload-activation-stake-amount').fill('100,000');
+  await target.getByTestId('gov-submit-payload-min-join-amount').fill('1');
   await target.getByTestId('gov-submit-payload-max-join-amount-ratio').fill('1');
-  await target.getByTestId('gov-submit-payload-activation-min-gov-ratio').fill('0.1');
   await target.getByTestId('gov-submit-payload-verifier-stake-amount').fill('600,000');
   await target.getByTestId('gov-submit-payload-verifier-punishment-ratio').fill('10');
   await target.getByTestId('gov-submit-payload-provider-trace-depth').fill('2');
@@ -879,26 +875,33 @@ async function fillGroupActionCreation(target: Page): Promise<`0x${string}`> {
     .fill('最近 7 天的记录');
   return encodeAbiParameters(
     [
-      { type: 'address' },
-      { type: 'uint256' },
-      { type: 'uint256' },
-      { type: 'uint256' },
-      { type: 'uint256' },
-      { type: 'uint256' },
-      { type: 'uint256' },
-      { type: 'string[]' },
-      { type: 'string[]' },
+      {
+        type: 'tuple',
+        components: [
+          { type: 'address' },
+          { type: 'uint256' },
+          { type: 'uint256' },
+          { type: 'uint256' },
+          { type: 'uint256' },
+          { type: 'uint256' },
+          { type: 'uint256' },
+          { type: 'string[]' },
+          { type: 'string[]' },
+        ],
+      },
     ],
     [
-      pair,
-      100000n * 10n ** 18n,
-      10n ** 16n,
-      10n ** 15n,
-      600000n * 10n ** 18n,
-      10n ** 17n,
-      2n,
-      ['完成情况', '活跃度'],
-      ['提交的截图', '最近 7 天的记录'],
+      [
+        pair,
+        100000n * 10n ** 18n,
+        1n * 10n ** 18n,
+        10n ** 16n,
+        600000n * 10n ** 18n,
+        10n ** 17n,
+        2n,
+        ['完成情况', '活跃度'],
+        ['提交的截图', '最近 7 天的记录'],
+      ],
     ],
   );
 }
@@ -954,7 +957,7 @@ async function fillGroupServiceCreation(
 }
 
 /**
- * 在 `/submit/new` 上把创建数据填成 LpExecutor 的三个字段（G16），返回页面应当显示的编码结果。
+ * 在 `/submit/new` 上把创建数据填成 LpExecutor 的两个字段（G16），返回页面应当显示的编码结果。
  *
  * 期望值用 viem 的 `encodeAbiParameters` 独立编一遍：不复用 `src/` 里的适配器，
  * 页面编错了才会红。
@@ -968,13 +971,9 @@ async function fillLpExecutorCreation(target: Page): Promise<`0x${string}`> {
     await target.getByTestId('gov-submit-mode-callback').click();
   }
   await target.getByTestId('gov-submit-payload-join-token-address').fill(pair);
-  // 人话单位：倍数按「5 倍」填、比例按「0.03%」填，编码时换成 1e18 定点。
+  // 人话单位：倍数按「5 倍」填，编码时换成 1e18 定点。
   await target.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
-  await target.getByTestId('gov-submit-payload-min-gov-ratio').fill('0.03');
-  return encodeAbiParameters(
-    [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
-    [pair, 5n * 10n ** 18n, 3n * 10n ** 14n],
-  );
+  return encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [pair, 5n * 10n ** 18n]);
 }
 
 async function openPage(page: Page, path: string): Promise<void> {
@@ -1523,9 +1522,9 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     await expect(
       page.getByTestId(`gov-proposal-rewards-row-hint-${proposalId.toString()}`),
     ).toHaveText('票数已过门槛，由提案执行地址授权铸造并指定接收方。');
-    // 达标提案只能由提案执行地址授权铸造 → 这一页不给按钮，也不该出现销毁按钮。
+    // 达标提案只能由提案执行地址授权铸造 → 这一页不给按钮，也不该出现取消按钮。
     await expect(
-      page.getByTestId(`gov-proposal-rewards-burn-${proposalId.toString()}`),
+      page.getByTestId(`gov-proposal-rewards-cancel-${proposalId.toString()}`),
     ).toHaveCount(0);
     await expect(page.getByTestId('gov-proposal-rewards-error')).toHaveCount(0);
 
@@ -1766,13 +1765,13 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
   });
 
   /**
-   * 用例 G8 · 提案激励的「销毁」分支（走查覆盖缺口：此前只覆盖达标提案的只读结算）。
+   * 用例 G8 · 提案激励的「取消」分支（走查覆盖缺口：此前只覆盖达标提案的只读结算）。
    *
    * 夹具：同一轮两个提案，member1 分票 100 / 1 → 本轮总票数 101；门槛 = ceil(101 × 5%)
-   * = 5.05 票，所以第二个提案（1 票）不达标 → 页面给「销毁这部分」；销毁后链上
-   * `proposalRewardSettlement.status` 变 2，`totalRewardBurned` 增加 floor(池 × 1 / 101)。
+   * = 5.05 票，所以第二个提案（1 票）不达标 → 页面给「取消这部分」；取消后链上
+   * `proposalRewardSettlement.status` 变 2，`totalRewardCancelled` 增加 floor(池 × 1 / 101)。
    */
-  test('用例 G8 · 治理核心：不达标提案的激励可销毁（真交易）', async ({ page }) => {
+  test('用例 G8 · 治理核心：不达标提案的激励可取消（真交易）', async ({ page }) => {
     const snapshot = await snapshotChain();
     try {
       await mineToNextPhase();
@@ -1804,10 +1803,10 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       });
       const threshold = ceilDiv(totalVotes * (await readProposalMinVoteRatio()), PRECISION);
       expect(threshold, '门槛应当高于第二个提案的 1 票').toBeGreaterThan(oneVote);
-      const burnedBefore = await client.readContract({
+      const cancelledBefore = await client.readContract({
         address: mint,
         abi: MINT_ABI,
-        functionName: 'totalRewardBurned',
+        functionName: 'totalRewardCancelled',
         args: [tokenAddress],
       });
 
@@ -1823,28 +1822,28 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       await expect(page.getByTestId(`gov-proposal-rewards-row-hint-${p1.toString()}`)).toHaveText(
         '票数已过门槛，由提案执行地址授权铸造并指定接收方。',
       );
-      await expect(page.getByTestId(`gov-proposal-rewards-burn-${p1.toString()}`)).toHaveCount(0);
+      await expect(page.getByTestId(`gov-proposal-rewards-cancel-${p1.toString()}`)).toHaveCount(0);
 
       await expect(page.getByTestId(`gov-proposal-rewards-row-status-${p2.toString()}`)).toHaveText(
         '待结算',
       );
       await expect(page.getByTestId(`gov-proposal-rewards-row-hint-${p2.toString()}`)).toHaveText(
-        '票数没到门槛，这部分激励可以被销毁。',
+        '票数没到门槛，这部分激励可以被取消。',
       );
-      const burn = page.getByTestId(`gov-proposal-rewards-burn-${p2.toString()}`);
-      await expect(burn).toBeVisible();
-      await shoot(page, 'gov-core-proposal-rewards-burnable');
+      const cancel = page.getByTestId(`gov-proposal-rewards-cancel-${p2.toString()}`);
+      await expect(cancel).toBeVisible();
+      await shoot(page, 'gov-core-proposal-rewards-cancellable');
 
-      await burn.click();
+      await cancel.click();
       await expect(page.getByTestId('gov-proposal-rewards-receipt')).toBeVisible({
         timeout: 30_000,
       });
       await page.getByTestId('gov-proposal-rewards-receipt-close').click();
       await expect(page.getByTestId(`gov-proposal-rewards-row-status-${p2.toString()}`)).toHaveText(
-        '已销毁',
+        '已取消',
         { timeout: 20_000 },
       );
-      await expect(page.getByTestId(`gov-proposal-rewards-burn-${p2.toString()}`)).toHaveCount(0);
+      await expect(page.getByTestId(`gov-proposal-rewards-cancel-${p2.toString()}`)).toHaveCount(0);
 
       const [amount, status] = await client.readContract({
         address: mint,
@@ -1854,13 +1853,13 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       });
       expect(status).toBe(2);
       expect(amount).toBe((pool * oneVote) / totalVotes);
-      const burnedAfter = await client.readContract({
+      const cancelledAfter = await client.readContract({
         address: mint,
         abi: MINT_ABI,
-        functionName: 'totalRewardBurned',
+        functionName: 'totalRewardCancelled',
         args: [tokenAddress],
       });
-      expect(burnedAfter - burnedBefore).toBe(amount);
+      expect(cancelledAfter - cancelledBefore).toBe(amount);
     } finally {
       await revertChain(snapshot);
     }
@@ -2282,7 +2281,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
   });
 
   /**
-   * G16（ADR-0016）：命中已知执行器 `LpExecutor` 时，创建数据从「通用十六进制」换成三个字段，
+   * G16（ADR-0016）：命中已知执行器 `LpExecutor` 时，创建数据从「通用十六进制」换成两个字段，
    * 页面实时给出编码结果与字节数；「原始数据」永远保留为兜底。
    *
    * 「编码对不对」不由页面自证：真正提交后由 `LpExecutor.onProposalCreated` 解码落库，
@@ -2342,7 +2341,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       await page.getByTestId('gov-submit-executor-picker').selectOption('manual');
       await expect(page.getByTestId('gov-submit-executor')).toHaveValue(lpExecutor);
 
-      // ---- 1. 地址命中适配器：创建数据换成三个字段，手填框让位 ----
+      // ---- 1. 地址命中适配器：创建数据换成两个字段，手填框让位 ----
       const creationData = await fillLpExecutorCreation(page);
       // 换成部署过的执行器后，同一处提示变成「有代码」。
       await expect(page.getByTestId('gov-submit-executor-code')).toHaveText(
@@ -2354,12 +2353,12 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       await expect(page.getByTestId('gov-submit-creation-data')).toHaveCount(0);
       await expect(page.getByTestId('gov-submit-payload-mode-raw')).toBeVisible();
 
-      // ---- 2. 实时编码：编码结果 = viem 独立编码，字节数 96（= 3 × 32）----
+      // ---- 2. 实时编码：编码结果 = viem 独立编码，字节数 64（= 2 × 32）----
       const maxCreationDataBytes = await readMaxCreationDataBytes();
       expect(maxCreationDataBytes, '合约的创建数据上限应当就是 16 KiB').toBe(16_384n);
       await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(creationData);
       await expect(page.getByTestId('gov-submit-creation-encoded-counter')).toHaveText(
-        `96 / ${grouped(maxCreationDataBytes)} 字节`,
+        `64 / ${grouped(maxCreationDataBytes)} 字节`,
       );
 
       // ---- 3. 原始数据页：只读展示字段编出来的结果，不能手改 ----
@@ -2371,7 +2370,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       await expect(rawBox).toBeDisabled();
       await expect(rawBox).toHaveValue(creationData);
       await expect(page.getByTestId('gov-submit-creation-data-counter')).toHaveText(
-        '96 / 16,384 字节',
+        '64 / 16,384 字节',
       );
       await page.getByTestId('gov-submit-payload-mode-structured').click();
       await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(creationData);
@@ -2472,7 +2471,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       );
       await page.getByTestId('gov-submit-receipt-close').click();
 
-      // 链上证明：执行合约把 96 字节载荷解成了同一个交易对地址。
+      // 链上证明：执行合约把 64 字节载荷解成了同一个交易对地址。
       expect(
         await client.readContract({
           address: lpExecutor,

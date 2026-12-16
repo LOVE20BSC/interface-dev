@@ -373,7 +373,6 @@ function airdropDistributorMetadata(deployment) {
     merkleRoot: requireHash(block.merkleRoot, label('merkleRoot')),
     totalShare: requireDecimal(block.totalShare, label('totalShare')),
     accountCount: requireDecimal(block.accountCount, label('accountCount')),
-    claimDelayRounds: requireUint(block.claimDelayRounds, label('claimDelayRounds')),
     claimableFromRound: requireDecimal(block.claimableFromRound, label('claimableFromRound')),
     totalClaimedShare: requireDecimal(block.totalClaimedShare, label('totalClaimedShare')),
     totalRemainingShare: requireDecimal(block.totalRemainingShare, label('totalRemainingShare')),

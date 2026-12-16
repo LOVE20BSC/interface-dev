@@ -22,7 +22,7 @@ export interface GovCommunitySummaryProps {
  * 旧版头条是「预估年化收益率 APY」，本协议没有对应的只读 view（`Stake` 没有年化/
  * 奖励金额），按硬规则 4 不编数，换成同位置的真实口径「社区总治理权」；旧版的
  * 「预计新增铸币 / SL / ST 凭证」同样没有对应对象，换成社区份额、流动性凭证总量、
- * 本阶段有效加速份额与累计销毁量。
+ * 本阶段社区加速权与累计销毁量。
  *
  * 详细口径（手续费凭证、可撤出 LP、累计本金、手续费比例）仍在 `/stake/liquid` 的
  * `GovCommunityPanel` 里，首页只放截图里的四个数。
@@ -82,7 +82,7 @@ export function GovCommunitySummary({ community, tokenDecimals, q }: GovCommunit
         />
         <GovStatCell
           label={copy.gov.home.communityBoost}
-          value={formatTokenAmount(community.totalValidBoostShares, tokenDecimals)}
+          value={formatTokenAmount(community.totalBoostPower, tokenDecimals)}
           testId="gov-community-boost"
         />
         <GovStatCell

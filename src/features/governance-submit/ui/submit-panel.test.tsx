@@ -219,7 +219,7 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
   const PAIR = '0x1111111111111111111111111111111111111111';
   const ENCODED = `0x${PAIR.slice(2).padStart(64, '0')}${(5n * 10n ** 18n)
     .toString(16)
-    .padStart(64, '0')}${(3n * 10n ** 14n).toString(16).padStart(64, '0')}`;
+    .padStart(64, '0')}`;
 
   function openCallback(executor: string): void {
     fireEvent.change(screen.getByTestId('gov-submit-title'), { target: { value: '提案' } });
@@ -230,19 +230,16 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
     if (tab !== null) fireEvent.click(tab);
   }
 
-  function fillFields(values: { pair?: string; multiplier?: string; min?: string } = {}): void {
+  function fillFields(values: { pair?: string; multiplier?: string } = {}): void {
     fireEvent.change(screen.getByTestId('gov-submit-payload-join-token-address'), {
       target: { value: values.pair ?? PAIR },
     });
     fireEvent.change(screen.getByTestId('gov-submit-payload-gov-ratio-multiplier'), {
       target: { value: values.multiplier ?? '5' },
     });
-    fireEvent.change(screen.getByTestId('gov-submit-payload-min-gov-ratio'), {
-      target: { value: values.min ?? '0.03' },
-    });
   }
 
-  it('命中适配器：创建数据换成三个字段，不再要求手填十六进制', () => {
+  it('命中适配器：创建数据换成两个字段，不再要求手填十六进制', () => {
     renderPanel();
     openCallback(LP_EXECUTOR);
 
@@ -252,7 +249,6 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
     expect(screen.getByTestId('gov-submit-payload-fields')).toBeVisible();
     expect(screen.getByTestId('gov-submit-payload-join-token-address')).toBeVisible();
     expect(screen.getByTestId('gov-submit-payload-gov-ratio-multiplier')).toBeVisible();
-    expect(screen.getByTestId('gov-submit-payload-min-gov-ratio')).toBeVisible();
     expect(screen.queryByTestId('gov-submit-creation-data')).toBeNull();
     // 这个执行器的推举回调不读数据（`ExecutorBase.onProposalSubmitted` 是空实现）：
     // 输入框整个不渲染，提交固定传 0x。
@@ -276,9 +272,6 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
     });
     fireEvent.change(screen.getByTestId('gov-submit-payload-gov-ratio-multiplier'), {
       target: { value: '1' },
-    });
-    fireEvent.change(screen.getByTestId('gov-submit-payload-min-gov-ratio'), {
-      target: { value: '0' },
     });
     fireEvent.click(screen.getByTestId('gov-submit-submit'));
     expect(w.submit).toHaveBeenCalledWith(expect.objectContaining({ submitData: '0x' }));
@@ -313,7 +306,7 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
 
     expect(screen.getByTestId('gov-submit-creation-encoded')).toHaveTextContent(ENCODED);
     expect(screen.getByTestId('gov-submit-creation-encoded-counter')).toHaveTextContent(
-      '96 / 16,384 字节',
+      '64 / 16,384 字节',
     );
     expect(screen.getByTestId('gov-submit-submit')).toBeEnabled();
 
@@ -337,7 +330,7 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
     // 只读：禁用态，改不动；旁边写着为什么。
     expect(raw).toBeDisabled();
     expect(screen.getByTestId('gov-submit-creation-data-counter')).toHaveTextContent(
-      '96 / 16,384 字节',
+      '64 / 16,384 字节',
     );
     expect(screen.getByText(copy.gov.submit.creationDataRawHint)).toBeVisible();
 
@@ -384,8 +377,8 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
   const GROUP_ACTION_VALUES = {
     joinTokenAddress: JOINT,
     activationStakeAmount: '100,000',
+    minJoinAmount: '1',
     maxJoinAmountRatio: '100',
-    activationMinGovRatio: '0.1',
     verifierStakeAmount: '600,000',
     verifierPunishmentRatio: '10',
     providerTraceDepth: '2',
@@ -448,26 +441,33 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
     });
     const expected = encodeAbiParameters(
       [
-        { type: 'address' },
-        { type: 'uint256' },
-        { type: 'uint256' },
-        { type: 'uint256' },
-        { type: 'uint256' },
-        { type: 'uint256' },
-        { type: 'uint256' },
-        { type: 'string[]' },
-        { type: 'string[]' },
+        {
+          type: 'tuple',
+          components: [
+            { type: 'address' },
+            { type: 'uint256' },
+            { type: 'uint256' },
+            { type: 'uint256' },
+            { type: 'uint256' },
+            { type: 'uint256' },
+            { type: 'uint256' },
+            { type: 'string[]' },
+            { type: 'string[]' },
+          ],
+        },
       ],
       [
-        JOINT as `0x${string}`,
-        100000n * 10n ** 18n,
-        10n ** 18n,
-        10n ** 15n,
-        600000n * 10n ** 18n,
-        10n ** 17n,
-        2n,
-        ['完成情况', '活跃度'],
-        ['提交的截图', '最近 7 天的记录'],
+        [
+          JOINT as `0x${string}`,
+          100000n * 10n ** 18n,
+          1n * 10n ** 18n,
+          10n ** 18n,
+          600000n * 10n ** 18n,
+          10n ** 17n,
+          2n,
+          ['完成情况', '活跃度'],
+          ['提交的截图', '最近 7 天的记录'],
+        ],
       ],
     );
     expect(screen.getByTestId('gov-submit-creation-encoded')).toHaveTextContent(expected);
@@ -769,9 +769,6 @@ describe('SubmitPanel 提案执行地址选择器（已知执行器不用手填�
     });
     fireEvent.change(screen.getByTestId('gov-submit-payload-gov-ratio-multiplier'), {
       target: { value: '1' },
-    });
-    fireEvent.change(screen.getByTestId('gov-submit-payload-min-gov-ratio'), {
-      target: { value: '0' },
     });
     fireEvent.click(screen.getByTestId('gov-submit-submit'));
     expect(w.submit).toHaveBeenCalledWith(

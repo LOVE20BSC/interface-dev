@@ -12,7 +12,7 @@ import { isProposalRewardEligible, minProposalVoteAmount } from '@/domain/gov-co
  *   （`Vote.sol:304-307` → `Mint.reserveRoundReward`），没人投票的轮次池子为 0；
  * - 单个提案的激励 = `floor(pool * 提案票数 / 本轮总票数)`（`Mint.sol:311-318`）；
  * - 门槛 = `ceil(本轮总票数 * PROPOSAL_REWARD_MIN_VOTE_RATIO)`（`Mint.sol:416-419`），
- *   票数不到门槛的提案**铸不出来**，只能被任何人**销毁**（`burnProposalReward`，
+ *   票数不到门槛的提案**铸不出来**，只能被任何人**取消**（`cancelProposalReward`，
  *   `Mint.sol:152-191`）；
  * - **只有提案执行地址**能授权铸造，接收方由它在调用 `mintProposalReward` 时另行指定
  *   （`Mint.sol:207-217`）——所以在 core 覆盖范围内，这一页只做
@@ -28,9 +28,9 @@ export interface ProposalRewardRow {
   readonly voteAmount: bigint;
   /** 本轮过门槛所需的最小票数。 */
   readonly minVoteAmount: bigint;
-  /** 结算金额（`Mint.proposalRewardSettlement` 的 amount；不达标且未销毁时为 0）。 */
+  /** 结算金额（`Mint.proposalRewardSettlement` 的 amount；不达标且未取消时为 0）。 */
   readonly amount: bigint;
-  /** 0 = 未结算，1 = 已铸造，2 = 已销毁（`IMint.ProposalRewardStatus`）。 */
+  /** 0 = 未结算，1 = 已铸造，2 = 已取消（`IMint.ProposalRewardStatus`）。 */
   readonly settlement: number;
   readonly eligible: boolean;
 }
@@ -41,7 +41,7 @@ export interface ProposalRewards {
   readonly totalVoteAmount: bigint | undefined;
   readonly minVoteRatio: bigint | undefined;
   readonly rows: readonly ProposalRewardRow[];
-  /** 逐提案结算批次最近一次成功返回的时间，用于销毁后的可信复核。 */
+  /** 逐提案结算批次最近一次成功返回的时间，用于取消后的可信复核。 */
   readonly settlementUpdatedAt: number;
   readonly settlementFetchStatus: ProposalRewardsFetchStatus;
   readonly refetch: () => void;

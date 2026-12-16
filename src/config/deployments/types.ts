@@ -50,7 +50,6 @@ export interface AirdropDistributorDeployment {
   readonly merkleRoot: `0x${string}`;
   readonly totalShare: string;
   readonly accountCount: string;
-  readonly claimDelayRounds: number;
   readonly claimableFromRound: string;
   readonly totalClaimedShare: string;
   readonly totalRemainingShare: string;
@@ -220,14 +219,6 @@ export function parseDeployment(input: unknown, expectedVariant?: EnvVariant): D
     const block = record(airdropRaw, 'airdropDistributor');
     const uint = (key: keyof AirdropDistributorDeployment) =>
       decimalString(block[key], `airdropDistributor.${String(key)}`);
-    const claimDelayRounds = block.claimDelayRounds;
-    if (
-      typeof claimDelayRounds !== 'number' ||
-      !Number.isSafeInteger(claimDelayRounds) ||
-      claimDelayRounds < 0
-    ) {
-      throw new Error('deployment: "airdropDistributor.claimDelayRounds" must be a safe integer');
-    }
     if (!isHexAddress(block.address) || !isHexAddress(block.token)) {
       throw new Error('deployment: "airdropDistributor.address/token" must be addresses');
     }
@@ -240,7 +231,6 @@ export function parseDeployment(input: unknown, expectedVariant?: EnvVariant): D
       merkleRoot: hash32(block.merkleRoot, 'airdropDistributor.merkleRoot'),
       totalShare: uint('totalShare'),
       accountCount: uint('accountCount'),
-      claimDelayRounds,
       claimableFromRound: uint('claimableFromRound'),
       totalClaimedShare: uint('totalClaimedShare'),
       totalRemainingShare: uint('totalRemainingShare'),

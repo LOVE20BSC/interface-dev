@@ -22,7 +22,7 @@ const FIRST_ROUND = 1n;
  * 治理·提案激励结算（core `Mint` 的提案侧）。
  *
  * 这一页只覆盖 core 范围内**能做的事**：看一轮已结束轮次的提案激励怎么分、以及把
- * 不达标提案那部分销毁掉。达标提案的激励只能由提案执行地址铸造
+ * 不达标提案那部分取消掉。达标提案的激励只能由提案执行地址铸造
  * （`Mint.mintProposalReward` 的 `onlyProposalExecutor`），所以在 core 覆盖范围内没有
  * 铸造按钮，只写说明（`copy.gov.proposalRewards.eligibleHint`）。
  *

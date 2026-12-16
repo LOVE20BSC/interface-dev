@@ -155,7 +155,7 @@ export const mintAbi = [
   },
   {
     type: 'function',
-    name: 'burnProposalReward',
+    name: 'cancelProposalReward',
     inputs: [
       {
         name: 'tokenAddress',
@@ -178,7 +178,7 @@ export const mintAbi = [
   },
   {
     type: 'function',
-    name: 'burnUnusedBoostReward',
+    name: 'cancelUnusedBoostReward',
     inputs: [
       {
         name: 'tokenAddress',
@@ -538,7 +538,7 @@ export const mintAbi = [
   },
   {
     type: 'function',
-    name: 'totalRewardBurned',
+    name: 'totalRewardCancelled',
     inputs: [
       {
         name: 'tokenAddress',
@@ -638,7 +638,7 @@ export const mintAbi = [
   },
   {
     type: 'event',
-    name: 'ProposalRewardBurned',
+    name: 'ProposalRewardCancelled',
     inputs: [
       {
         name: 'tokenAddress',
@@ -665,7 +665,7 @@ export const mintAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'totalRewardBurned',
+        name: 'totalRewardCancelled',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -718,7 +718,7 @@ export const mintAbi = [
   },
   {
     type: 'event',
-    name: 'RewardBurned',
+    name: 'RewardCancelled',
     inputs: [
       {
         name: 'tokenAddress',
@@ -739,7 +739,7 @@ export const mintAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'totalRewardBurned',
+        name: 'totalRewardCancelled',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -748,7 +748,7 @@ export const mintAbi = [
         name: 'reason',
         type: 'uint8',
         indexed: false,
-        internalType: 'enum BurnReason',
+        internalType: 'enum CancelReason',
       },
     ],
     anonymous: false,
@@ -956,7 +956,7 @@ export const mintAbi = [
   },
   {
     type: 'error',
-    name: 'ProposalRewardAlreadyBurned',
+    name: 'ProposalRewardAlreadyCancelled',
     inputs: [
       {
         name: 'tokenAddress',

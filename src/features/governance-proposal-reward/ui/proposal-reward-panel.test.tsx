@@ -123,14 +123,14 @@ function write(): ProposalRewardWrite {
     error: null,
     watch: IDLE_WATCH,
     receipt: null,
-    activeBurn: null,
-    getConfirmedBurn: () => undefined,
+    activeCancel: null,
+    getConfirmedCancel: () => undefined,
     submit: vi.fn(),
     closeReceipt: vi.fn(),
   };
 }
 
-describe('ProposalRewardPanel burn gating', () => {
+describe('ProposalRewardPanel cancel gating', () => {
   it('shows the known empty period before a settled round and keeps a receipt mounted', () => {
     const receipt: ProposalRewardReceipt = {
       mintAddress: MINT,
@@ -171,7 +171,7 @@ describe('ProposalRewardPanel burn gating', () => {
     expect(screen.queryByTestId('gov-proposal-rewards-round')).toBeNull();
     expect(screen.queryByTestId('gov-proposal-rewards-loading')).toBeNull();
     expect(screen.queryByTestId('gov-proposal-rewards-list')).toBeNull();
-    expect(screen.queryByTestId('gov-proposal-rewards-burn-1')).toBeNull();
+    expect(screen.queryByTestId('gov-proposal-rewards-cancel-1')).toBeNull();
     expect(screen.getByTestId('gov-proposal-rewards-receipt')).toBeVisible();
   });
 
@@ -180,7 +180,7 @@ describe('ProposalRewardPanel burn gating', () => {
     const pendingWrite: ProposalRewardWrite = {
       ...write(),
       stage: 'pending',
-      activeBurn: {
+      activeCancel: {
         mintAddress: MINT,
         tokenAddress: TOKEN,
         round: ROUND,
@@ -225,7 +225,7 @@ describe('ProposalRewardPanel burn gating', () => {
     expect(screen.getByTestId('tx-watch-pending')).toBeVisible();
     expect(screen.queryByTestId('gov-proposal-rewards-loading')).toBeNull();
     expect(screen.queryByTestId('gov-proposal-rewards-list')).toBeNull();
-    expect(screen.queryByTestId('gov-proposal-rewards-burn-1')).toBeNull();
+    expect(screen.queryByTestId('gov-proposal-rewards-cancel-1')).toBeNull();
 
     fireEvent.click(screen.getByTestId('gov-proposal-rewards-clock-retry'));
     expect(retry).toHaveBeenCalledTimes(1);
@@ -270,7 +270,7 @@ describe('ProposalRewardPanel burn gating', () => {
     expect(screen.getByTestId('gov-proposal-rewards-receipt-line')).toHaveTextContent(
       copy.gov.proposalRewards.receiptLine('1', '1.23', 'Alpha'),
     );
-    expect(screen.queryByTestId('gov-proposal-rewards-burn-1')).toBeNull();
+    expect(screen.queryByTestId('gov-proposal-rewards-cancel-1')).toBeNull();
 
     fireEvent.click(screen.getByTestId('gov-proposal-rewards-clock-retry'));
     expect(retry).toHaveBeenCalledTimes(1);
@@ -353,7 +353,7 @@ describe('ProposalRewardPanel burn gating', () => {
     expect(screen.queryByTestId('gov-proposal-rewards-list')).toBeNull();
   });
 
-  it('只给 NoCallback、未结算、有票且未达门槛的提案显示销毁入口', () => {
+  it('只给 NoCallback、未结算、有票且未达门槛的提案显示取消入口', () => {
     const writeState = write();
     render(
       <ProposalRewardPanel
@@ -378,12 +378,12 @@ describe('ProposalRewardPanel burn gating', () => {
       />,
     );
 
-    expect(screen.getByTestId('gov-proposal-rewards-burn-1')).toBeVisible();
-    expect(screen.getByTestId('gov-proposal-rewards-burn-note-1')).toHaveTextContent(
-      copy.gov.proposalRewards.burnNote,
+    expect(screen.getByTestId('gov-proposal-rewards-cancel-1')).toBeVisible();
+    expect(screen.getByTestId('gov-proposal-rewards-cancel-note-1')).toHaveTextContent(
+      copy.gov.proposalRewards.cancelNote,
     );
     for (const id of [2, 3, 4, 5, 6]) {
-      expect(screen.queryByTestId(`gov-proposal-rewards-burn-${id}`)).toBeNull();
+      expect(screen.queryByTestId(`gov-proposal-rewards-cancel-${id}`)).toBeNull();
     }
 
     expect(screen.getByTestId('gov-proposal-rewards-row-hint-2')).toHaveTextContent(
@@ -399,7 +399,7 @@ describe('ProposalRewardPanel burn gating', () => {
       copy.gov.proposalRewards.noVoteHint,
     );
 
-    fireEvent.click(screen.getByTestId('gov-proposal-rewards-burn-1'));
+    fireEvent.click(screen.getByTestId('gov-proposal-rewards-cancel-1'));
     expect(writeState.submit).toHaveBeenCalledWith({
       mintAddress: MINT,
       tokenAddress: TOKEN,
@@ -451,7 +451,7 @@ describe('ProposalRewardPanel burn gating', () => {
     expect(changePage).toHaveBeenCalledWith(1);
   });
 
-  it('allows read-only pagination while keeping the single burn write locked', () => {
+  it('allows read-only pagination while keeping the single cancel write locked', () => {
     const pagedRows: readonly ProposalRewardRow[] = Array.from(
       { length: ROUND_PROPOSALS_PAGE_SIZE + 2 },
       (_, index) => ({
@@ -474,7 +474,7 @@ describe('ProposalRewardPanel burn gating', () => {
     const writeState: ProposalRewardWrite = {
       ...write(),
       stage: 'pending',
-      activeBurn: {
+      activeCancel: {
         mintAddress: MINT,
         tokenAddress: TOKEN,
         round: ROUND,
@@ -529,14 +529,14 @@ describe('ProposalRewardPanel burn gating', () => {
     );
     expect(screen.getByTestId('gov-proposal-rewards-busy')).toBeVisible();
     expect(screen.getByTestId('gov-proposal-rewards-page-prev')).toBeEnabled();
-    expect(screen.getByTestId('gov-proposal-rewards-burn-22')).toBeDisabled();
+    expect(screen.getByTestId('gov-proposal-rewards-cancel-22')).toBeDisabled();
   });
 
   it('keeps a no-event confirmation read-only while preserving its current read status', () => {
     const retry = vi.fn();
     const writeState: ProposalRewardWrite = {
       ...write(),
-      getConfirmedBurn: ({ mintAddress, tokenAddress, round, proposalId }) =>
+      getConfirmedCancel: ({ mintAddress, tokenAddress, round, proposalId }) =>
         mintAddress === MINT && tokenAddress === TOKEN && round === ROUND && proposalId === 1n
           ? { amount: null }
           : undefined,
@@ -564,7 +564,7 @@ describe('ProposalRewardPanel burn gating', () => {
       />,
     );
 
-    expect(screen.queryByTestId('gov-proposal-rewards-burn-1')).toBeNull();
+    expect(screen.queryByTestId('gov-proposal-rewards-cancel-1')).toBeNull();
     expect(screen.getByTestId('gov-proposal-rewards-row-hint-1')).toHaveTextContent(
       copy.gov.proposalRewards.confirmedNoEventHint,
     );
@@ -575,10 +575,10 @@ describe('ProposalRewardPanel burn gating', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('keeps the exact Burned event status and amount when a later stale row says pending', () => {
+  it('keeps the exact Cancelled event status and amount when a later stale row says pending', () => {
     const eventWrite: ProposalRewardWrite = {
       ...write(),
-      getConfirmedBurn: () => ({ amount: 0n }),
+      getConfirmedCancel: () => ({ amount: 0n }),
     };
     const view = render(
       <ProposalRewardPanel
@@ -603,9 +603,9 @@ describe('ProposalRewardPanel burn gating', () => {
       />,
     );
 
-    expect(screen.queryByTestId('gov-proposal-rewards-burn-1')).toBeNull();
+    expect(screen.queryByTestId('gov-proposal-rewards-cancel-1')).toBeNull();
     expect(screen.getByTestId('gov-proposal-rewards-row-status-1')).toHaveTextContent(
-      copy.gov.proposalRewards.statusBurned,
+      copy.gov.proposalRewards.statusCancelled,
     );
     expect(screen.getByTestId('gov-proposal-rewards-row-amount-1')).toHaveTextContent('0');
 
@@ -636,7 +636,7 @@ describe('ProposalRewardPanel burn gating', () => {
     );
 
     expect(screen.getByTestId('gov-proposal-rewards-row-status-1')).toHaveTextContent(
-      copy.gov.proposalRewards.statusBurned,
+      copy.gov.proposalRewards.statusCancelled,
     );
     expect(screen.getByTestId('gov-proposal-rewards-row-status-1')).toHaveClass(
       'text-danger-strong',
@@ -670,7 +670,7 @@ describe('ProposalRewardPanel burn gating', () => {
     );
 
     expect(screen.getByTestId('gov-proposal-rewards-row-status-1')).toHaveTextContent(
-      copy.gov.proposalRewards.statusBurned,
+      copy.gov.proposalRewards.statusCancelled,
     );
     expect(screen.getByTestId('gov-proposal-rewards-row-status-1')).toHaveClass(
       'text-danger-strong',
@@ -678,11 +678,11 @@ describe('ProposalRewardPanel burn gating', () => {
     expect(screen.getByTestId('gov-proposal-rewards-row-amount-1')).toHaveTextContent('0');
   });
 
-  it('切换社区后不把旧交易的提交行列成销毁中，回执仍使用提交时口径', () => {
+  it('切换社区后不把旧交易的提交行列成取消中，回执仍使用提交时口径', () => {
     const pendingWrite: ProposalRewardWrite = {
       ...write(),
       stage: 'pending',
-      activeBurn: {
+      activeCancel: {
         mintAddress: MINT,
         tokenAddress: TOKEN,
         round: ROUND,
@@ -714,8 +714,8 @@ describe('ProposalRewardPanel burn gating', () => {
       />,
     );
 
-    expect(screen.getByTestId('gov-proposal-rewards-burn-1')).toHaveTextContent(
-      copy.gov.proposalRewards.burning,
+    expect(screen.getByTestId('gov-proposal-rewards-cancel-1')).toHaveTextContent(
+      copy.gov.proposalRewards.cancelling,
     );
 
     view.rerender(
@@ -741,8 +741,8 @@ describe('ProposalRewardPanel burn gating', () => {
       />,
     );
 
-    expect(screen.getByTestId('gov-proposal-rewards-burn-1')).toHaveTextContent(
-      copy.gov.proposalRewards.burn,
+    expect(screen.getByTestId('gov-proposal-rewards-cancel-1')).toHaveTextContent(
+      copy.gov.proposalRewards.cancel,
     );
 
     const receipt: ProposalRewardReceipt = {
@@ -782,7 +782,7 @@ describe('ProposalRewardPanel burn gating', () => {
     );
   });
 
-  it('超过 20 个提案时能翻到第二页，并保留 Callback 只读与 NoCallback 销毁口径', () => {
+  it('超过 20 个提案时能翻到第二页，并保留 Callback 只读与 NoCallback 取消口径', () => {
     const pagedRows: readonly ProposalRewardRow[] = Array.from(
       { length: ROUND_PROPOSALS_PAGE_SIZE + 5 },
       (_, index) => {
@@ -858,12 +858,12 @@ describe('ProposalRewardPanel burn gating', () => {
     );
     expect(screen.queryByTestId('gov-proposal-rewards-row-20')).toBeNull();
     expect(screen.getByTestId('gov-proposal-rewards-row-21')).toBeVisible();
-    expect(screen.queryByTestId('gov-proposal-rewards-burn-21')).toBeNull();
+    expect(screen.queryByTestId('gov-proposal-rewards-cancel-21')).toBeNull();
     expect(screen.getByTestId('gov-proposal-rewards-row-hint-21')).toHaveTextContent(
       copy.gov.proposalRewards.callbackReadOnlyHint,
     );
 
-    fireEvent.click(screen.getByTestId('gov-proposal-rewards-burn-22'));
+    fireEvent.click(screen.getByTestId('gov-proposal-rewards-cancel-22'));
     expect(writeState.submit).toHaveBeenCalledWith({
       mintAddress: MINT,
       tokenAddress: TOKEN,

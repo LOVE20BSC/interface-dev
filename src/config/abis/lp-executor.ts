@@ -557,30 +557,6 @@ export const lpExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'minGovRatio',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: '',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'mintMemberReward',
     inputs: [
       {
@@ -743,6 +719,62 @@ export const lpExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'participationHistory',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [
+      {
+        name: '',
+        type: 'tuple[]',
+        internalType: 'struct ILpExecutor.ParticipationRecord[]',
+        components: [
+          {
+            name: 'blockNumber',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'amount',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'effectiveAmount',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'isJoin',
+            type: 'bool',
+            internalType: 'bool',
+          },
+        ],
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'rewardDetail',
     inputs: [
       {
@@ -837,12 +869,6 @@ export const lpExecutorAbi = [
       },
       {
         name: 'govRatioMultiplier',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'minGovRatio',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -1048,22 +1074,6 @@ export const lpExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'InsufficientGovRatio',
-    inputs: [
-      {
-        name: 'required',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actual',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
     name: 'InvalidCreationDataEncoding',
     inputs: [],
   },
@@ -1110,17 +1120,6 @@ export const lpExecutorAbi = [
       },
       {
         name: 'lastKey',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'InvalidMinGovRatio',
-    inputs: [
-      {
-        name: 'value',
         type: 'uint256',
         internalType: 'uint256',
       },

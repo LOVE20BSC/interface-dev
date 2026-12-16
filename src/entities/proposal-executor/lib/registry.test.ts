@@ -136,37 +136,29 @@ describe('LP 行动创建载荷', () => {
   const ADDRESS_WORD = PAIR.slice(2).padStart(64, '0');
   /** 治理权倍数 5 倍 → 5e18（`multiplier` 字段按倍数填）。 */
   const MULTIPLIER_WORD = (5n * PRECISION).toString(16).padStart(64, '0');
-  /** 最低治理权比例 0.03% → 3e14（`percent` 字段按百分比填，1% = 1e16）。 */
-  const MIN_RATIO_WORD = (3n * 10n ** 14n).toString(16).padStart(64, '0');
-  /** `abi.encode(LpCreationParams{pair, 5 倍, 0.03%})`：96 字节。 */
-  const EXPECTED = `0x${ADDRESS_WORD}${MULTIPLIER_WORD}${MIN_RATIO_WORD}` as HexData;
+  /** `abi.encode(LpCreationParams{pair, 5 倍})`：64 字节。 */
+  const EXPECTED = `0x${ADDRESS_WORD}${MULTIPLIER_WORD}` as HexData;
 
   it('编码 = 手算固定向量 = viem（人话单位在编码时换成 1e18 定点）', () => {
     const values = {
       joinTokenAddress: PAIR,
       govRatioMultiplier: '5',
-      minGovRatio: '0.03',
     };
     const encoded = encodeExecutorPayload(specOf('lp-executor'), values);
     expect(encoded).toBe(EXPECTED);
     expect(encoded).toBe(
-      encodeAbiParameters(
-        [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
-        [PAIR, 5n * PRECISION, 3n * 10n ** 14n],
-      ),
+      encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [PAIR, 5n * PRECISION]),
     );
-    expect(((encoded?.length ?? 0) - 2) / 2).toBe(96);
-    expect(
-      decodeAbiParameters(
-        [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
-        EXPECTED,
-      ),
-    ).toEqual([PAIR, 5n * PRECISION, 3n * 10n ** 14n]);
+    expect(((encoded?.length ?? 0) - 2) / 2).toBe(64);
+    expect(decodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], EXPECTED)).toEqual([
+      PAIR,
+      5n * PRECISION,
+    ]);
   });
 
   it('地址大小写混错（从表格里粘来的全大写）也不会让编码抛错', () => {
     const upper = '0xABCDEF1234567890ABCDEF1234567890ABCDEF12';
-    const values = { govRatioMultiplier: '1', minGovRatio: '0' };
+    const values = { govRatioMultiplier: '1' };
     // viem 直接编码全大写会抛 InvalidAddressError；适配器统一小写后再编，链上含义不变。
     expect(() => encodeAbiParameters([{ type: 'address' }], [upper])).toThrow();
     const encoded = encodeExecutorPayload(specOf('lp-executor'), {
@@ -181,7 +173,7 @@ describe('LP 行动创建载荷', () => {
     );
     // viem 解码 address 会返回 EIP-55 校验和写法，比较时统一小写（链上只比较 20 字节）。
     const decodedAddress = decodeAbiParameters(
-      [{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }],
+      [{ type: 'address' }, { type: 'uint256' }],
       encoded as HexData,
     )[0];
     expect(String(decodedAddress).toLowerCase()).toBe(upper.toLowerCase());
@@ -192,22 +184,18 @@ describe('LP 行动创建载荷', () => {
       encodeExecutorPayload(specOf('lp-executor'), {
         joinTokenAddress: '0x1234',
         govRatioMultiplier: '5',
-        minGovRatio: '0.03',
       }),
     ).toBeNull();
     expect(
       encodeExecutorPayload(specOf('lp-executor'), {
         joinTokenAddress: PAIR,
         govRatioMultiplier: 'abc',
-        minGovRatio: '0.03',
       }),
     ).toBeNull();
-    // 比例超过 100% 不合法（合约也会回滚）。
+    // 只有两个字段，缺一个都编不出固定 64 字节载荷。
     expect(
       encodeExecutorPayload(specOf('lp-executor'), {
         joinTokenAddress: PAIR,
-        govRatioMultiplier: '5',
-        minGovRatio: '101',
       }),
     ).toBeNull();
   });
@@ -219,8 +207,8 @@ describe('链群行动创建载荷', () => {
   const VALUES = {
     joinTokenAddress: PAIR,
     activationStakeAmount: '100000',
+    minJoinAmount: '1',
     maxJoinAmountRatio: '100',
-    activationMinGovRatio: '0.1',
     verifierStakeAmount: '600000',
     verifierPunishmentRatio: '10',
     providerTraceDepth: '2',
@@ -228,7 +216,7 @@ describe('链群行动创建载荷', () => {
     verificationDescriptions: '提交的截图\n最近 7 天的记录',
   };
 
-  const PARAMS = [
+  const COMPONENTS = [
     { type: 'address' },
     { type: 'uint256' },
     { type: 'uint256' },
@@ -239,31 +227,36 @@ describe('链群行动创建载荷', () => {
     { type: 'string[]' },
     { type: 'string[]' },
   ] as const;
+  const TUPLE_PARAMS = [{ type: 'tuple', components: COMPONENTS }] as const;
 
-  it('继续按既有平铺参数编码，与 viem 输出相等且回读顺序一致', () => {
+  it('按单个动态 tuple 编码，与 viem 输出相等且回读顺序一致', () => {
     const encoded = encodeExecutorPayload(specOf('group-action-executor'), VALUES, CONTEXT);
-    const expected = encodeAbiParameters(PARAMS, [
-      PAIR,
-      100000n * 10n ** 18n,
-      PRECISION,
-      10n ** 15n,
-      600000n * 10n ** 18n,
-      10n ** 17n,
-      2n,
-      ['完成情况', '活跃度'],
-      ['提交的截图', '最近 7 天的记录'],
+    const expected = encodeAbiParameters(TUPLE_PARAMS, [
+      [
+        PAIR,
+        100000n * 10n ** 18n,
+        1n * 10n ** 18n,
+        PRECISION,
+        600000n * 10n ** 18n,
+        10n ** 17n,
+        2n,
+        ['完成情况', '活跃度'],
+        ['提交的截图', '最近 7 天的记录'],
+      ],
     ]);
     expect(encoded).toBe(expected);
-    expect(decodeAbiParameters(PARAMS, encoded as HexData)).toEqual([
-      PAIR,
-      100000n * 10n ** 18n,
-      PRECISION,
-      10n ** 15n,
-      600000n * 10n ** 18n,
-      10n ** 17n,
-      2n,
-      ['完成情况', '活跃度'],
-      ['提交的截图', '最近 7 天的记录'],
+    expect(decodeAbiParameters(TUPLE_PARAMS, encoded as HexData)).toEqual([
+      [
+        PAIR,
+        100000n * 10n ** 18n,
+        1n * 10n ** 18n,
+        PRECISION,
+        600000n * 10n ** 18n,
+        10n ** 17n,
+        2n,
+        ['完成情况', '活跃度'],
+        ['提交的截图', '最近 7 天的记录'],
+      ],
     ]);
   });
 
@@ -274,22 +267,25 @@ describe('链群行动创建载荷', () => {
       {
         ...VALUES,
         activationStakeAmount: '100,000',
+        minJoinAmount: '1,000',
         verifierStakeAmount: '600,000',
         providerTraceDepth: '1,000',
       },
       CONTEXT,
     );
     // providerTraceDepth 用逗号写的是 1000（合约会回滚，但编码口径必须一致：逗号只是分组）。
-    const expected = encodeAbiParameters(PARAMS, [
-      PAIR,
-      100000n * 10n ** 18n,
-      PRECISION,
-      10n ** 15n,
-      600000n * 10n ** 18n,
-      10n ** 17n,
-      1000n,
-      ['完成情况', '活跃度'],
-      ['提交的截图', '最近 7 天的记录'],
+    const expected = encodeAbiParameters(TUPLE_PARAMS, [
+      [
+        PAIR,
+        100000n * 10n ** 18n,
+        1000n * 10n ** 18n,
+        PRECISION,
+        600000n * 10n ** 18n,
+        10n ** 17n,
+        1000n,
+        ['完成情况', '活跃度'],
+        ['提交的截图', '最近 7 天的记录'],
+      ],
     ]);
     expect(grouped).toBe(expected);
     expect(plain).not.toBe(expected);
@@ -315,23 +311,24 @@ describe('链群行动创建载荷', () => {
       { ...VALUES, verificationKeys: '', verificationDescriptions: '' },
       CONTEXT,
     );
-    const decoded = decodeAbiParameters(PARAMS, encoded as HexData);
-    expect(decoded[7]).toEqual([]);
-    expect(decoded[8]).toEqual([]);
+    const decoded = decodeAbiParameters(TUPLE_PARAMS, encoded as HexData);
+    expect(decoded[0]?.[7]).toEqual([]);
+    expect(decoded[0]?.[8]).toEqual([]);
   });
 
   it('字段声明与合约结构体的顺序一致', () => {
     expect(fieldsOf('group-action-executor').map((field) => field.name)).toEqual([
       'joinTokenAddress',
       'activationStakeAmount',
+      'minJoinAmount',
       'maxJoinAmountRatio',
-      'activationMinGovRatio',
       'verifierStakeAmount',
       'verifierPunishmentRatio',
       'providerTraceDepth',
       'verificationKeys',
       'verificationDescriptions',
     ]);
+    expect(specOf('group-action-executor').abiEncoding).toBe('tuple');
   });
 });
 

@@ -28,7 +28,7 @@ export function hasStakePosition(member: MemberStake): boolean {
  * 我的质押摘要（TKM 旧版 `MyLiquidityStakePanel` / `MyGovInfoPanel` 的等价块，按新
  * 协议按尚未申请解锁的份额与承诺解锁期显示治理权）。
  *
- * 只读：数值都来自 `memberStake` / `govPower` / `validBoostShares`；未知给「—」。
+ * 只读：数值都来自 `memberStake` / `govPower` / `boostPower`；未知给「—」。
  */
 export function MyStakeSummary({
   member,
@@ -74,7 +74,7 @@ export function MyStakeSummary({
       {showBoost ? (
         <StakeStatRow
           label={copy.gov.mine.boost}
-          value={formatTokenAmount(member.validBoostShares, token.decimals)}
+          value={formatTokenAmount(member.boostPower, token.decimals)}
           note={copy.gov.stats.boostNote}
           testId={`${testIdPrefix}-boost`}
         />

@@ -129,14 +129,13 @@ describe('buildSubmit · 已知执行器的结构化创建数据（ADR-0016）',
     (binding) => binding.creationAdapter,
   );
   const PAIR = '0x1111111111111111111111111111111111111111';
-  /** 手算的 `abi.encode(address,uint256,uint256)`：96 字节，不经过实现（5 倍 / 0.03%）。 */
+  /** 手算的 `abi.encode(address,uint256)`：64 字节，不经过实现（5 倍）。 */
   const CREATION_DATA = `0x${PAIR.slice(2).padStart(64, '0')}${(5n * 10n ** 18n)
     .toString(16)
-    .padStart(64, '0')}${(3n * 10n ** 14n).toString(16).padStart(64, '0')}` as const;
+    .padStart(64, '0')}` as const;
   const VALUES = {
     joinTokenAddress: PAIR,
     govRatioMultiplier: '5',
-    minGovRatio: '0.03',
   };
 
   function lpDraft(patch: Partial<SubmitDraft> = {}): SubmitDraft {
@@ -148,7 +147,7 @@ describe('buildSubmit · 已知执行器的结构化创建数据（ADR-0016）',
     });
   }
 
-  it('默认按字段填：三个字段编成同一份 creationData，手填文本不参与', () => {
+  it('默认按字段填：两个字段编成同一份 creationData，手填文本不参与', () => {
     expect(buildSubmit(lpDraft({ creationData: '0xdeadbeef' }), LIMITS, ADAPTERS)).toEqual({
       kind: 'ok',
       request: {
@@ -196,7 +195,11 @@ describe('buildSubmit · 已知执行器的结构化创建数据（ADR-0016）',
       ),
     ).toEqual({ kind: 'invalid', issue: 'creation-data-invalid' });
     expect(
-      buildSubmit(lpDraft({ creationValues: { ...VALUES, minGovRatio: '' } }), LIMITS, ADAPTERS),
+      buildSubmit(
+        lpDraft({ creationValues: { ...VALUES, govRatioMultiplier: '' } }),
+        LIMITS,
+        ADAPTERS,
+      ),
     ).toEqual({ kind: 'invalid', issue: 'creation-data-invalid' });
   });
 

@@ -12,13 +12,13 @@
 
 当前源码包含以下页面和交互流程。
 
-| 区域           | 页面与功能                                                                                                                                                                                                                                                               |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 新手引导与资产 | `/`、`/my-nft`、`/mint`、`/airdrop`、`/swap`、`/me` — 身份 NFT 管理、空投铸造、代币兑换、钱包余额与质押资产                                                                                                                                                              |
-| 应用工具       | `/apps`、`/transfer`、`/batch-transfer`、`/liquidity`、`/approvals`、`/theme`、`/about`                                                                                                                                                                                  |
-| Core 治理      | `/gov`、`/stake/liquidity`、`/stake/staketoken`、`/stake/unstake`、`/stake/liquid`、`/vote`、`/vote/:id`、`/vote/records`、`/submit`、`/submit/new`、`/gov/rewards`、`/gov/proposal-rewards`                                                                             |
-| Executor 接入  | LP 提案创建已有链上回归覆盖。GroupService 使用单个动态 tuple 和两个固定的 Provider 激励输入框，在隔离的 8566 部署上已通过空数组和两层配置的浏览器读回验证。GroupAction 保留现有平铺编码和输入路径。[ADR-0016](docs/adr/0016-executor-payload-adapters.md#创建载荷的-abi) |
-| 尚待实现       | `/act`、`/group`、`/verify/*`、`/acting/*`、`/action/*` 目前是行动参与、验证和链群功能的占位页。                                                                                                                                                                         |
+| 区域           | 页面与功能                                                                                                                                                                                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 新手引导与资产 | `/`、`/my-nft`、`/mint`、`/airdrop`、`/swap`、`/me` — 身份 NFT 管理、空投铸造、代币兑换、钱包余额与质押资产                                                                                                                                                                                                       |
+| 应用工具       | `/apps`、`/transfer`、`/batch-transfer`、`/liquidity`、`/approvals`、`/theme`、`/about`                                                                                                                                                                                                                           |
+| Core 治理      | `/gov`、`/stake/liquidity`、`/stake/staketoken`、`/stake/unstake`、`/stake/liquid`、`/vote`、`/vote/:id`、`/vote/records`、`/submit`、`/submit/new`、`/gov/rewards`、`/gov/proposal-rewards`                                                                                                                      |
+| Executor 接入  | LP 提案创建已有链上回归覆盖（两个字段，64 字节）。GroupAction 与 GroupService 均按单个动态 tuple 编码：GroupAction 含 `minJoinAmount` 等 9 个字段，GroupService 保留两个固定的 Provider 激励输入框。G16/G17 覆盖结构化编码、真实推举与读回。[ADR-0016](docs/adr/0016-executor-payload-adapters.md#创建载荷的-abi) |
+| 尚待实现       | `/act`、`/group`、`/verify/*`、`/acting/*`、`/action/*` 目前是行动参与、验证和链群功能的占位页。                                                                                                                                                                                                                  |
 
 实际页面路由和治理入口的接线情况见 [page-routes.ts](src/app/router/page-routes.ts) 与 [gov-section.tsx](src/pages/gov/gov-section.tsx)。当前实现和未完成项见 [STATUS.md](docs/STATUS.md)。
 

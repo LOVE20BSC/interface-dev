@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashFn, readContractQueryKey, readContractsQueryKey } from 'wagmi/query';
 import { mintAbi, voteAbi } from '@/config/abis';
 import type { HexAddress } from '@/config/networks';
-import type { ProposalRewardBurnInput, ProposalRewardBurnScope } from './use-proposal-reward-write';
+import type {
+  ProposalRewardCancelInput,
+  ProposalRewardCancelScope,
+} from './use-proposal-reward-write';
 import { useProposalRewardWrite } from './use-proposal-reward-write';
 
 const TOKEN_A: HexAddress = '0x000000000000000000000000000000000000000a';
@@ -39,7 +42,7 @@ const write = vi.hoisted(() => ({
   },
   receipt: null as MockReceipt | null,
   clearReceipt: () => {},
-  run: vi.fn(async (_input: ProposalRewardBurnInput) => true),
+  run: vi.fn(async (_input: ProposalRewardCancelInput) => true),
 }));
 
 vi.mock('@/config/networks', async (importOriginal) => {
@@ -106,10 +109,10 @@ function sourceReadKeys(tokenAddress: HexAddress) {
   };
 }
 
-function burnInput(
+function cancelInput(
   tokenAddress: HexAddress = TOKEN_A,
   proposalId: bigint = PROPOSAL,
-): ProposalRewardBurnInput {
+): ProposalRewardCancelInput {
   return {
     mintAddress: MINT,
     tokenAddress,
@@ -120,10 +123,10 @@ function burnInput(
   };
 }
 
-function burnScope(
+function cancelScope(
   tokenAddress: HexAddress = TOKEN_A,
   proposalId: bigint = PROPOSAL,
-): ProposalRewardBurnScope {
+): ProposalRewardCancelScope {
   return { mintAddress: MINT, tokenAddress, round: ROUND, proposalId };
 }
 
@@ -132,7 +135,7 @@ function receipt(
   amount: bigint | null,
   proposalId: bigint = PROPOSAL,
 ): MockReceipt {
-  return { ...burnInput(tokenAddress, proposalId), amount };
+  return { ...cancelInput(tokenAddress, proposalId), amount };
 }
 
 function appQueryClient(): QueryClient {
@@ -257,17 +260,17 @@ describe('useProposalRewardWrite session lock and source invalidation', () => {
       write.receipt = receipt(TOKEN_A, amount);
       const view = renderWrite(queryClient);
 
-      expect(view.result.current.getConfirmedBurn(burnScope())).toEqual({ amount });
+      expect(view.result.current.getConfirmedCancel(cancelScope())).toEqual({ amount });
       write.receipt = null;
       view.rerender();
 
-      expect(view.result.current.getConfirmedBurn(burnScope())).toEqual({ amount });
-      view.result.current.submit(burnInput());
+      expect(view.result.current.getConfirmedCancel(cancelScope())).toEqual({ amount });
+      view.result.current.submit(cancelInput());
       expect(write.run).not.toHaveBeenCalled();
 
       await seedWagmiQuery(queryClient, aKeys.pool, [0n, 0]);
       view.rerender();
-      expect(view.result.current.getConfirmedBurn(burnScope())).toEqual({ amount });
+      expect(view.result.current.getConfirmedCancel(cancelScope())).toEqual({ amount });
     },
   );
 
@@ -278,19 +281,19 @@ describe('useProposalRewardWrite session lock and source invalidation', () => {
 
     write.receipt = receipt(TOKEN_B, 3n);
     view.rerender();
-    expect(view.result.current.getConfirmedBurn(burnScope(TOKEN_A))).toEqual({ amount: 7n });
-    expect(view.result.current.getConfirmedBurn(burnScope(TOKEN_B))).toEqual({ amount: 3n });
-    expect(view.result.current.getConfirmedBurn(burnScope(TOKEN_A, 22n))).toBeUndefined();
+    expect(view.result.current.getConfirmedCancel(cancelScope(TOKEN_A))).toEqual({ amount: 7n });
+    expect(view.result.current.getConfirmedCancel(cancelScope(TOKEN_B))).toEqual({ amount: 3n });
+    expect(view.result.current.getConfirmedCancel(cancelScope(TOKEN_A, 22n))).toBeUndefined();
 
     write.receipt = null;
     view.rerender();
-    view.result.current.submit(burnInput(TOKEN_A));
-    view.result.current.submit(burnInput(TOKEN_B));
+    view.result.current.submit(cancelInput(TOKEN_A));
+    view.result.current.submit(cancelInput(TOKEN_B));
     expect(write.run).not.toHaveBeenCalled();
 
-    view.result.current.submit(burnInput(TOKEN_A, 22n));
+    view.result.current.submit(cancelInput(TOKEN_A, 22n));
     expect(write.run).toHaveBeenCalledOnce();
-    expect(write.run).toHaveBeenCalledWith(burnInput(TOKEN_A, 22n));
+    expect(write.run).toHaveBeenCalledWith(cancelInput(TOKEN_A, 22n));
   });
 
   it('allows a retry after a wallet rejection or receipt error without creating a lock', () => {
@@ -300,11 +303,11 @@ describe('useProposalRewardWrite session lock and source invalidation', () => {
     write.run.mockResolvedValue(false);
     const view = renderWrite(queryClient);
 
-    expect(view.result.current.getConfirmedBurn(burnScope())).toBeUndefined();
-    view.result.current.submit(burnInput());
-    view.result.current.submit(burnInput());
+    expect(view.result.current.getConfirmedCancel(cancelScope())).toBeUndefined();
+    view.result.current.submit(cancelInput());
+    view.result.current.submit(cancelInput());
 
-    expect(view.result.current.getConfirmedBurn(burnScope())).toBeUndefined();
+    expect(view.result.current.getConfirmedCancel(cancelScope())).toBeUndefined();
     expect(write.run).toHaveBeenCalledTimes(2);
   });
 });

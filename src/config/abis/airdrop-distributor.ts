@@ -27,7 +27,7 @@ export const airdropDistributorAbi = [
         internalType: 'bytes32',
       },
       {
-        name: 'genesisClaimDelayRounds',
+        name: 'genesisClaimableFromRound',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -48,19 +48,6 @@ export const airdropDistributorAbi = [
         name: '',
         type: 'address',
         internalType: 'address',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'MAX_CLAIM_DELAY_ROUNDS',
-    inputs: [],
-    outputs: [
-      {
-        name: '',
-        type: 'uint256',
-        internalType: 'uint256',
       },
     ],
     stateMutability: 'view',
@@ -306,6 +293,25 @@ export const airdropDistributorAbi = [
   },
   {
     type: 'function',
+    name: 'claimableFromRound',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+    ],
+    outputs: [
+      {
+        name: '',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'claimedAmount',
     inputs: [
       {
@@ -527,22 +533,6 @@ export const airdropDistributorAbi = [
   },
   {
     type: 'error',
-    name: 'ClaimDelayRoundsExceeded',
-    inputs: [
-      {
-        name: 'claimDelayRounds',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'maxClaimDelayRounds',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
     name: 'ClaimRoundNotReached',
     inputs: [
       {
@@ -557,6 +547,22 @@ export const airdropDistributorAbi = [
       },
       {
         name: 'claimableFromRound',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'ClaimableFromRoundTooEarly',
+    inputs: [
+      {
+        name: 'claimableFromRound',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'minimumRound',
         type: 'uint256',
         internalType: 'uint256',
       },

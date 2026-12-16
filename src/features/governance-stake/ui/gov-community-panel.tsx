@@ -22,7 +22,7 @@ export interface GovCommunityPanelProps {
  * 社区治理数据（TKM 旧版 `GovernanceDataPanel` 的等价块，按新协议换口径）。
  *
  * 旧版的 APY / 待分配代币 / 验证激励 在本协议里没有对应对象，按「无法适配」不实现；
- * 这里给的都是合约真实 view：治理权总量、份额、LP 口径、累计本金、加速份额、销毁量。
+ * 这里给的都是合约真实 view：治理权总量、份额、LP 口径、累计本金、加速权、销毁量。
  */
 export function GovCommunityPanel({
   community,
@@ -93,7 +93,7 @@ export function GovCommunityPanel({
         />
         <StakeStatRow
           label={copy.gov.community.totalBoost}
-          value={formatTokenAmount(community.totalValidBoostShares, token.decimals)}
+          value={formatTokenAmount(community.totalBoostPower, token.decimals)}
           testId="gov-community-boost"
         />
         <StakeStatRow

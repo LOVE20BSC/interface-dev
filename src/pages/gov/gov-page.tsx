@@ -29,7 +29,7 @@ type HomeTab = 'mine' | 'community';
  * 治理首页（复刻 TKM `/gov`）：「我的」「社区」两个 tab。
  *
  * owner 2026-11-18 20:05 给了旧版两张截图，要求这两个 tab 的版面照它排：
- * - 「我的」：2×2 统计（有效治理权 / 承诺解锁期 / 治理权占比 / 加速质押占比）
+ * - 「我的」：2×2 统计（有效治理权 / 承诺解锁期 / 治理权占比 / 加速权占比）
  *   → 两个质押入口 → 「铸造治理激励」；
  * - 「社区」：一个头条数字 → 一个行动入口（投票中的行动；验证中的行动新协议不存在）
  *   → 2×2 统计。
@@ -151,10 +151,7 @@ function MineTab({ ctx, q }: { readonly ctx: GovContextValue; readonly q: string
 
   const phases = ctx.member.promisedWaitingPhases;
   const myShare = govSharePercent(ctx.member.govPower, ctx.community.totalGovPower);
-  const boostShare = govSharePercent(
-    ctx.member.validBoostShares,
-    ctx.community.totalValidBoostShares,
-  );
+  const boostShare = govSharePercent(ctx.member.boostPower, ctx.community.totalBoostPower);
   const phasesDuration =
     phases === undefined ? null : phaseDurationText(phases, ctx.clock.secondsPerPhase ?? null);
 

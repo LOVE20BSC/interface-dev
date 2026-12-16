@@ -27,8 +27,8 @@ export interface MemberStake {
   readonly boostCap: bigint | undefined;
   /** `boostStakeCap()`：已经加速的份额（= memberStake.boostShares）。 */
   readonly boostUsed: bigint | undefined;
-  /** `validBoostShares(token, 当前阶段, memberId)`：本阶段有效的加速份额。 */
-  readonly validBoostShares: bigint | undefined;
+  /** `boostPower(token, 当前阶段, memberId)`：本阶段加速权。 */
+  readonly boostPower: bigint | undefined;
   /** `canWithdraw()`：解锁等待是否已经走完。 */
   readonly canWithdraw: boolean | undefined;
   readonly refetch: () => void;
@@ -45,7 +45,7 @@ const IDLE: MemberStake = {
   govPower: undefined,
   boostCap: undefined,
   boostUsed: undefined,
-  validBoostShares: undefined,
+  boostPower: undefined,
   canWithdraw: undefined,
   refetch: () => {},
 };
@@ -59,8 +59,8 @@ function phaseReady(phase: bigint | undefined): phase is bigint {
  * 一个身份 NFT 在当前社区里的质押读模型。
  *
  * 所有读取都是 view：`memberStake` 给份额与解锁进度，`govPower` 给当前阶段的
- * 治理权，`boostStakeCap` 给本阶段还能加速多少，`validBoostShares` 给本阶段
- * 计入加速激励的份额，`canWithdraw` 给撤出闸门。任何一个读失败都把状态置为
+ * 治理权，`boostStakeCap` 给本阶段还能加速多少，`boostPower` 给本阶段
+ * 计入加速激励的加速权，`canWithdraw` 给撤出闸门。任何一个读失败都把状态置为
  * `error`，页面据此显示「读不到 + 重试」，绝不把未知渲染成 0。
  */
 export function useMemberStake(
@@ -111,7 +111,7 @@ export function useMemberStake(
       {
         address: stake,
         abi: stakeAbi,
-        functionName: 'validBoostShares' as const,
+        functionName: 'boostPower' as const,
         args: [tokenAddress, currentPhase, memberId] as const,
       },
     ];
@@ -136,7 +136,7 @@ export function useMemberStake(
   const boostCapEntry = data?.[1];
   const canWithdrawEntry = data?.[2];
   const govPowerEntry = phaseDependent ? data?.[3] : undefined;
-  const validBoostEntry = phaseDependent ? data?.[4] : undefined;
+  const boostPowerEntry = phaseDependent ? data?.[4] : undefined;
 
   const memberTuple =
     memberStakeEntry?.status === 'success' && Array.isArray(memberStakeEntry.result)
@@ -152,9 +152,9 @@ export function useMemberStake(
     govPowerEntry?.status === 'success' && typeof govPowerEntry.result === 'bigint'
       ? govPowerEntry.result
       : undefined;
-  const validBoostShares =
-    validBoostEntry?.status === 'success' && typeof validBoostEntry.result === 'bigint'
-      ? validBoostEntry.result
+  const boostPower =
+    boostPowerEntry?.status === 'success' && typeof boostPowerEntry.result === 'bigint'
+      ? boostPowerEntry.result
       : undefined;
   const canWithdraw =
     canWithdrawEntry?.status === 'success' && typeof canWithdrawEntry.result === 'boolean'
@@ -169,7 +169,7 @@ export function useMemberStake(
     boostCapEntry,
     canWithdrawEntry,
     govPowerEntry,
-    validBoostEntry,
+    boostPowerEntry,
   ].some((entry) => entry?.status === 'failure');
   let status: MemberStakeStatus = 'ready';
   if (read.isLoading) status = 'loading';
@@ -186,7 +186,7 @@ export function useMemberStake(
     govPower,
     boostCap: boostCapTuple?.[0],
     boostUsed: boostCapTuple?.[1],
-    validBoostShares,
+    boostPower,
     canWithdraw,
     refetch,
   };

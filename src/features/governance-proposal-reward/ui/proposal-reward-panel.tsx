@@ -20,7 +20,7 @@ import {
   type ProposalRewardTone,
 } from '../lib/proposal-reward-row';
 import type {
-  ProposalRewardConfirmedBurn,
+  ProposalRewardConfirmedCancel,
   ProposalRewardWrite,
 } from '../model/use-proposal-reward-write';
 
@@ -58,15 +58,15 @@ export interface ProposalRewardPanelProps {
 }
 
 /**
- * 提案激励结算面板：轮次选择 → 汇总 → 逐提案结算表 → 销毁回执。
+ * 提案激励结算面板：轮次选择 → 汇总 → 逐提案结算表 → 取消回执。
  *
  * 交互口径（UX spec §4 / 规范 §6.6.1）：
- * - 一页只有一个写操作：销毁在途时所有写按钮禁用，只读分页保持可用，并在选择器下方写明当前阶段；
+ * - 一页只有一个写操作：取消在途时所有写按钮禁用，只读分页保持可用，并在选择器下方写明当前阶段；
  * - 达标提案不给铸造按钮（`onlyProposalExecutor`，core 覆盖范围内铸不了），只写
- *   `eligibleHint`；票数 0 的提案不给销毁按钮（合约静默无操作），只写 `noVoteHint`；
- * - Callback 与未知执行模式只保留票数和结算状态，不提供通用销毁入口；
+ *   `eligibleHint`；票数 0 的提案不给取消按钮（合约静默无操作），只写 `noVoteHint`；
+ * - Callback 与未知执行模式只保留票数和结算状态，不提供通用取消入口；
  * - 提案表每页 20 条，底部沿用「上一页 / 第 N / M 页 / 下一页」；切换轮次回到第一页；
- * - 数字走 `format.*`，未知值渲染「—」；回执金额只来自回执里的 `ProposalRewardBurned`。
+ * - 数字走 `format.*`，未知值渲染「—」；回执金额只来自回执里的 `ProposalRewardCancelled`。
  */
 export function ProposalRewardPanel({
   tokenAddress,
@@ -141,7 +141,7 @@ export function ProposalRewardPanel({
   const activeRows =
     round === undefined ? [] : rewards.rows.map((row) => ({ row, activeRound: round }));
 
-  const burn = (proposalId: bigint): void => {
+  const cancel = (proposalId: bigint): void => {
     if (round === undefined) return;
     write.submit({ mintAddress, tokenAddress, round, proposalId, symbol, decimals });
   };
@@ -329,22 +329,22 @@ export function ProposalRewardPanel({
                       pool={rewards.roundPool}
                       totalVoteAmount={rewards.totalVoteAmount}
                       decimals={decimals}
-                      burning={
+                      cancelling={
                         busy &&
-                        write.activeBurn !== null &&
-                        write.activeBurn.tokenAddress.toLowerCase() ===
+                        write.activeCancel !== null &&
+                        write.activeCancel.tokenAddress.toLowerCase() ===
                           tokenAddress.toLowerCase() &&
-                        write.activeBurn.round === round &&
-                        write.activeBurn.proposalId === row.proposalId
+                        write.activeCancel.round === round &&
+                        write.activeCancel.proposalId === row.proposalId
                       }
                       disabled={busy}
-                      confirmedBurn={write.getConfirmedBurn({
+                      confirmedCancel={write.getConfirmedCancel({
                         mintAddress,
                         tokenAddress,
                         round: activeRound,
                         proposalId: row.proposalId,
                       })}
-                      onBurn={burn}
+                      onCancel={cancel}
                       onRetry={onRefetch}
                     />
                   ))}
@@ -476,10 +476,10 @@ function ProposalRewardRowItem({
   pool,
   totalVoteAmount,
   decimals,
-  burning,
+  cancelling,
   disabled,
-  confirmedBurn,
-  onBurn,
+  confirmedCancel,
+  onCancel,
   onRetry,
 }: {
   readonly row: ProposalRewardRow;
@@ -488,17 +488,17 @@ function ProposalRewardRowItem({
   readonly pool: bigint | undefined;
   readonly totalVoteAmount: bigint | undefined;
   readonly decimals: number | undefined;
-  readonly burning: boolean;
+  readonly cancelling: boolean;
   readonly disabled: boolean;
-  readonly confirmedBurn: ProposalRewardConfirmedBurn | undefined;
-  readonly onBurn: (proposalId: bigint) => void;
+  readonly confirmedCancel: ProposalRewardConfirmedCancel | undefined;
+  readonly onCancel: (proposalId: bigint) => void;
   readonly onRetry: () => void;
 }) {
-  const view = proposalRewardRowView(row, executorMode, confirmedBurn);
+  const view = proposalRewardRowView(row, executorMode, confirmedCancel);
   const amount =
-    confirmedBurn?.amount === null || confirmedBurn === undefined
+    confirmedCancel?.amount === null || confirmedCancel === undefined
       ? proposalRewardRowAmount(row, pool, totalVoteAmount)
-      : confirmedBurn.amount;
+      : confirmedCancel.amount;
   const id = row.proposalId.toString();
   return (
     <li
@@ -537,7 +537,7 @@ function ProposalRewardRowItem({
         >
           {view.hint}
         </p>
-        {confirmedBurn !== undefined ? (
+        {confirmedCancel !== undefined ? (
           <Button
             type="button"
             variant="secondary"
@@ -549,23 +549,23 @@ function ProposalRewardRowItem({
           >
             {copy.gov.proposalRewards.reconcileRetry}
           </Button>
-        ) : view.canBurn ? (
+        ) : view.canCancel ? (
           <div className="mt-2">
             <Button
               type="button"
               variant="danger-outline"
               size="sm"
-              data-testid={`gov-proposal-rewards-burn-${id}`}
+              data-testid={`gov-proposal-rewards-cancel-${id}`}
               disabled={disabled}
-              onClick={() => onBurn(row.proposalId)}
+              onClick={() => onCancel(row.proposalId)}
             >
-              {burning ? copy.gov.proposalRewards.burning : copy.gov.proposalRewards.burn}
+              {cancelling ? copy.gov.proposalRewards.cancelling : copy.gov.proposalRewards.cancel}
             </Button>
             <p
               className="mt-1.5 text-[11px] leading-4 text-muted"
-              data-testid={`gov-proposal-rewards-burn-note-${id}`}
+              data-testid={`gov-proposal-rewards-cancel-note-${id}`}
             >
-              {copy.gov.proposalRewards.burnNote}
+              {copy.gov.proposalRewards.cancelNote}
             </p>
           </div>
         ) : null}

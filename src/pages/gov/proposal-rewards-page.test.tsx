@@ -20,8 +20,8 @@ import { usePhaseClock, type PhaseClock } from '@/entities/phase/model/use-phase
 import { useWalletConnection } from '@/features/connect-wallet/model/use-wallet-connection';
 import {
   useProposalRewardWrite,
-  type ProposalRewardBurnContext,
-  type ProposalRewardBurnInput,
+  type ProposalRewardCancelContext,
+  type ProposalRewardCancelInput,
   type ProposalRewardReceipt,
 } from '@/features/governance-proposal-reward/model/use-proposal-reward-write';
 import type { ProposalRewardPanelProps } from '@/features/governance-proposal-reward/ui/proposal-reward-panel';
@@ -96,8 +96,8 @@ vi.mock('@/features/governance-proposal-reward/model/use-proposal-reward-write',
       refresh: () => {},
     },
     receipt: null,
-    activeBurn: null,
-    getConfirmedBurn: () => undefined,
+    activeCancel: null,
+    getConfirmedCancel: () => undefined,
     submit: vi.fn(),
     closeReceipt: vi.fn(),
   })),
@@ -124,11 +124,11 @@ vi.mock('@/features/governance-proposal-reward/ui/proposal-reward-panel', () => 
         props.rewards.status === 'error' ||
         props.proposals.items.length !== props.rewards.rows.length);
     const empty = !reading && !failed && props.proposals.items.length === 0;
-    const activeBurn = props.write.activeBurn;
+    const activeCancel = props.write.activeCancel;
     const activeMatchesCurrent =
-      activeBurn !== null &&
-      activeBurn.tokenAddress.toLowerCase() === props.tokenAddress.toLowerCase() &&
-      activeBurn.round === props.round;
+      activeCancel !== null &&
+      activeCancel.tokenAddress.toLowerCase() === props.tokenAddress.toLowerCase() &&
+      activeCancel.round === props.round;
     const receipt = props.write.receipt;
 
     return (
@@ -147,8 +147,8 @@ vi.mock('@/features/governance-proposal-reward/ui/proposal-reward-panel', () => 
         </output>
         <output data-testid="panel-empty">{empty ? 'yes' : 'no'}</output>
         <output data-testid="panel-read-failed">{failed ? 'yes' : 'no'}</output>
-        <output data-testid="panel-active-burn">
-          {activeMatchesCurrent ? `${activeBurn.proposalId.toString()}:${props.symbol}` : 'none'}
+        <output data-testid="panel-active-cancel">
+          {activeMatchesCurrent ? `${activeCancel.proposalId.toString()}:${props.symbol}` : 'none'}
         </output>
         <output data-testid="panel-receipt-context">
           {receipt === null
@@ -164,7 +164,7 @@ vi.mock('@/features/governance-proposal-reward/ui/proposal-reward-panel', () => 
         {props.noSettledRound ? null : (
           <button
             type="button"
-            data-testid="panel-burn-first"
+            data-testid="panel-cancel-first"
             disabled={
               reading || failed || props.proposals.items.length === 0 || props.round === undefined
             }
@@ -181,7 +181,7 @@ vi.mock('@/features/governance-proposal-reward/ui/proposal-reward-panel', () => 
               });
             }}
           >
-            burn first
+            cancel first
           </button>
         )}
         <button type="button" data-testid="panel-round-prev" onClick={props.onPrev}>
@@ -410,8 +410,8 @@ beforeEach(() => {
       refresh: () => {},
     },
     receipt: null,
-    activeBurn: null,
-    getConfirmedBurn: () => undefined,
+    activeCancel: null,
+    getConfirmedCancel: () => undefined,
     submit: vi.fn(),
     closeReceipt: vi.fn(),
   });
@@ -449,7 +449,7 @@ describe('ProposalRewardsPage query scope', () => {
 
       expect(screen.getByTestId('panel-no-settled-round')).toHaveTextContent('yes');
       expect(screen.getByTestId('panel-rows')).toBeEmptyDOMElement();
-      expect(screen.queryByTestId('panel-burn-first')).toBeNull();
+      expect(screen.queryByTestId('panel-cancel-first')).toBeNull();
       expect(roundCalls.length).toBeGreaterThan(0);
       expect(roundCalls.every(({ round }) => round === undefined)).toBe(true);
 
@@ -508,10 +508,10 @@ describe('ProposalRewardsPage query scope', () => {
   });
 
   it('keeps the source community pending and receipt context after a community switch', () => {
-    let confirmOldBurn: (() => void) | undefined;
+    let confirmOldCancel: (() => void) | undefined;
     proposalRewardWrite.mockImplementation(() => {
       const [stage, setStage] = useState<'idle' | 'pending'>('idle');
-      const [activeBurn, setActiveBurn] = useState<ProposalRewardBurnContext | null>(null);
+      const [activeCancel, setActiveCancel] = useState<ProposalRewardCancelContext | null>(null);
       const [receipt, setReceipt] = useState<ProposalRewardReceipt | null>(null);
 
       return {
@@ -528,35 +528,35 @@ describe('ProposalRewardsPage query scope', () => {
           refresh: () => {},
         },
         receipt,
-        activeBurn,
-        getConfirmedBurn: () => undefined,
-        submit: (input: ProposalRewardBurnInput) => {
-          setActiveBurn(input);
+        activeCancel,
+        getConfirmedCancel: () => undefined,
+        submit: (input: ProposalRewardCancelInput) => {
+          setActiveCancel(input);
           setStage('pending');
-          confirmOldBurn = () => {
-            setActiveBurn(null);
+          confirmOldCancel = () => {
+            setActiveCancel(null);
             setStage('idle');
             setReceipt({ ...input, amount: 1_000n });
           };
         },
         closeReceipt: () => {
           setReceipt(null);
-          setActiveBurn(null);
+          setActiveCancel(null);
         },
       };
     });
     const view = renderPage();
 
-    fireEvent.click(screen.getByTestId('panel-burn-first'));
-    expect(screen.getByTestId('panel-active-burn')).toHaveTextContent('1:Alpha');
+    fireEvent.click(screen.getByTestId('panel-cancel-first'));
+    expect(screen.getByTestId('panel-active-cancel')).toHaveTextContent('1:Alpha');
 
     symbol = 'Beta';
     view.rerender(<ProposalRewardsPage />);
 
-    expect(screen.getByTestId('panel-active-burn')).toHaveTextContent('none');
+    expect(screen.getByTestId('panel-active-cancel')).toHaveTextContent('none');
     expect(screen.getByTestId('panel-receipt-context')).toHaveTextContent('none');
 
-    act(() => confirmOldBurn?.());
+    act(() => confirmOldCancel?.());
     view.rerender(<ProposalRewardsPage />);
 
     expect(screen.getByTestId('panel-receipt-context')).toHaveTextContent(
@@ -608,8 +608,8 @@ describe('ProposalRewardsPage query scope', () => {
         refresh: () => {},
       },
       receipt,
-      activeBurn: null,
-      getConfirmedBurn: () => undefined,
+      activeCancel: null,
+      getConfirmedCancel: () => undefined,
       submit: vi.fn(),
       closeReceipt: vi.fn(),
     });
@@ -624,7 +624,7 @@ describe('ProposalRewardsPage query scope', () => {
     expect(screen.getByTestId('panel-receipt-context')).toHaveTextContent(
       `${TOKEN_A}:9:1:Alpha:18`,
     );
-    expect(screen.getByTestId('panel-burn-first')).toBeDisabled();
+    expect(screen.getByTestId('panel-cancel-first')).toBeDisabled();
     expect(roundRefetchOffsets).toEqual([]);
 
     fireEvent.click(screen.getByTestId('panel-refetch'));

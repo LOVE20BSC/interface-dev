@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 治理·core 合约线（三线校验 §2：推举 → 投票 → 推进阶段 → 铸造治理激励 → 提案激励结算/销毁）
+// 治理·core 合约线（三线校验 §2：推举 → 投票 → 推进阶段 → 铸造治理激励 → 提案激励结算/取消）
 //
 //   node scripts/verify/gov-core-contract.mjs [--rpc http://127.0.0.1:8566]
 //   node scripts/verify/gov-core-contract.mjs --offline
@@ -546,8 +546,14 @@ const OFFLINE_EVENT_FIELDS = {
       'boostReward',
       'totalRewardMinted',
     ],
-    ProposalRewardBurned: ['tokenAddress', 'round', 'proposalId', 'amount', 'totalRewardBurned'],
-    RewardBurned: ['tokenAddress', 'round', 'amount', 'totalRewardBurned', 'reason'],
+    ProposalRewardCancelled: [
+      'tokenAddress',
+      'round',
+      'proposalId',
+      'amount',
+      'totalRewardCancelled',
+    ],
+    RewardCancelled: ['tokenAddress', 'round', 'amount', 'totalRewardCancelled', 'reason'],
   },
 };
 
@@ -560,7 +566,7 @@ const OFFLINE_ERROR_NAMES = {
 const OFFLINE_FUNCTION_NAMES = {
   Submit: ['submitNewProposal', 'canSubmit', 'SUBMIT_MIN_RATIO'],
   Vote: ['vote', 'maxVoteAmount', 'totalVoteAmount', 'totalVoterBoost'],
-  Mint: ['mintGovReward', 'mintProposalReward', 'burnProposalReward'],
+  Mint: ['mintGovReward', 'mintProposalReward', 'cancelProposalReward'],
   Stake: ['stakeLiquidity', 'govPower', 'totalGovPower'],
   GroupServiceExecutor: [
     'actionTokenAddress',
@@ -1153,7 +1159,7 @@ async function runGovFlow() {
     await read('phase', 'phaseAtBlock', [step1.block]),
   );
 
-  // ═══ §8（补充）totalVoterBoost = 0 的轮次：burnUnusedBoostReward 销毁量 = boostPool ═══
+  // ═══ §8（补充）totalVoterBoost = 0 的轮次：cancelUnusedBoostReward 取消量 = boostPool ═══
   const totalVoterBoostRound0 = await read('vote', 'totalVoterBoost', [
     CONTRACTS.token.address,
     round0,
@@ -1166,17 +1172,21 @@ async function runGovFlow() {
   check('§8 round0 totalVoterBoost = 0（本轮没人带加速份额投票）', 0n, totalVoterBoostRound0);
   check('§8 round0 voterBoost(成员1) = 0', 0n, voterBoostRound0Member1);
   const boostPool0 = govReward0 - govReward0 / VOTE_POOL_DIVISOR;
-  const burnedBeforeRound0 = await read('mint', 'totalRewardBurned', [CONTRACTS.token.address]);
+  const cancelledBeforeRound0 = await read('mint', 'totalRewardCancelled', [
+    CONTRACTS.token.address,
+  ]);
   await send({
     from: ACCOUNT_0,
     to: CONTRACTS.mint.address,
-    data: encodeCall('Mint', 'burnUnusedBoostReward', [CONTRACTS.token.address, round0]),
+    data: encodeCall('Mint', 'cancelUnusedBoostReward', [CONTRACTS.token.address, round0]),
   });
-  const burnedAfterRound0 = await read('mint', 'totalRewardBurned', [CONTRACTS.token.address]);
+  const cancelledAfterRound0 = await read('mint', 'totalRewardCancelled', [
+    CONTRACTS.token.address,
+  ]);
   check(
-    '§8 burnUnusedBoostReward 销毁量 = boostPool（gov - gov/2）',
+    '§8 cancelUnusedBoostReward 取消量 = boostPool（gov - gov/2）',
     boostPool0,
-    burnedAfterRound0 - burnedBeforeRound0,
+    cancelledAfterRound0 - cancelledBeforeRound0,
   );
   check(
     '§8 boostPool + votePool = govReward',
@@ -1186,12 +1196,12 @@ async function runGovFlow() {
   await send({
     from: ACCOUNT_0,
     to: CONTRACTS.mint.address,
-    data: encodeCall('Mint', 'burnUnusedBoostReward', [CONTRACTS.token.address, round0]),
+    data: encodeCall('Mint', 'cancelUnusedBoostReward', [CONTRACTS.token.address, round0]),
   });
   check(
-    '§8 重复 burnUnusedBoostReward 不重复销毁',
-    burnedAfterRound0,
-    await read('mint', 'totalRewardBurned', [CONTRACTS.token.address]),
+    '§8 重复 cancelUnusedBoostReward 不重复取消',
+    cancelledAfterRound0,
+    await read('mint', 'totalRewardCancelled', [CONTRACTS.token.address]),
   );
 
   // ═══ §6 round0 治理激励数学（无加速 → boostReward = 0）═══════════════════════════
@@ -1215,9 +1225,9 @@ async function runGovFlow() {
     ]),
   });
   check(
-    '§6 round1 前置：validBoostShares(round1, 1) = 加速质押额',
+    '§6 round1 前置：boostPower(round1, 1) = 加速质押额',
     BOOST_AMOUNT,
-    await read('stake', 'validBoostShares', [CONTRACTS.token.address, round1, MEMBER]),
+    await read('stake', 'boostPower', [CONTRACTS.token.address, round1, MEMBER]),
   );
   const totalBeforeRound1 = await proposalCount();
   const { proposalId: proposalB } = await submitProposal(ACCOUNT_0, MEMBER, 'B');
@@ -1459,7 +1469,7 @@ async function runGovFlow() {
 
   // ── round0 的治理激励已在批量里铸掉（单笔已经验过返回值；这里确认链上累计值只增不减）──
   note(
-    `[§6] round0 池：gov=${govReward0} proposal=${proposalReward0}（boost 池已在 §8 销毁 ${boostPool0}）；` +
+    `[§6] round0 池：gov=${govReward0} proposal=${proposalReward0}（boost 池已在 §8 取消 ${boostPool0}）；` +
       `round1 池：gov=${govReward1} proposal=${proposalReward1}；round2 池：gov=${govReward2} proposal=${proposalReward2}`,
   );
   check(
@@ -1469,7 +1479,7 @@ async function runGovFlow() {
   );
 }
 
-// ─── 5. 用例组 B：提案激励门槛 / 份额 / 未达门槛销毁（含多投票人的治理激励除法）─────
+// ─── 5. 用例组 B：提案激励门槛 / 份额 / 未达门槛取消（含多投票人的治理激励除法）─────
 
 async function runProposalRewardFlow() {
   // 组 B 要在同一阶段里发 12 笔：成员5 授权/deposit/授权/质押（4）+ 双方加速（4）+ 两个推举（2）+ 两笔投票（2）
@@ -1538,12 +1548,12 @@ async function runProposalRewardFlow() {
   check(
     '§7 前置：成员1 本轮加速份额 = 加速质押额',
     BOOST_AMOUNT,
-    await read('stake', 'validBoostShares', [CONTRACTS.token.address, round, MEMBER]),
+    await read('stake', 'boostPower', [CONTRACTS.token.address, round, MEMBER]),
   );
   check(
     '§7 前置：成员5 本轮加速份额 = 加速质押额',
     BOOST_AMOUNT_5,
-    await read('stake', 'validBoostShares', [CONTRACTS.token.address, round, MEMBER_5]),
+    await read('stake', 'boostPower', [CONTRACTS.token.address, round, MEMBER_5]),
   );
 
   // 同一轮两个提案：X（成员5 的，只拿低票）、Y（成员1 的，拿高票）
@@ -1630,7 +1640,7 @@ async function runProposalRewardFlow() {
       (minVoteAmount - 1n) * PRECISION < totalVote * minVoteRatio,
   );
   check('§7 提案Y 票数 ≥ 门槛（应可结算）', true, amountY >= minVoteAmount);
-  check('§7 提案X 票数 < 门槛（应可销毁）', true, amountX < minVoteAmount);
+  check('§7 提案X 票数 < 门槛（应可取消）', true, amountX < minVoteAmount);
   check(
     '§7 Mint.isProposalIdWithReward(Y) = 手算 true',
     true,
@@ -1666,55 +1676,55 @@ async function runProposalRewardFlow() {
       `pool=${proposalReward} → shareX=${shareX} shareY=${shareY}`,
   );
 
-  // 销毁未达门槛的提案（Mint.sol:152-191）
-  const burnedBefore = await read('mint', 'totalRewardBurned', [CONTRACTS.token.address]);
-  const burnTx = await send({
+  // 取消未达门槛的提案（Mint.sol:152-191）
+  const cancelledBefore = await read('mint', 'totalRewardCancelled', [CONTRACTS.token.address]);
+  const cancelTx = await send({
     from: ACCOUNT_0,
     to: CONTRACTS.mint.address,
-    data: encodeCall('Mint', 'burnProposalReward', [CONTRACTS.token.address, round, proposalX]),
+    data: encodeCall('Mint', 'cancelProposalReward', [CONTRACTS.token.address, round, proposalX]),
   });
-  const burnedAfter = await read('mint', 'totalRewardBurned', [CONTRACTS.token.address]);
+  const cancelledAfter = await read('mint', 'totalRewardCancelled', [CONTRACTS.token.address]);
   const settlementXAfter = await read('mint', 'proposalRewardSettlement', [
     CONTRACTS.token.address,
     round,
     proposalX,
   ]);
-  check('§7 销毁后 settlement(X).status = Burned(2)', 2, Number(settlementXAfter[1]));
-  check('§7 销毁后 settlement(X).amount = 手算份额', shareX, settlementXAfter[0]);
-  check('§7 totalRewardBurned 增量 = 手算份额', shareX, burnedAfter - burnedBefore);
-  const burnEvent = decodeEvents(
-    burnTx.receipt,
+  check('§7 取消后 settlement(X).status = Cancelled(2)', 2, Number(settlementXAfter[1]));
+  check('§7 取消后 settlement(X).amount = 手算份额', shareX, settlementXAfter[0]);
+  check('§7 totalRewardCancelled 增量 = 手算份额', shareX, cancelledAfter - cancelledBefore);
+  const cancelEvent = decodeEvents(
+    cancelTx.receipt,
     CONTRACTS.mint.address,
     'Mint',
-    'ProposalRewardBurned',
+    'ProposalRewardCancelled',
   )[0];
-  check('§7 ProposalRewardBurned.amount = 手算份额', shareX, burnEvent.args.amount);
+  check('§7 ProposalRewardCancelled.amount = 手算份额', shareX, cancelEvent.args.amount);
   check(
-    '§7 ProposalRewardBurned.totalRewardBurned = 链上 totalRewardBurned',
-    burnedAfter,
-    burnEvent.args.totalRewardBurned,
+    '§7 ProposalRewardCancelled.totalRewardCancelled = 链上 totalRewardCancelled',
+    cancelledAfter,
+    cancelEvent.args.totalRewardCancelled,
   );
-  check('§7 ProposalRewardBurned.round = round', round, burnEvent.args.round);
-  check('§7 ProposalRewardBurned.proposalId = X', proposalX, burnEvent.args.proposalId);
+  check('§7 ProposalRewardCancelled.round = round', round, cancelEvent.args.round);
+  check('§7 ProposalRewardCancelled.proposalId = X', proposalX, cancelEvent.args.proposalId);
 
-  // 重复销毁不 revert（Mint.sol:163 直接 return），也不重复扣减
-  const repeatBurn = await send({
+  // 重复取消不 revert（Mint.sol:163 直接 return），也不重复扣减
+  const repeatCancel = await send({
     from: ACCOUNT_0,
     to: CONTRACTS.mint.address,
-    data: encodeCall('Mint', 'burnProposalReward', [CONTRACTS.token.address, round, proposalX]),
+    data: encodeCall('Mint', 'cancelProposalReward', [CONTRACTS.token.address, round, proposalX]),
   });
   check(
-    '§7 重复 burnProposalReward 不 revert（Mint.sol:163 直接 return）',
+    '§7 重复 cancelProposalReward 不 revert（Mint.sol:163 直接 return）',
     'success',
-    repeatBurn.receipt.status,
+    repeatCancel.receipt.status,
   );
   check(
-    '§7 重复销毁后 totalRewardBurned 不变',
-    burnedAfter,
-    await read('mint', 'totalRewardBurned', [CONTRACTS.token.address]),
+    '§7 重复取消后 totalRewardCancelled 不变',
+    cancelledAfter,
+    await read('mint', 'totalRewardCancelled', [CONTRACTS.token.address]),
   );
   check(
-    '§7 重复销毁后 settlement(X).status 仍 = Burned(2)',
+    '§7 重复取消后 settlement(X).status 仍 = Cancelled(2)',
     2,
     Number(
       (
@@ -1722,7 +1732,7 @@ async function runProposalRewardFlow() {
       )[1],
     ),
   );
-  // 过门槛的提案没有被误销毁
+  // 过门槛的提案没有被误取消
   check(
     '§7 过门槛提案Y 仍为 Unsettled(0)',
     0,

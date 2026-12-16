@@ -736,93 +736,6 @@ export const groupServiceExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'joinTokenAddress',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'joinedTokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedAmountByActionId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'amount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedAmountByMemberId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'amount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'memberReward',
     inputs: [
       {
@@ -1634,11 +1547,6 @@ export const groupServiceExecutorAbi = [
         type: 'uint256[]',
         internalType: 'uint256[]',
       },
-      {
-        name: 'remarks',
-        type: 'string[]',
-        internalType: 'string[]',
-      },
     ],
     stateMutability: 'view',
   },
@@ -1811,11 +1719,6 @@ export const groupServiceExecutorAbi = [
         name: 'ratios',
         type: 'uint256[]',
         internalType: 'uint256[]',
-      },
-      {
-        name: 'remarks',
-        type: 'string[]',
-        internalType: 'string[]',
       },
     ],
     outputs: [],
@@ -2004,12 +1907,6 @@ export const groupServiceExecutorAbi = [
         internalType: 'uint256[]',
       },
       {
-        name: 'remarks',
-        type: 'string[]',
-        indexed: false,
-        internalType: 'string[]',
-      },
-      {
         name: 'prevPartnerIds',
         type: 'uint256[]',
         indexed: false,
@@ -2020,12 +1917,6 @@ export const groupServiceExecutorAbi = [
         type: 'uint256[]',
         indexed: false,
         internalType: 'uint256[]',
-      },
-      {
-        name: 'prevRemarks',
-        type: 'string[]',
-        indexed: false,
-        internalType: 'string[]',
       },
     ],
     anonymous: false,
@@ -2475,11 +2366,6 @@ export const groupServiceExecutorAbi = [
         type: 'uint256',
         internalType: 'uint256',
       },
-      {
-        name: 'remarksLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
     ],
   },
   {
@@ -2595,27 +2481,6 @@ export const groupServiceExecutorAbi = [
     type: 'error',
     name: 'ReentrancyGuardReentrantCall',
     inputs: [],
-  },
-  {
-    type: 'error',
-    name: 'RemarkTooLong',
-    inputs: [
-      {
-        name: 'index',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'length',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'maxLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
   },
   {
     type: 'error',

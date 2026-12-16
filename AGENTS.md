@@ -61,9 +61,9 @@ LOVE20BSC 协议前端的 **dev 变体**：纯静态、移动优先、无后端�
 ## 3. 提交前必跑
 
 ```bash
-pnpm check          # format:check + typecheck + lint + 单测（897 条），pre-commit 钩子自动调这个
+pnpm check          # format:check + typecheck + lint + 单测（1295 条），pre-commit 钩子自动调这个
 pnpm build          # 包体门禁（scripts/check-bundle.mjs）+ 404.html + build-id
-pnpm e2e            # 全量 Playwright（160 条，约 11 分钟；自己起/复用 8555 链）
+pnpm e2e            # 全量 Playwright（180 条，约 16 分钟；自己起/复用 8555 链）
 ```
 
 - 钩子安装一次即可：`pnpm hooks:install`（写 `core.hooksPath=.githooks`，本机生效，不入库）。
