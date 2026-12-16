@@ -942,7 +942,7 @@ async function fillGroupServiceCreation(
   if (await target.getByTestId('gov-submit-mode-callback').count()) {
     await target.getByTestId('gov-submit-mode-callback').click();
   }
-  // 结算来源是下拉：默认就是当前社区代币（第一个选项）。
+  // 行动社区代币是下拉：默认就是当前社区代币（第一个选项）。
   await expect(target.getByTestId('gov-submit-payload-action-token-address')).toHaveValue(
     tokenAddress,
   );

@@ -4,7 +4,7 @@ import { launchAbi, love20TokenAbi } from '@/config/abis';
 import { configuredAddress, type HexAddress } from '@/config/networks';
 
 /**
- * 「结算来源的社区代币」下拉的选项（`/submit/new` 的链群服务创建数据）。
+ * 「行动社区代币」下拉的选项（`/submit/new` 的链群服务创建数据）。
  *
  * 合约只接受两种值（`GroupServiceExecutor.sol:614-619`）：**当前社区代币本身**，或
  * **它的直接子币**（`Launch.parentToken(子币) == 当前社区代币`）。所以这里列：

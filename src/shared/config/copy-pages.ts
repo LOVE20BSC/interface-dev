@@ -1501,8 +1501,8 @@ export const copy = {
         },
         'group-service-executor': {
           actionTokenAddress: {
-            label: '结算来源的社区代币',
-            hint: '只能选当前社区代币或它的子币（合约会校验父币关系）。默认是当前社区。',
+            label: '行动社区代币',
+            hint: '服务按这个社区的链群行动记录计算激励。只能选当前社区（提案社区）代币或它的直接子币，默认是当前社区。',
             placeholder: '选择社区代币',
           },
           govRatioMultiplier: {

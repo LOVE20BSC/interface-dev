@@ -77,7 +77,7 @@ export interface ExecutorPayloadEncodeContext {
   readonly tokenDecimals: number | undefined;
   /**
    * 字段的**缺省值**（键 = 字段名）：用户没填时按它参与校验与编码。
-   * 目前用于「结算来源的社区代币」——下拉默认是当前社区代币，用户不动也算填了。
+   * 目前用于「行动社区代币」——下拉默认是当前社区代币，用户不动也算填了。
    */
   readonly defaults?: Readonly<Record<string, string>> | undefined;
 }

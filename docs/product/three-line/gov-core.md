@@ -73,7 +73,7 @@
 
 | 量 | 公式（合约行号） | 期望 |
 | --- | --- | --- |
-| 载荷字段与顺序 | `GroupServiceCreationParams { address actionTokenAddress; uint256 govRatioMultiplier; uint256 publicVerifierRatio; uint256[] providerIncentiveRatios; }`（`action/src/interfaces/IGroupServiceExecutor.sol:15-20`） | 结算来源、治理权倍数、公共验证人比例之后，是 Provider 激励比例数组 |
+| 载荷字段与顺序 | `GroupServiceCreationParams { address actionTokenAddress; uint256 govRatioMultiplier; uint256 publicVerifierRatio; uint256[] providerIncentiveRatios; }`（`action/src/interfaces/IGroupServiceExecutor.sol:15-20`） | 行动社区代币、治理权倍数、公共验证人比例之后，是 Provider 激励比例数组 |
 | 可见比例输入 | 固定显示第一层、第二层两个百分数输入框，初始值均为 `0`。`percent` 口径为 `20.5` → `205000000000000000`，`10` → `100000000000000000` | 两个输入按层顺序生成数组，`0` 表示该层不配置激励 |
 | 数组规范化 | 从末尾删除值为 `0` 的层。`0/0 → []`、`20.5/0 → [205000000000000000]`、`20.5/10 → [205000000000000000, 100000000000000000]` | 页面预览、表单校验与交易 `creationData` 使用同一份规范化结果 |
 | 跨层规则 | `第二层 > 0 ⇒ 第一层 > 0`。比较前把两个百分数精确换成 `uint256` 定点值，禁止用浮点数判断 | 第二层有值、第一层为 `0` 时在比例字段下提示并禁用推举；恢复第一层大于 `0` 后恢复提交 |

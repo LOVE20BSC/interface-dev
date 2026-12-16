@@ -164,7 +164,7 @@ export function SubmitPanel({
   const knownPayload = callback && adapter !== undefined;
   const structured = knownPayload && payloadMode === 'structured';
   /**
-   * `token` 字段（结算来源的社区代币）的**缺省值**：不写进 state，而是作为编码上下文的一部分。
+   * `token` 字段（行动社区代币）的**缺省值**：不写进 state，而是作为编码上下文的一部分。
    * 页面显示时用同一个缺省（选择器 `value` 为空就显示第一项），提交时按缺省编码，
    * 所以「用户没动过」和「用户选了当前社区」编出来是同一个地址。
    */

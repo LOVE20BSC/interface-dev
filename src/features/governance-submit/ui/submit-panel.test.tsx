@@ -361,7 +361,7 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
   const GROUP_ACTION = configuredAddress('groupActionExecutor') ?? EXECUTOR;
   const GROUP_SERVICE = configuredAddress('groupServiceExecutor') ?? EXECUTOR;
   const JOINT = '0x1111111111111111111111111111111111111111';
-  /** 社区代币（结算来源下拉的默认项）。 */
+  /** 行动社区代币（下拉的默认项）。 */
   const COMMUNITY = '0x3333333333333333333333333333333333333333';
   const TOKEN_OPTIONS = [
     { value: COMMUNITY, label: 'TestLOVE20（0x3333…3333）' },

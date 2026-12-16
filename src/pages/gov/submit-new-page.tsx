@@ -33,7 +33,7 @@ export function SubmitNewPage() {
   const initialExecutor = searchParams.get('executor') ?? undefined;
   const token = useCommunityToken(symbol);
   /**
-   * 「结算来源的社区代币」下拉的选项：当前社区代币 + 它的直接子币（合约只接受这两种）。
+   * 「行动社区代币」下拉的选项：当前社区代币 + 它的直接子币（合约只接受这两种）。
    * 读不到子币时只给当前社区，不拦创建。
    */
   const tokenChoices = useCommunityTokenOptions(token.address, token.symbol);
