@@ -309,6 +309,25 @@ export const launchAbi = [
   },
   {
     type: 'function',
+    name: 'distributorByTokenAddress',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+    ],
+    outputs: [
+      {
+        name: '',
+        type: 'address',
+        internalType: 'address',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'isLOVE20Token',
     inputs: [
       {

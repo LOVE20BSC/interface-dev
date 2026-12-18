@@ -806,6 +806,35 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'isJoined',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [
+      {
+        name: 'joined',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'isRoundVerified',
     inputs: [
       {
