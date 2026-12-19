@@ -120,7 +120,7 @@ interface ProposalExecutorPlugin {
 | 链群服务，一个 Provider 比例 | 224 字节 |
 | 链群服务，两个 Provider 比例 | 256 字节 |
 
-链群服务的长度下限是 192 字节，正确编码的空 Provider 比例数组恰好达到下限。表单固定显示两个百分数输入，内部用明确的两元素 JSON 表示，避免单框粘贴逗号被误认为新层。固定层只接受 `0..100` 的单值，半角与全角逗号都按格式错误拒绝，不能沿用单值百分数输入接受千分位逗号的规则。`0/0` 规范化成空数组，`20.5/0` 省掉末尾层，`20.5/10` 保留两层；第二层非零而第一层为 0 时按精确 `uint256` 值拒绝。已知执行地址命中插件时，「原始数据」只展示同一份编码结果。[链群服务规格](https://github.com/LOVE20BSC/action/blob/main/docs/specs/06-group-service-executor.md) · [空数组合约用例](https://github.com/LOVE20BSC/action/blob/56a8e0990501ece392ee83582056ff5381cb0071/test/GroupServiceConstructor.t.sol#L294-L301)
+链群服务的长度下限是 192 字节，正确编码的空 Provider 比例数组恰好达到下限。表单固定显示两个百分数输入，内部用明确的两元素 JSON 表示，避免单框粘贴逗号被误认为新层。固定层只接受 `0..100` 的单值，半角与全角逗号都按格式错误拒绝，不能沿用单值百分数输入接受千分位逗号的规则。`0/0` 规范化成空数组，`20.5/0` 省掉末尾层，`20.5/10` 保留两层；第二层非零而第一层为 0 时按精确 `uint256` 值拒绝。已知执行地址命中插件时，「原始数据」只展示同一份编码结果。[链群服务规格](https://love20bsc.github.io/action/specs/06-group-service-executor.html) · [空数组合约用例](https://github.com/LOVE20BSC/action/blob/56a8e0990501ece392ee83582056ff5381cb0071/test/GroupServiceConstructor.t.sol#L294-L301)
 
 2026-12-17 同步后，G16 与注册表单测对三个执行器都按各自实际编码对拍：LP 为 `abi.encode(address,uint256)` 64 字节；链群行动为 `abi.encode(GroupActionCreationParams)` 单个动态 tuple，两条验证项时 768 字节；链群服务仍为单个动态 tuple。2026-12-11 的专用 8566 独立验收中，`scripts/verify/gov-core-contract.mjs` 为 **221/221 PASS**，用例组 C 的 `0/0`、`20.5/0`、`20.5/10` 分别读回 `[]`、`[205000000000000000]`、`[205000000000000000, 100000000000000000]`；历史 G16/G17 为 **2/2 PASS**。[注册表单测](../../src/entities/proposal-executor/lib/registry.test.ts) · [G16/G17](../../e2e/gov-core-numbers.spec.ts) · [三线对照](../product/three-line/gov-core.md)
 

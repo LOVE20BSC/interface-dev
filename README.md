@@ -20,17 +20,17 @@ pnpm dev
 
 ## 按任务查阅
 
-| 开发任务                             | 入口                                                                                                                                                                                                                          |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 开始维护或使用 AI 辅助开发           | [协作入口](AGENTS.md)                                                                                                                                                                                                         |
-| 确认功能现状和待接入部分             | [开发状态](docs/STATUS.md)                                                                                                                                                                                                    |
-| 设计页面和交互流程                   | [交互规格](docs/product/m0-ux-spec.md)                                                                                                                                                                                        |
-| 使用协议术语和编写中文界面文案       | [协议术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md)、[界面文案规范](UI-COPY-STANDARDS.md)                                                                                                                   |
-| 查分层、数据读取、错误处理和组件约定 | [前端工程规范](docs/engineering/frontend-standards.md)                                                                                                                                                                        |
-| 核对链上数值及交易结果               | [三线校验](docs/product/three-line-verification.md)                                                                                                                                                                           |
-| 运行浏览器回归                       | [端到端测试指南](e2e/README.md)                                                                                                                                                                                               |
-| 理解架构取舍                         | [技术决策记录](docs/adr/)                                                                                                                                                                                                     |
-| 核对合约行为                         | [Core 规格](https://github.com/LOVE20BSC/core/tree/main/docs/specs)、[Action 规格](https://github.com/LOVE20BSC/action/tree/main/docs/specs)、[Group Chat 规格](https://github.com/LOVE20BSC/group-chat/tree/main/docs/specs) |
+| 开发任务                             | 入口                                                                                                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 开始维护或使用 AI 辅助开发           | [协作入口](AGENTS.md)                                                                                                                                                            |
+| 确认功能现状和待接入部分             | [开发状态](docs/STATUS.md)                                                                                                                                                       |
+| 设计页面和交互流程                   | [交互规格](docs/product/m0-ux-spec.md)                                                                                                                                           |
+| 使用协议术语和编写中文界面文案       | [协议术语表](https://love20bsc.github.io/docs/GLOSSARY.html)、[界面文案规范](UI-COPY-STANDARDS.md)                                                                               |
+| 查分层、数据读取、错误处理和组件约定 | [前端工程规范](docs/engineering/frontend-standards.md)                                                                                                                           |
+| 核对链上数值及交易结果               | [三线校验](docs/product/three-line-verification.md)                                                                                                                              |
+| 运行浏览器回归                       | [端到端测试指南](e2e/README.md)                                                                                                                                                  |
+| 理解架构取舍                         | [技术决策记录](docs/adr/)                                                                                                                                                        |
+| 核对合约行为                         | [Core 规格](https://love20bsc.github.io/core/specs/)、[Action 规格](https://love20bsc.github.io/action/specs/)、[Group Chat 规格](https://love20bsc.github.io/group-chat/specs/) |
 
 ## 验证改动
 

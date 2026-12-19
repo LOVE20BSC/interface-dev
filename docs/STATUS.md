@@ -31,7 +31,7 @@
 | 当前架构取舍 | [ADR 目录](adr/) |
 | 数值流程的理论、合约与前端验收 | [三线验收目录](product/three-line/) |
 | 浏览器回归命令、链隔离和运行方式 | [e2e/README.md](../e2e/README.md) |
-| Core、Action 与链群合约开发规格 | [Core](https://github.com/LOVE20BSC/core/tree/main/docs/specs)、[Action](https://github.com/LOVE20BSC/action/tree/main/docs/specs)、[Group Chat](https://github.com/LOVE20BSC/group-chat/tree/main/docs/specs) |
+| Core、Action 与群聊合约开发规格 | [Core](https://love20bsc.github.io/core/specs/)、[Action](https://love20bsc.github.io/action/specs/)、[Group Chat](https://love20bsc.github.io/group-chat/specs/) |
 
 ## 验收记录策略
 

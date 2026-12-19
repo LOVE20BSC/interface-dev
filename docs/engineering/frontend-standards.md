@@ -2,7 +2,7 @@
 
 > **适用**：本仓 `interface-dev-dsh`（dev 变体），同一套规范适用于 `interface-test` / `interface` 两个变体。
 > **入口**：[AGENTS.md](../../AGENTS.md)——人和 AI 代理都从这里进；本文件是它的展开与证据。
-> **产品面规则不在这里**：[Docs 正式术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md)（协议术语定义）与 [UI-COPY-STANDARDS.md](../../UI-COPY-STANDARDS.md)（界面文案纪律）、
+> **产品面规则不在这里**：[Docs 正式术语表](https://love20bsc.github.io/docs/GLOSSARY.html)（协议术语定义）与 [UI-COPY-STANDARDS.md](../../UI-COPY-STANDARDS.md)（界面文案纪律）、
 > [m0-ux-spec.md](../product/m0-ux-spec.md)（交互规格）。
 > **维护纪律**：代码、配置、测试与当前规格共同维护现行规则。发现不一致时，应在同一改动中更新真正的权威文件。
 
@@ -25,7 +25,7 @@
 
 **它是什么**：本仓「怎么改代码」的唯一正文。入口是根目录 [AGENTS.md](../../AGENTS.md)（一页纸：
 必读顺序、十条硬规则、提交前命令），本文件是它的展开与证据。产品面（该做什么、文案怎么说）
-在 [Docs 正式术语表](https://github.com/LOVE20BSC/docs/blob/main/GLOSSARY.md)、[UI-COPY-STANDARDS.md](../../UI-COPY-STANDARDS.md) 与 [m0-ux-spec.md](../product/m0-ux-spec.md)，不在这里重复。
+在 [Docs 正式术语表](https://love20bsc.github.io/docs/GLOSSARY.html)、[UI-COPY-STANDARDS.md](../../UI-COPY-STANDARDS.md) 与 [m0-ux-spec.md](../product/m0-ux-spec.md)，不在这里重复。
 
 ### 1.1 优先级：冲突时按这个顺序
 
