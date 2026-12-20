@@ -132,6 +132,7 @@ const deployment = JSON.parse(
     mint: `0x${string}`;
     phase: `0x${string}`;
     weth: `0x${string}`;
+    launch: `0x${string}`;
     lpExecutor: `0x${string}`;
     groupActionExecutor: `0x${string}`;
     groupServiceExecutor: `0x${string}`;
@@ -147,6 +148,7 @@ const {
   mint,
   phase,
   weth,
+  launch,
   lpExecutor,
   groupActionExecutor,
   groupServiceExecutor,
@@ -170,6 +172,71 @@ async function sendAs(from: `0x${string}`, to: `0x${string}`, data: `0x${string}
     ...(value !== undefined ? { value } : {}),
   });
   return client.waitForTransactionReceipt({ hash });
+}
+
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000' as const;
+
+const LAUNCH_ABI = parseAbi([
+  'function addLaunchCount(address tokenAddress, uint256 memberId, uint256 count)',
+  'function launchToken(string tokenSymbol, address parentTokenAddress, uint256 memberId, address distributor, uint8 distributorMode, bytes distributorData) returns (address tokenAddress)',
+  'function isLOVE20Token(address tokenAddress) view returns (bool)',
+  'function parentToken(address tokenAddress) view returns (address)',
+  'function tokenAddressBySymbol(string symbol) view returns (address)',
+]);
+
+/**
+ * 通过真实 Launch 发行一个社区代币。`addLaunchCount` 只允许 Mint 调用，所以先按
+ * 既有 e2e 夹具的做法模拟 Mint；发行交易本身仍由 member #1 的 owner 账户发起。
+ */
+async function launchCommunity(
+  inputSymbol: string,
+  parentTokenAddress: `0x${string}`,
+): Promise<{ readonly address: `0x${string}`; readonly symbol: string }> {
+  const symbol = `Test${inputSymbol}`;
+  const existing = await client.readContract({
+    address: launch,
+    abi: LAUNCH_ABI,
+    functionName: 'tokenAddressBySymbol',
+    args: [symbol],
+  });
+  if (existing !== ZERO_ADDRESS) return { address: existing, symbol };
+
+  await anvilRpc('anvil_setBalance', [mint, '0xde0b6b3a7640000']);
+  await anvilRpc('anvil_impersonateAccount', [mint]);
+  try {
+    const addCount = await sendAs(
+      mint,
+      launch,
+      encodeFunctionData({
+        abi: LAUNCH_ABI,
+        functionName: 'addLaunchCount',
+        args: [parentTokenAddress, BigInt(MEMBER_ID), 1n],
+      }),
+    );
+    expect(addCount.status, 'Mint 模拟账户应成功登记一次发行额度').toBe('success');
+  } finally {
+    await anvilRpc('anvil_stopImpersonatingAccount', [mint]);
+  }
+
+  const launched = await sendAs(
+    ACCOUNT,
+    launch,
+    encodeFunctionData({
+      abi: LAUNCH_ABI,
+      functionName: 'launchToken',
+      args: [inputSymbol, parentTokenAddress, BigInt(MEMBER_ID), ACCOUNT, 0, '0x'],
+    }),
+  );
+  expect(launched.status, '真实 Launch 应成功发行社区代币').toBe('success');
+
+  const address = await client.readContract({
+    address: launch,
+    abi: LAUNCH_ABI,
+    functionName: 'tokenAddressBySymbol',
+    args: [symbol],
+  });
+  expect(address, '发行后按最终符号应能读回真实社区代币地址').not.toBe(ZERO_ADDRESS);
+  return { address, symbol };
 }
 
 const PHASE_ABI = parseAbi([
@@ -915,8 +982,11 @@ function expectedGroupServiceRatios(layers: GroupServiceLayerInputs): readonly b
   return values;
 }
 
-/** 链群服务创建的单个动态 tuple；G16/G17 独立构造期望字节。 */
-function expectedGroupServiceCreation(layers: GroupServiceLayerInputs): `0x${string}` {
+/** 链群服务创建的单个动态 tuple，G16–G18 独立构造期望字节。 */
+function expectedGroupServiceCreation(
+  layers: GroupServiceLayerInputs,
+  actionTokenAddress: `0x${string}` = tokenAddress,
+): `0x${string}` {
   const components = [
     { type: 'address' },
     { type: 'uint256' },
@@ -925,12 +995,12 @@ function expectedGroupServiceCreation(layers: GroupServiceLayerInputs): `0x${str
   ] as const;
   return encodeAbiParameters(
     [{ type: 'tuple', components }],
-    [[tokenAddress, 5n * 10n ** 18n, 10n ** 17n, expectedGroupServiceRatios(layers)]],
+    [[actionTokenAddress, 5n * 10n ** 18n, 10n ** 17n, expectedGroupServiceRatios(layers)]],
   );
 }
 
 /**
- * 在 `/submit/new` 上把创建数据填成链群服务执行器的 4 个字段（G16/G17）。
+ * 在 `/submit/new` 上把创建数据填成链群服务执行器的 4 个字段（G16–G18）。
  * 两个可见输入逐层填写，返回值是独立编码的单个动态 tuple。
  */
 async function fillGroupServiceCreation(
@@ -945,10 +1015,8 @@ async function fillGroupServiceCreation(
   if (await target.getByTestId('gov-submit-mode-callback').count()) {
     await target.getByTestId('gov-submit-mode-callback').click();
   }
-  // 行动社区代币是下拉：默认就是当前社区代币（第一个选项）。
-  await expect(target.getByTestId('gov-submit-payload-action-token-address')).toHaveValue(
-    tokenAddress,
-  );
+  // 行动社区代币是可搜索选择器：默认就是当前社区代币（第一项）。
+  await expect(target.getByTestId('gov-submit-payload-action-token-address')).toHaveText(SYMBOL);
   await target.getByTestId('gov-submit-payload-gov-ratio-multiplier').fill('5');
   await target.getByTestId('gov-submit-payload-public-verifier-ratio').fill('10');
   await target.getByTestId('gov-submit-payload-provider-incentive-ratios-layer-1').fill(layers[0]);
@@ -2650,6 +2718,104 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
       } finally {
         if (miningSuspended) await restoreMining();
       }
+    }
+  });
+
+  /**
+   * G18：跨社区链群服务的真实推举闭环。
+   *
+   * Launch 实际发行 root → child → grandchild。根社区 member #1 通过页面 TokenPicker
+   * 搜索并选择孙币作为行动社区；执行合约按 Launch 登记接受它，并把该地址落成
+   * `actionTokenAddress`。孙币不是根社区自身，也不是根社区的直接子币，因此旧版
+   * `ActionTokenParentMismatch` 校验会拒绝这个目标。
+   */
+  test('用例 G18 · 链群服务：TokenPicker 选择真实 Launch 孙币并落链', async ({ page }) => {
+    const snapshot = await snapshotChain();
+    try {
+      const child = await launchCommunity('XCCHLD', tokenAddress);
+      const grandChild = await launchCommunity('XCGRND', child.address);
+
+      expect(
+        await client.readContract({
+          address: launch,
+          abi: LAUNCH_ABI,
+          functionName: 'isLOVE20Token',
+          args: [grandChild.address],
+        }),
+        '行动社区必须是真实 Launch 已登记发行的 LOVE20 代币',
+      ).toBe(true);
+      expect(
+        await client.readContract({
+          address: launch,
+          abi: LAUNCH_ABI,
+          functionName: 'parentToken',
+          args: [child.address],
+        }),
+        '第一段发行应登记在根社区下',
+      ).toBe(tokenAddress);
+      const grandChildParent = await client.readContract({
+        address: launch,
+        abi: LAUNCH_ABI,
+        functionName: 'parentToken',
+        args: [grandChild.address],
+      });
+      expect(grandChildParent, '孙币应登记在直接子币下').toBe(child.address);
+      expect(grandChild.address, '行动社区不是提案社区自身').not.toBe(tokenAddress);
+      expect(
+        grandChildParent,
+        '旧版只接受提案社区自身或直接子币；孙币会命中父社区不匹配拒绝',
+      ).not.toBe(tokenAddress);
+
+      await mineToNextPhase();
+      const crossCommunityRound = await readPhase();
+      expect(await readSubmittedProposalId(crossCommunityRound), '跨社区提案轮尚未推举').toBe(0n);
+
+      await openPage(page, '/submit/new');
+      await expect(page.getByTestId('gov-submit-form')).toBeVisible({ timeout: 30_000 });
+      await page.getByTestId('gov-submit-title').fill(`${TITLE}（跨社区）`);
+      await page.getByTestId('gov-submit-details').fill(DETAILS);
+      await page.getByTestId('gov-submit-executor-picker').selectOption('group-service-executor');
+      const layers = ['20.5', '10'] as const;
+      await fillGroupServiceCreation(page, layers);
+
+      const actionTokenTrigger = page.getByTestId('gov-submit-payload-action-token-address');
+      await actionTokenTrigger.click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByPlaceholder('搜索社区代币符号')).toBeVisible({
+        timeout: 20_000,
+      });
+      await dialog.getByPlaceholder('搜索社区代币符号').fill(grandChild.symbol);
+      const grandChildOption = dialog.getByTestId(
+        `gov-submit-payload-action-token-address-token-option-${grandChild.symbol}`,
+      );
+      await expect(grandChildOption).toBeVisible({ timeout: 30_000 });
+      await grandChildOption.click();
+      await expect(actionTokenTrigger).toHaveText(grandChild.symbol);
+      await expect(dialog).toHaveCount(0);
+
+      const expectedCreationData = expectedGroupServiceCreation(layers, grandChild.address);
+      await expect(page.getByTestId('gov-submit-creation-encoded')).toContainText(
+        expectedCreationData,
+      );
+      await expect(page.getByTestId('gov-submit-submit')).toBeEnabled({ timeout: 20_000 });
+      await page.getByTestId('gov-submit-submit').click();
+      await expect(page.getByRole('dialog').getByTestId('gov-submit-receipt')).toBeVisible({
+        timeout: 60_000,
+      });
+
+      const crossCommunityProposalId = await readSubmittedProposalId(crossCommunityRound);
+      expect(crossCommunityProposalId, '跨社区提案应真实落链').toBeGreaterThan(0n);
+      expect(
+        await client.readContract({
+          address: groupServiceExecutor,
+          abi: GROUP_SERVICE_EXECUTOR_ABI,
+          functionName: 'actionTokenAddress',
+          args: [tokenAddress, crossCommunityProposalId],
+        }),
+        '执行合约应保存 TokenPicker 选中的真实孙币地址',
+      ).toBe(grandChild.address);
+    } finally {
+      await revertChain(snapshot);
     }
   });
 

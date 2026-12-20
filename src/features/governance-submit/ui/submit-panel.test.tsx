@@ -8,6 +8,7 @@ import { useBytecode } from 'wagmi';
 import type { SubmitContext } from '@/entities/gov-core/model/use-submit-context';
 import { copy } from '@/shared/config/copy-pages';
 import type { TxWatch } from '@/shared/model/use-tx-watch';
+import type { ExecutorPayloadTokenPicker } from '@/shared/ui/executor-payload-field';
 import type { SubmitWrite } from '../model/use-submit-write';
 import { SubmitPanel } from './submit-panel';
 
@@ -76,7 +77,12 @@ function renderPanel(
   options: {
     readonly initialExecutor?: string | undefined;
     readonly tokenDecimals?: number | undefined;
-    readonly tokenOptions?: readonly { readonly value: string; readonly label: string }[];
+    readonly tokenOptions?: readonly {
+      readonly value: string;
+      readonly label: string;
+      readonly symbol?: string;
+    }[];
+    readonly tokenPicker?: ExecutorPayloadTokenPicker;
   } = {},
 ): { readonly write: SubmitWrite } {
   render(
@@ -93,6 +99,7 @@ function renderPanel(
         initialExecutor={options.initialExecutor}
         tokenDecimals={options.tokenDecimals}
         tokenOptions={options.tokenOptions}
+        tokenPicker={options.tokenPicker}
       />
     </MemoryRouter>,
   );
@@ -354,12 +361,27 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
   const GROUP_ACTION = configuredAddress('groupActionExecutor') ?? EXECUTOR;
   const GROUP_SERVICE = configuredAddress('groupServiceExecutor') ?? EXECUTOR;
   const JOINT = '0x1111111111111111111111111111111111111111';
-  /** 行动社区代币（下拉的默认项）。 */
+  /** 行动社区代币（选择器的默认项）。 */
   const COMMUNITY = '0x3333333333333333333333333333333333333333';
   const TOKEN_OPTIONS = [
-    { value: COMMUNITY, label: 'TestLOVE20（0x3333…3333）' },
-    { value: '0x4444444444444444444444444444444444444444', label: 'TestChild（0x4444…4444）' },
+    { value: COMMUNITY, label: 'TestLOVE20（0x3333…3333）', symbol: 'TestLOVE20' },
+    {
+      value: '0x4444444444444444444444444444444444444444',
+      label: 'TestChild（0x4444…4444）',
+      symbol: 'TestChild',
+    },
   ];
+  const TOKEN_PICKER: ExecutorPayloadTokenPicker = {
+    labels: copy.gov.executorPayload.tokenPicker,
+    groupLabel: copy.gov.executorPayload.tokenPickerGroup,
+    emptyLabel: copy.gov.executorPayload.tokenPickerEmpty,
+    search: '',
+    onSearchChange: () => {},
+    searchStatus: 'idle',
+    hasMore: false,
+    onLoadMore: () => {},
+    isLoading: false,
+  };
 
   function openCallback(executor: string): void {
     fireEvent.change(screen.getByTestId('gov-submit-title'), { target: { value: '提案' } });
@@ -595,6 +617,48 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
     expect(w.submit).toHaveBeenLastCalledWith(
       expect.objectContaining({ body: expect.objectContaining({ creationData: expected }) }),
     );
+  });
+
+  it('链群服务：行动社区选择器列出已登记目录并编码选中的社区代币', () => {
+    renderPanel(undefined, { tokenOptions: TOKEN_OPTIONS, tokenPicker: TOKEN_PICKER });
+    openCallback(GROUP_SERVICE);
+
+    const trigger = screen.getByTestId('gov-submit-payload-action-token-address');
+    expect(trigger.tagName).toBe('BUTTON');
+    expect(trigger).toHaveTextContent('TestLOVE20');
+
+    fireEvent.click(trigger);
+    expect(
+      screen.getByTestId('gov-submit-payload-action-token-address-token-option-TestChild'),
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByTestId('gov-submit-payload-action-token-address-token-option-TestChild'),
+    );
+    expect(screen.getByTestId('gov-submit-payload-action-token-address')).toHaveTextContent(
+      'TestChild',
+    );
+
+    fireEvent.change(screen.getByTestId('gov-submit-payload-gov-ratio-multiplier'), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByTestId('gov-submit-payload-public-verifier-ratio'), {
+      target: { value: '10' },
+    });
+    const expected = encodeAbiParameters(
+      [
+        {
+          type: 'tuple',
+          components: [
+            { type: 'address' },
+            { type: 'uint256' },
+            { type: 'uint256' },
+            { type: 'uint256[]' },
+          ],
+        },
+      ],
+      [['0x4444444444444444444444444444444444444444', 5n * 10n ** 18n, 10n ** 17n, []]],
+    );
+    expect(screen.getByTestId('gov-submit-creation-encoded')).toHaveTextContent(expected);
   });
 });
 

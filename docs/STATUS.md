@@ -1,6 +1,6 @@
 # 当前状态与入口
 
-> 本页只维护当前实现、主要未完成项和权威文档入口。历史交付记录、日期化验收报告与个人工作日志不在此维护。源码版本以 `git rev-parse HEAD` 核对，部署数据来源见 `src/config/abis/manifest.json`。
+> 本页只维护当前实现、主要未完成项和权威文档入口。当前源码版本可用 `git rev-parse HEAD` 核对。合约版本与本地部署数据的来源见 [ABI 清单](../src/config/abis/manifest.json)。
 
 ## 项目定位
 
@@ -8,16 +8,15 @@
 
 ## 当前实现
 
-- `/submit/new` 支持回调提案，以及 LP 行动、链群行动和链群服务的结构化创建表单。LP 为两个静态字段（64 字节）；链群行动含 `minJoinAmount` 等 9 个字段，与链群服务一样按单个动态 tuple 编码。链群服务表单显示两层 Provider 激励百分比，默认值均为 `0`。第二层非零时，第一层必须非零；末尾为 `0` 的层会省略。
+- `/submit/new` 支持创建回调提案。LP 行动、链群行动和链群服务都可以按字段填写创建参数。
+- 链群服务默认以当前社区为行动社区，也可按符号选择 Launch 登记的其他社区。切换行动社区不改变提案在哪个社区创建。表单支持设置两层代币提供者激励比例。
 - `/vote/:id` 支持向回调提案投票，投票数据按执行器能力填写。LP 行动和链群服务不接受投票附件，链群行动支持结构化验证人编号。
-- LP 与链群服务表单的真实写链、合约读回、单测和浏览器回归覆盖见 [治理三线验收](product/three-line/gov-core.md#3-前端线) 与 [ADR-0016](adr/0016-executor-payload-adapters.md)。
-- 行动参与、验证和链群专页仍为占位页。test/prod 地址簿仍为零地址占位值，尚未配置部署数据。
-- 2026-12-20 已按 core `d4bcf9c` / action `3838484` / group-chat `2e2d955` 刷新 ABI 清单（GroupActionExecutor 增加 `WithdrawBelowMinJoinAmount` 与 `QuotaBelowMinJoinAmount` 错误，条目 187 → 189）；地址簿与 airdrop 快照不变，2026-12-17 已同步的 payload 与术语（提案激励「取消」、Stake `boostPower`、空投绝对起始可领取轮）保持有效。
+- 创建参数的编码规则见 [ADR-0016](adr/0016-executor-payload-adapters.md)。表单输入、链上写入和读回结果的核对方法见[治理三线验收](product/three-line/gov-core.md)。
 
 ## 未完成项
 
-- 行动参与与验证页面仍未实现。
-- test/prod 地址簿需在目标网络部署后同步。
+- 行动参与、验证和链群专页仍为占位页。
+- test/prod 地址簿仍为零地址占位值，需在目标网络部署后同步。
 - 发布到 `interface-test` 或生产环境前，需要按对应发布流程完成验收。
 
 ## 权威文档

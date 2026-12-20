@@ -250,7 +250,10 @@ function normalizeGroupServiceRatios(layers) {
 }
 
 /** `abi.encode(GroupServiceCreationParams(...))`：一个动态 tuple。 */
-function encodeGroupServiceCreation(providerIncentiveRatios) {
+function encodeGroupServiceCreation(
+  providerIncentiveRatios,
+  actionTokenAddress = CONTRACTS.token.address,
+) {
   return encodeAbiParameters(
     [
       {
@@ -265,7 +268,7 @@ function encodeGroupServiceCreation(providerIncentiveRatios) {
     ],
     [
       [
-        CONTRACTS.token.address,
+        actionTokenAddress,
         GROUP_SERVICE_GOV_RATIO_MULTIPLIER,
         GROUP_SERVICE_PUBLIC_VERIFIER_RATIO,
         providerIncentiveRatios,
@@ -558,12 +561,14 @@ const OFFLINE_EVENT_FIELDS = {
 };
 
 const OFFLINE_ERROR_NAMES = {
+  GroupServiceExecutor: ['ActionTokenNotLOVE20Token'],
   Submit: ['MemberAlreadySubmitted', 'CallbackExecutorNotContract', 'ZeroExecutorAddress'],
   Vote: ['VoteLimitExceeded'],
   Mint: ['MemberRewardAlreadyMinted', 'NotProposalExecutor', 'ZeroRecipientAddress'],
 };
 
 const OFFLINE_FUNCTION_NAMES = {
+  Launch: ['addLaunchCount', 'launchToken', 'isLOVE20Token', 'parentToken', 'tokenAddressBySymbol'],
   Submit: ['submitNewProposal', 'canSubmit', 'SUBMIT_MIN_RATIO'],
   Vote: ['vote', 'maxVoteAmount', 'totalVoteAmount', 'totalVoterBoost'],
   Mint: ['mintGovReward', 'mintProposalReward', 'cancelProposalReward'],
@@ -708,7 +713,7 @@ async function submitProposal(from, memberId, tag) {
 
 async function submitGroupServiceProposal(ratioCase) {
   const ratios = normalizeGroupServiceRatios(ratioCase.inputs);
-  const creationData = encodeGroupServiceCreation(ratios);
+  const creationData = encodeGroupServiceCreation(ratios, ratioCase.actionTokenAddress);
   const roundBefore = await read('phase', 'currentPhase');
   const tx = await send({
     from: ACCOUNT_0,
@@ -1746,13 +1751,51 @@ async function runProposalRewardFlow() {
 
 // ─── 5b. 用例组 C：GroupService 单个动态 tuple / Provider 比例数组读回 ─────────────
 
+// 仅由 Mint 模拟账户分配发射次数，发行和提案都由身份 NFT #1 的持有人签发。
+async function launchCommunity(parent, symbol) {
+  const mint = CONTRACTS.mint.address;
+  await client.setBalance({ address: mint, value: PRECISION });
+  await client.impersonateAccount({ address: mint });
+  try {
+    const grant = await send({
+      from: mint,
+      to: CONTRACTS.launch.address,
+      data: encodeCall('Launch', 'addLaunchCount', [parent, MEMBER, 1n]),
+    });
+    if (grant.receipt.status !== 'success') fail(`[§5b] ${symbol} 发射次数分配失败`);
+  } finally {
+    await client.stopImpersonatingAccount({ address: mint });
+  }
+
+  const launched = await send({
+    from: ACCOUNT_0,
+    to: CONTRACTS.launch.address,
+    data: encodeCall('Launch', 'launchToken', [symbol, parent, MEMBER, ACCOUNT_0, 0, '0x']),
+  });
+  if (launched.receipt.status !== 'success') fail(`[§5b] ${symbol} 发行失败`);
+  const address = await read('launch', 'tokenAddressBySymbol', [`Test${symbol}`]);
+  check(`[§5b] ${symbol} 已在 Launch 登记`, true, await read('launch', 'isLOVE20Token', [address]));
+  check(
+    `[§5b] ${symbol} 父代币`,
+    parent.toLowerCase(),
+    (await read('launch', 'parentToken', [address])).toLowerCase(),
+  );
+  return address;
+}
+
 async function runGroupServiceCreationFlow() {
+  const child = await launchCommunity(CONTRACTS.token.address, 'XCCHLD');
+  const grandchild = await launchCommunity(child, 'XCGRND');
+  const cases = [
+    ...GROUP_SERVICE_RATIO_CASES,
+    { ...GROUP_SERVICE_RATIO_CASES[2], label: '跨社区 20.5/10', actionTokenAddress: grandchild },
+  ];
   const initialRound = await read('phase', 'currentPhase');
   await mineToNextPhase(initialRound);
   let round = await read('phase', 'currentPhase');
   note(`[§5b] GroupService tuple 用例从新轮次 ${round} 开始`);
 
-  for (const [index, ratioCase] of GROUP_SERVICE_RATIO_CASES.entries()) {
+  for (const [index, ratioCase] of cases.entries()) {
     if (index > 0) {
       await mineToNextPhase(round);
       round = await read('phase', 'currentPhase');
@@ -1781,6 +1824,12 @@ async function runGroupServiceCreationFlow() {
     if (serviceEvent === undefined) {
       fail(`[§5b] ${ratioCase.label} 回执里没有 ServiceActionCreated`);
     }
+    const expectedToken = (ratioCase.actionTokenAddress ?? CONTRACTS.token.address).toLowerCase();
+    check(
+      `[§5b] ${ratioCase.label} ServiceActionCreated.actionTokenAddress`,
+      expectedToken,
+      serviceEvent.args.actionTokenAddress.toLowerCase(),
+    );
     checkBigIntArray(
       `[§5b] ${ratioCase.label} ServiceActionCreated.providerIncentiveRatios`,
       ratioCase.expected,
@@ -1794,7 +1843,7 @@ async function runGroupServiceCreationFlow() {
     );
     check(
       `[§5b] ${ratioCase.label} actionTokenAddress 链上读回`,
-      CONTRACTS.token.address.toLowerCase(),
+      expectedToken,
       String(
         await read('groupService', 'actionTokenAddress', [CONTRACTS.token.address, proposalId]),
       ).toLowerCase(),

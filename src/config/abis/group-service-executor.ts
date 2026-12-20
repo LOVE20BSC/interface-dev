@@ -2129,20 +2129,10 @@ export const groupServiceExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'ActionTokenParentMismatch',
+    name: 'ActionTokenNotLOVE20Token',
     inputs: [
       {
         name: 'actionTokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'serviceTokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actualParentTokenAddress',
         type: 'address',
         internalType: 'address',
       },

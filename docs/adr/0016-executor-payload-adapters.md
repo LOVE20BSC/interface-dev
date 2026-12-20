@@ -92,10 +92,10 @@ interface ProposalExecutorPlugin {
 - **深链 `?executor=0x…`**：`/submit/new` 接受执行地址；命中插件就渲染对应表单，普通地址预填到手动输入，
   非法值忽略。参数只影响填写，校验 / 编码 / 回调地址检查一条不变。
 
-- **人话单位输入**（owner 2026-12-06）：`percent` / `percent[]` / `multiplier` / `token-amount` 四种字段类型，
-  百分数乘 `1e16`，倍数乘 `1e18`，代币数量按对应精度乘 `10^decimals`。`token` 字段从
-  「当前社区代币 + 直接子币」里选（合约只接受这两种）。换算口径写进
-  [前端规范 §4.10](../engineering/frontend-standards.md)。
+- **输入单位**。`percent` 和 `percent[]` 的百分数乘 `1e16`，`multiplier` 的倍数乘 `1e18`，
+  `token-amount` 的代币数量按对应精度乘 `10^decimals`。[前端规范 §4.10](../engineering/frontend-standards.md)
+- **行动社区代币**。链群服务插件将 `actionTokenAddress` 声明为 `token` 字段。
+  页面从 Launch 分页读取社区代币，按符号查找，表单只编码选中的地址。执行器用 `Launch.isLOVE20Token` 校验该地址。
 - **示例按千分位写、输入认千分位**（owner 2026-12-07，[前端规范 §4.5.2](../engineering/frontend-standards.md)）：
   长数字的示例统一写 `100,000` 这种千分位形式，解析时先去掉半角 / 全角逗号再换算
   （`domain/executor-payload#stripGroupingSeparators`）——示例能被照抄，才不是在教用户报错。

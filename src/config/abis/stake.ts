@@ -265,6 +265,42 @@ export const stakeAbi = [
   },
   {
     type: 'function',
+    name: 'abandonBoostStake',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'abandonLiquidityStake',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     name: 'boostPower',
     inputs: [
       {
@@ -286,6 +322,143 @@ export const stakeAbi = [
     outputs: [
       {
         name: '',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'boostStakeAbandonInfos',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'boostStakeAbandonInfoList',
+        type: 'tuple[]',
+        internalType: 'struct BoostStakeAbandonInfo[]',
+        components: [
+          {
+            name: 'round',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'blockNumber',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'memberId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'caller',
+            type: 'address',
+            internalType: 'address',
+          },
+          {
+            name: 'boostSharesBurned',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+        ],
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'boostStakeAbandonInfosByMemberId',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'boostStakeAbandonInfoList',
+        type: 'tuple[]',
+        internalType: 'struct BoostStakeAbandonInfo[]',
+        components: [
+          {
+            name: 'round',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'blockNumber',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'memberId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'caller',
+            type: 'address',
+            internalType: 'address',
+          },
+          {
+            name: 'boostSharesBurned',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+        ],
+      },
+      {
+        name: 'totalCount',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -421,6 +594,153 @@ export const stakeAbi = [
     outputs: [
       {
         name: '',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'liquidityStakeAbandonInfos',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'liquidityStakeAbandonInfoList',
+        type: 'tuple[]',
+        internalType: 'struct LiquidityStakeAbandonInfo[]',
+        components: [
+          {
+            name: 'round',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'blockNumber',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'memberId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'caller',
+            type: 'address',
+            internalType: 'address',
+          },
+          {
+            name: 'liquidityShares',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'lpToFeeLp',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+        ],
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'liquidityStakeAbandonInfosByMemberId',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'liquidityStakeAbandonInfoList',
+        type: 'tuple[]',
+        internalType: 'struct LiquidityStakeAbandonInfo[]',
+        components: [
+          {
+            name: 'round',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'blockNumber',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'memberId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'caller',
+            type: 'address',
+            internalType: 'address',
+          },
+          {
+            name: 'liquidityShares',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'lpToFeeLp',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+        ],
+      },
+      {
+        name: 'totalCount',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -922,6 +1242,55 @@ export const stakeAbi = [
   },
   {
     type: 'event',
+    name: 'BoostStakeAbandoned',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        indexed: true,
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        indexed: true,
+        internalType: 'uint256',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        indexed: true,
+        internalType: 'uint256',
+      },
+      {
+        name: 'caller',
+        type: 'address',
+        indexed: false,
+        internalType: 'address',
+      },
+      {
+        name: 'boostSharesBurned',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'totalBoostShares',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'totalBoostPower',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'event',
     name: 'BoostStaked',
     inputs: [
       {
@@ -1114,6 +1483,85 @@ export const stakeAbi = [
       },
       {
         name: 'totalFeeLp',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+    ],
+    anonymous: false,
+  },
+  {
+    type: 'event',
+    name: 'LiquidityStakeAbandoned',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        indexed: true,
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        indexed: true,
+        internalType: 'uint256',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        indexed: true,
+        internalType: 'uint256',
+      },
+      {
+        name: 'caller',
+        type: 'address',
+        indexed: false,
+        internalType: 'address',
+      },
+      {
+        name: 'promisedWaitingPhases',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'liquidityShares',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'lpToFeeLp',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'govPowerRemoved',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'totalLiquidityShares',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'totalWithdrawableLp',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'totalFeeLp',
+        type: 'uint256',
+        indexed: false,
+        internalType: 'uint256',
+      },
+      {
+        name: 'totalGovPower',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -1520,6 +1968,22 @@ export const stakeAbi = [
   },
   {
     type: 'error',
+    name: 'BoostStakeNotCleared',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
     name: 'DeadlineExpired',
     inputs: [
       {
@@ -1619,6 +2083,22 @@ export const stakeAbi = [
       },
       {
         name: 'mergeAfter',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'NoStakedBoost',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'memberId',
         type: 'uint256',
         internalType: 'uint256',
       },

@@ -48,6 +48,7 @@ function uniqueAddresses(addresses: readonly HexAddress[]): HexAddress[] {
 export function useSwapCatalog(launchAddress: HexAddress | undefined): SwapCatalog {
   const [pageCount, setPageCount] = useState(1);
   const [search, setSearch] = useState('');
+  const trimmedSearch = search.trim();
 
   const pageContracts = useMemo(() => {
     if (launchAddress === undefined) return [];
@@ -59,9 +60,10 @@ export function useSwapCatalog(launchAddress: HexAddress | undefined): SwapCatal
     }));
   }, [launchAddress, pageCount]);
 
+  const pagesEnabled = pageContracts.length > 0;
   const pages = useReadContracts({
     contracts: pageContracts,
-    query: { enabled: pageContracts.length > 0 },
+    query: { enabled: pagesEnabled },
   });
 
   const pageAddresses = useMemo(() => {
@@ -87,13 +89,13 @@ export function useSwapCatalog(launchAddress: HexAddress | undefined): SwapCatal
     return undefined;
   }, [pages.data]);
 
-  const trimmedSearch = search.trim();
+  const lookupEnabled = launchAddress !== undefined && trimmedSearch.length > 0;
   const lookup = useReadContract({
     address: launchAddress,
     abi: launchAbi,
     functionName: 'tokenAddressBySymbol',
     args: [trimmedSearch],
-    query: { enabled: launchAddress !== undefined && trimmedSearch.length > 0 },
+    query: { enabled: lookupEnabled },
   });
 
   const searchAddress =
@@ -114,9 +116,10 @@ export function useSwapCatalog(launchAddress: HexAddress | undefined): SwapCatal
     [metadataAddresses],
   );
 
+  const metadataEnabled = metadataContracts.length > 0;
   const metadata = useReadContracts({
     contracts: metadataContracts,
-    query: { enabled: metadataContracts.length > 0 },
+    query: { enabled: metadataEnabled },
   });
 
   const metadataByAddress = useMemo(() => {
@@ -176,18 +179,24 @@ export function useSwapCatalog(launchAddress: HexAddress | undefined): SwapCatal
     if (lookup.isError) return 'error';
     if (searchAddress === undefined) return lookup.isSuccess ? 'empty' : 'loading';
     if (exactResult !== undefined) return 'found';
-    return metadata.isLoading ? 'loading' : 'empty';
+    // An address was found. Missing symbol metadata after the read is a failure.
+    if (metadata.isError) return 'error';
+    return metadata.isLoading || metadata.data === undefined ? 'loading' : 'error';
   })();
 
   // wagmi's readContracts resolves with per-call `{status: 'failure'}` entries when
   // the transport itself fails, so a dead RPC shows up in `data`, not `isError`.
   // Without this check the page would mistake "network unreachable" for "no tokens"
   // (代币授权 D3).
-  const isError =
-    pages.isError ||
-    metadata.isError ||
-    pages.data?.some((entry) => entry.status === 'failure') === true ||
-    metadata.data?.some((entry) => entry.status === 'failure') === true;
+  // Disabled queries never count: their stale `isError` is not a read result.
+  const pagesFailed =
+    pagesEnabled &&
+    (pages.isError || pages.data?.some((entry) => entry.status === 'failure') === true);
+  const metadataFailed =
+    metadataEnabled &&
+    (metadata.isError || metadata.data?.some((entry) => entry.status === 'failure') === true);
+  const lookupFailed = lookupEnabled && lookup.isError;
+  const isError = pagesFailed || metadataFailed || lookupFailed;
 
   return {
     communityTokens,
@@ -204,9 +213,9 @@ export function useSwapCatalog(launchAddress: HexAddress | undefined): SwapCatal
       setPageCount((value) => value + 1);
     },
     refetch: () => {
-      void pages.refetch();
-      void metadata.refetch();
-      void lookup.refetch();
+      if (pagesEnabled) void pages.refetch();
+      if (metadataEnabled) void metadata.refetch();
+      if (lookupEnabled) void lookup.refetch();
     },
   };
 }

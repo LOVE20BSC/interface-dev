@@ -4,6 +4,12 @@ import {
   type ExecutorPayloadField,
 } from '@/domain/executor-payload';
 import { cn } from '@/shared/lib/cn';
+import {
+  TokenPicker,
+  type TokenPickerLabels,
+  type TokenPickerSearchStatus,
+  type TokenPickerItem,
+} from '@/shared/ui/token-picker';
 
 /**
  * 结构化载荷里的一个字段（创建数据与投票数据共用）。
@@ -13,7 +19,7 @@ import { cn } from '@/shared/lib/cn';
  *
  * 控件按类型选：
  * - `string[]` 用多行（一行一条）；
- * - `token` 用下拉（选项由调用方给：当前社区代币 + 子币）；
+ * - `token` 用 Launch 登记代币选择器（选项、搜索状态和分页由调用方给）；
  * - 其余用单行。带单位的（`percent` / `multiplier` / `token-amount` / `percent[]`）在右侧
  *   显示 `%` / `倍` / 代币符号，用户永远填人话单位，换算在编码时做。
  */
@@ -49,6 +55,24 @@ function WithUnit({
 export interface ExecutorPayloadTokenOption {
   readonly value: string;
   readonly label: string;
+  /** `TokenPicker` 显示的社区代币符号；未提供时退回 `label`。 */
+  readonly symbol?: string;
+}
+
+/** 可搜索、可加载更多的 Launch 代币目录状态（由调用方的数据 hook 提供）。 */
+export interface ExecutorPayloadTokenPicker {
+  readonly labels: TokenPickerLabels;
+  readonly groupLabel: string;
+  readonly emptyLabel: string;
+  readonly search: string;
+  readonly onSearchChange: (value: string) => void;
+  readonly onSelect?: (item: TokenPickerItem) => void;
+  readonly searchStatus: TokenPickerSearchStatus;
+  readonly hasMore: boolean;
+  readonly onLoadMore: () => void;
+  readonly isLoading: boolean;
+  readonly isError?: boolean | undefined;
+  readonly onRetry?: (() => void) | undefined;
 }
 
 export interface ExecutorPayloadFieldProps {
@@ -65,6 +89,8 @@ export interface ExecutorPayloadFieldProps {
   readonly unit?: string | null;
   /** `token` 字段的下拉选项；其它类型忽略。 */
   readonly tokenOptions?: readonly ExecutorPayloadTokenOption[];
+  /** 提供后 `token` 字段改用可搜索、可加载更多的代币选择器。 */
+  readonly tokenPicker?: ExecutorPayloadTokenPicker | undefined;
   /** 已经翻译好的错误；`null` 表示这一格没有错误。 */
   readonly error: string | null;
   readonly disabled: boolean;
@@ -81,6 +107,7 @@ export function ExecutorPayloadField({
   itemLabels = [],
   unit = null,
   tokenOptions = [],
+  tokenPicker,
   error,
   disabled,
   onChange,
@@ -99,6 +126,12 @@ export function ExecutorPayloadField({
     multiline ? TEXTAREA_CLASS : INPUT_CLASS,
     error === null ? 'border-line' : 'border-danger',
   );
+  const tokenPickerItems = tokenOptions.map((option) => ({
+    key: option.value.toLowerCase(),
+    symbol: option.symbol ?? option.label,
+  }));
+  const selectedKey = value.toLowerCase();
+  const tokenPickerSelected = tokenPickerItems.find((item) => item.key === selectedKey);
 
   if (field.percentLayers !== undefined) {
     const count = field.percentLayers.count;
@@ -170,7 +203,39 @@ export function ExecutorPayloadField({
     <div>
       <label htmlFor={testId} className="block">
         <span className="text-xs font-medium text-muted">{label}</span>
-        {field.kind === 'token' ? (
+        {field.kind === 'token' && tokenPicker !== undefined ? (
+          <TokenPicker
+            optionTestIdPrefix={testId}
+            triggerTestId={testId}
+            triggerId={testId}
+            triggerAriaLabel={label}
+            triggerLabel={tokenPickerSelected?.symbol}
+            triggerClassName="mt-1 w-full justify-between font-mono"
+            labels={tokenPicker.labels}
+            groups={[
+              {
+                key: 'community',
+                label: tokenPicker.groupLabel,
+                items: tokenPickerItems,
+                emptyLabel: tokenPicker.emptyLabel,
+              },
+            ]}
+            searchStatus={tokenPicker.searchStatus}
+            search={tokenPicker.search}
+            onSearchChange={tokenPicker.onSearchChange}
+            selected={tokenPickerSelected}
+            onSelect={(item) => {
+              tokenPicker.onSelect?.(item);
+              onChange(item.key);
+            }}
+            hasMore={tokenPicker.hasMore}
+            onLoadMore={tokenPicker.onLoadMore}
+            isLoading={tokenPicker.isLoading}
+            isError={tokenPicker.isError}
+            onRetry={tokenPicker.onRetry}
+            disabled={disabled}
+          />
+        ) : field.kind === 'token' ? (
           <select
             id={testId}
             data-testid={testId}

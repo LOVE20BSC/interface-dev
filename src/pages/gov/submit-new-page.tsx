@@ -1,17 +1,23 @@
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useReadContract } from 'wagmi';
 import { submitAbi } from '@/config/abis';
 import { configuredAddress, type HexAddress } from '@/config/networks';
 import { copy } from '@/shared/config/copy-pages';
 import { shortenAddress } from '@/shared/lib/format';
+import type {
+  ExecutorPayloadTokenOption,
+  ExecutorPayloadTokenPicker,
+} from '@/shared/ui/executor-payload-field';
+import type { TokenPickerItem } from '@/shared/ui/token-picker';
 import { useCommunityToken } from '@/entities/community-token/model/use-community-token';
-import { useCommunityTokenOptions } from '@/entities/community-token/model/use-community-token-options';
 import { useGovAccess } from '@/entities/gov-core/model/use-gov-access';
 import { useSubmitContext } from '@/entities/gov-core/model/use-submit-context';
 import { useWalletConnection } from '@/features/connect-wallet/model/use-wallet-connection';
 import { useCommunityContext } from '@/features/switch-community/model/use-community-context';
 import { useSubmitWrite } from '@/features/governance-submit/model/use-submit-write';
 import { SubmitPanel } from '@/features/governance-submit/ui/submit-panel';
+import { useSwapCatalog } from '@/features/swap-token/model/use-swap-catalog';
 import { GovAccessGate } from '@/widgets/gov-access-gate/gov-access-gate';
 
 /**
@@ -33,17 +39,55 @@ export function SubmitNewPage() {
   const initialExecutor = searchParams.get('executor') ?? undefined;
   const token = useCommunityToken(symbol);
   /**
-   * 「行动社区代币」下拉的选项：当前社区代币 + 它的直接子币（合约只接受这两种）。
-   * 读不到子币时只给当前社区，不拦创建。
+   * 「行动社区代币」的候选：当前社区排第一（默认项）+ Launch 已登记发行的
+   * 分页目录。另按 symbol 精确查找，避免目录尚未加载完时找不到某个已登记社区。
+   * 合约以 `Launch.isLOVE20Token` 判定，这里不再比较发行树的父子关系。
    */
-  const tokenChoices = useCommunityTokenOptions(token.address, token.symbol);
-  const tokenSelectOptions = tokenChoices.options.map((option) => ({
-    value: option.address,
-    label: copy.gov.executorPayload.tokenOption(
-      option.symbol === '' ? '' : option.symbol,
-      shortenAddress(option.address),
-    ),
-  }));
+  const tokenCatalog = useSwapCatalog(configuredAddress('launch'));
+  const currentTokenAddress = token.address;
+  // 分页、查找和清空搜索都会更换查询结果。保留选中项，切回结构化表单时也能按地址显示它。
+  const [selectedToken, setSelectedToken] = useState<TokenPickerItem>();
+  const tokenSelectOptions = useMemo<readonly ExecutorPayloadTokenOption[]>(() => {
+    if (currentTokenAddress === undefined) return [];
+    const seen = new Set<string>();
+    const options: ExecutorPayloadTokenOption[] = [];
+    const append = (address: string | undefined, tokenSymbol: string): void => {
+      if (address === undefined) return;
+      const key = address.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      options.push({
+        value: address,
+        label: copy.gov.executorPayload.tokenOption(tokenSymbol, shortenAddress(address)),
+        symbol: tokenSymbol,
+      });
+    };
+    append(currentTokenAddress, token.symbol);
+    for (const option of tokenCatalog.communityTokens) append(option.address, option.symbol);
+    for (const option of tokenCatalog.searchResults) append(option.address, option.symbol);
+    if (selectedToken !== undefined) append(selectedToken.key, selectedToken.symbol);
+    return options;
+  }, [
+    currentTokenAddress,
+    token.symbol,
+    tokenCatalog.communityTokens,
+    tokenCatalog.searchResults,
+    selectedToken,
+  ]);
+  const tokenPicker: ExecutorPayloadTokenPicker = {
+    labels: copy.gov.executorPayload.tokenPicker,
+    groupLabel: copy.gov.executorPayload.tokenPickerGroup,
+    emptyLabel: copy.gov.executorPayload.tokenPickerEmpty,
+    search: tokenCatalog.search,
+    onSearchChange: tokenCatalog.setSearch,
+    onSelect: setSelectedToken,
+    searchStatus: tokenCatalog.searchStatus,
+    hasMore: tokenCatalog.hasMore,
+    onLoadMore: tokenCatalog.loadMore,
+    isLoading: tokenCatalog.isLoading,
+    isError: tokenCatalog.isError,
+    onRetry: tokenCatalog.refetch,
+  };
   const { isWrongChain } = useWalletConnection();
   const access = useGovAccess(token.address, ['submit', 'stake', 'phase']);
   const submitAddress = configuredAddress('submit');
@@ -117,6 +161,7 @@ export function SubmitNewPage() {
             initialExecutor={initialExecutor}
             tokenDecimals={token.decimals}
             tokenOptions={tokenSelectOptions}
+            tokenPicker={tokenPicker}
           />
         )}
       </GovAccessGate>

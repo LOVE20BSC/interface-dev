@@ -12,6 +12,7 @@ import { copy } from '@/shared/config/copy-pages';
 import {
   ExecutorPayloadField,
   type ExecutorPayloadTokenOption,
+  type ExecutorPayloadTokenPicker,
 } from '@/shared/ui/executor-payload-field';
 import { ExecutorPayloadPairs } from '@/shared/ui/executor-payload-pairs';
 
@@ -37,8 +38,10 @@ export interface CreationPayloadFieldsProps {
   readonly onChange: (name: string, value: string) => void;
   /** 代币数量字段右侧的单位（社区代币符号）。 */
   readonly tokenSymbol?: string | undefined;
-  /** `token` 字段的下拉选项（当前社区代币 + 子币）。 */
+  /** `token` 字段的候选选项（当前社区代币 + Launch 已登记代币）。 */
   readonly tokenOptions?: readonly ExecutorPayloadTokenOption[];
+  /** 可搜索、可加载更多的代币选择器状态；提供后 token 字段以选择器呈现。 */
+  readonly tokenPicker?: ExecutorPayloadTokenPicker | undefined;
   /** 编码上下文（`token-amount` 需要精度）。 */
   readonly encodeContext?: ExecutorPayloadEncodeContext;
 }
@@ -50,6 +53,7 @@ export function CreationPayloadFields({
   onChange,
   tokenSymbol,
   tokenOptions = [],
+  tokenPicker,
   encodeContext = { tokenDecimals: undefined },
 }: CreationPayloadFieldsProps) {
   const fieldCopy = copy.gov.executorPayload.fields[plugin.id];
@@ -113,6 +117,7 @@ export function CreationPayloadFields({
             itemLabels={fieldCopyEntry?.itemLabels}
             unit={unitOf(field, tokenSymbol)}
             tokenOptions={tokenOptions}
+            tokenPicker={tokenPicker}
             error={issue === undefined ? null : executorPayloadIssueCopy(issue)}
             disabled={disabled}
             onChange={(next) => onChange(field.name, next)}

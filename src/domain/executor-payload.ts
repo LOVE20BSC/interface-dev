@@ -23,7 +23,7 @@ import { EMPTY_CALLDATA, parseCalldata, type CalldataIssue, type HexData } from 
  * - `percent` / `percent[]`：按「百分比」填（`0.03` = 0.03% → 3e14），单值 / 逗号分隔；
  * - `multiplier`：按「倍数」填（`5` = 5 倍 → 5e18）；
  * - `token-amount`：按代币个数填（`100000` = 10 万枚 → 100000 × 10^decimals），精度取自社区代币；
- * - `token`：从「当前社区代币 + 它的子币」里选一个地址（合约只接受这两个来源）；
+ * - `token`：从 Launch 已登记发行的社区代币目录中选一个地址；
  * - `uint256[]`：逗号 / 空白分隔的一串整数（不需要单位换算的清单）；
  * - `string[]`：一行一条（验证项名称 / 说明这类字符串清单）。
  */
@@ -77,7 +77,7 @@ export interface ExecutorPayloadEncodeContext {
   readonly tokenDecimals: number | undefined;
   /**
    * 字段的**缺省值**（键 = 字段名）：用户没填时按它参与校验与编码。
-   * 目前用于「行动社区代币」——下拉默认是当前社区代币，用户不动也算填了。
+   * 目前用于「行动社区代币」——选择器默认是当前社区代币，用户不动也算填了。
    */
   readonly defaults?: Readonly<Record<string, string>> | undefined;
 }

@@ -9,7 +9,10 @@ import { copy } from '@/shared/config/copy-pages';
 import { cn } from '@/shared/lib/cn';
 import { formatCount, formatTokenAmount, shortenAddress } from '@/shared/lib/format';
 import { Button, buttonStyles } from '@/shared/ui/button';
-import type { ExecutorPayloadTokenOption } from '@/shared/ui/executor-payload-field';
+import type {
+  ExecutorPayloadTokenOption,
+  ExecutorPayloadTokenPicker,
+} from '@/shared/ui/executor-payload-field';
 import { CalldataField } from '@/shared/ui/calldata-field';
 import { CopyableAddress } from '@/shared/ui/copyable-address';
 import { Card, CardDescription, CardTitle } from '@/shared/ui/card';
@@ -99,8 +102,10 @@ export interface SubmitPanelProps {
   readonly initialExecutor?: string | undefined;
   /** 社区代币精度：`token-amount` 字段按它把「100000」换成最小单位。 */
   readonly tokenDecimals?: number | undefined;
-  /** `token` 字段的下拉选项（当前社区代币 + 子币）。 */
+  /** `token` 字段的候选选项（当前社区代币 + Launch 已登记代币）。 */
   readonly tokenOptions?: readonly ExecutorPayloadTokenOption[] | undefined;
+  /** 可搜索、可加载更多的代币选择器状态；提供后 token 字段以选择器呈现。 */
+  readonly tokenPicker?: ExecutorPayloadTokenPicker | undefined;
 }
 
 export function SubmitPanel({
@@ -115,6 +120,7 @@ export function SubmitPanel({
   initialExecutor,
   tokenDecimals,
   tokenOptions = [],
+  tokenPicker,
 }: SubmitPanelProps) {
   /** 链接里带的执行地址：格式不对（或零地址）就当没传，不把脏值塞进表单。 */
   const linkedExecutor = parseProposalExecutor(initialExecutor ?? '');
@@ -516,6 +522,7 @@ export function SubmitPanel({
                           onChange={updateCreationField}
                           tokenSymbol={symbol}
                           tokenOptions={tokenOptions}
+                          tokenPicker={tokenPicker}
                           encodeContext={encodeContext}
                         />
                         {creation?.kind === 'ok' ? (

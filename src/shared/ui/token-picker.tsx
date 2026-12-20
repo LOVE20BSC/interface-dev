@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Search } from '@/shared/ui/icons';
+import { copy } from '@/shared/config/copy';
 import { cn } from '@/shared/lib/cn';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
@@ -52,6 +53,8 @@ export interface TokenPickerProps {
   /** Row test id prefix: `${optionTestIdPrefix}-token-option-${symbol}`. */
   readonly optionTestIdPrefix: string;
   readonly triggerTestId: string;
+  /** Optional id so a surrounding label can point at the trigger. */
+  readonly triggerId?: string | undefined;
   readonly triggerAriaLabel: string;
   readonly labels: TokenPickerLabels;
   readonly groups: readonly TokenPickerGroup[];
@@ -74,6 +77,13 @@ export interface TokenPickerProps {
   readonly hasMore?: boolean | undefined;
   readonly onLoadMore?: (() => void) | undefined;
   readonly isLoading?: boolean | undefined;
+  /**
+   * A directory read failed. The list must never present this as a confirmed
+   * empty catalogue; show the shared read-failed message instead.
+   */
+  readonly isError?: boolean | undefined;
+  /** Retry the failed reads from the same enabled query state. */
+  readonly onRetry?: (() => void) | undefined;
   readonly disabled?: boolean | undefined;
   /** Recovery actions reuse this selector with a verb as the trigger label. */
   readonly triggerLabel?: string | undefined;
@@ -146,6 +156,8 @@ function TokenList({
     hasMore = false,
     onLoadMore,
     isLoading = false,
+    isError = false,
+    onRetry,
     optionTestIdPrefix,
     selected,
     excludedKeys = [],
@@ -169,6 +181,7 @@ function TokenList({
   const anythingVisible =
     visibleByGroup.some((entry) => entry.items.length > 0) || exactVisible.length > 0;
   const searching = query.length > 0;
+  const readError = isError || searchStatus === 'error';
 
   return (
     <div>
@@ -205,7 +218,7 @@ function TokenList({
 
       {visibleByGroup.map(({ group, items }) => {
         const exactHere = group.key === searchResultsGroupKey ? exactVisible : [];
-        const showEmpty = !searching && items.length === 0 && exactHere.length === 0;
+        const showEmpty = !searching && !readError && items.length === 0 && exactHere.length === 0;
         if (items.length === 0 && exactHere.length === 0 && !(showEmpty && group.emptyLabel)) {
           return null;
         }
@@ -237,10 +250,32 @@ function TokenList({
         );
       })}
 
-      {searching && !anythingVisible && searchStatus !== 'loading' && searchStatus !== 'idle' ? (
+      {readError ? (
+        <div
+          className="mt-2 flex items-center justify-between gap-2 rounded-xl px-2.5 py-2"
+          data-testid={`${optionTestIdPrefix}-token-picker-error`}
+        >
+          <p className="text-xs text-muted">{copy.common.readFailed}</p>
+          {onRetry !== undefined ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              data-testid={`${optionTestIdPrefix}-token-picker-retry`}
+              className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
+            >
+              {copy.common.retry}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {searching &&
+      !anythingVisible &&
+      !readError &&
+      searchStatus !== 'loading' &&
+      searchStatus !== 'idle' ? (
         <p className="px-2.5 py-2 text-xs text-muted">{props.labels.searchEmpty}</p>
       ) : null}
-      {searching && !anythingVisible && searchStatus === 'loading' ? (
+      {searching && !anythingVisible && !readError && searchStatus === 'loading' ? (
         <p className="px-2.5 py-2 text-xs text-muted">{props.labels.searchLoading}</p>
       ) : null}
 
@@ -271,6 +306,7 @@ export function TokenPicker(props: TokenPickerProps) {
     disabled = false,
     onSelect,
     triggerLabel,
+    triggerId,
     triggerClassName,
     triggerAriaLabel,
     triggerTestId,
@@ -290,6 +326,7 @@ export function TokenPicker(props: TokenPickerProps) {
   const renderTrigger = (onClick?: () => void) => (
     <button
       type="button"
+      id={triggerId}
       data-testid={triggerTestId}
       disabled={disabled}
       aria-label={triggerAriaLabel}

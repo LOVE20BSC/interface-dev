@@ -71,17 +71,18 @@
 
 #### `GroupServiceExecutor.onProposalCreated`（`groupServiceExecutor`）
 
-| 量 | 公式（合约行号） | 期望 |
+| 核对项 | 规则 | 期望 |
 | --- | --- | --- |
-| 载荷字段与顺序 | `GroupServiceCreationParams { address actionTokenAddress; uint256 govRatioMultiplier; uint256 publicVerifierRatio; uint256[] providerIncentiveRatios; }`（`action/src/interfaces/IGroupServiceExecutor.sol:15-20`） | 行动社区代币、治理权倍数、公共验证人比例之后，是 Provider 激励比例数组 |
+| 载荷字段与顺序 | [链群服务创建参数](https://love20bsc.github.io/action/specs/06-group-service-executor.html#创建与社区)按 `actionTokenAddress`、`govRatioMultiplier`、`publicVerifierRatio`、`providerIncentiveRatios` 编码 | 依次为行动社区代币地址、治理权乘数、公共验证者比例和各层代币提供者比例数组 |
+| 行动社区 | 在执行器绑定的 Launch 上调用 `isLOVE20Token(actionTokenAddress)`，结果须为 `true` | 默认用当前社区代币。若在首币社区选中孙币，提案仍在首币社区创建，编码和读回的行动社区代币地址均为孙币地址 |
 | 可见比例输入 | 固定显示第一层、第二层两个百分数输入框，初始值均为 `0`。`percent` 口径为 `20.5` → `205000000000000000`，`10` → `100000000000000000` | 两个输入按层顺序生成数组，`0` 表示该层不配置激励 |
 | 数组规范化 | 从末尾删除值为 `0` 的层。`0/0 → []`、`20.5/0 → [205000000000000000]`、`20.5/10 → [205000000000000000, 100000000000000000]` | 页面预览、表单校验与交易 `creationData` 使用同一份规范化结果 |
 | 跨层规则 | `第二层 > 0 ⇒ 第一层 > 0`。比较前把两个百分数精确换成 `uint256` 定点值，禁止用浮点数判断 | 第二层有值、第一层为 `0` 时在比例字段下提示并禁用推举；恢复第一层大于 `0` 后恢复提交 |
 | 载荷长度 | 单个动态 tuple：外层偏移 32 字节；结构体头 128 字节（3 个静态字 + 动态数组偏移）；数组再占长度字 32 字节和每层 32 字节。总长 = **192 + 32 × 规范化后的层数** | 空数组 `0/0` = **192 字节**，满足 `CREATION_DATA_MIN_BYTES`；一层 `20.5/0` = **224 字节**；两层 `20.5/10` = **256 字节** |
 | 期望编码 | `abi.encode(GroupServiceCreationParams(...))`，即 `encodeAbiParameters([{ type: 'tuple', components }], [params])` | 外层首个 32 字节字为 `0x20`。Contract line 与 G16 必须拒绝平铺四参数的旧布局 |
-| 落链效果 | 可用 `actionTokenAddress`、`govRatioMultiplier`、`publicVerifierRatio`、`providerIncentiveRatios` 读回四项参数（`GroupServiceExecutor.sol:73-99,611-638`） | 每组输入提交后，`providerIncentiveRatios(token, proposalId)` 必须逐 wei 等于上面的规范化数组 |
-| 语义约束（合约兜底） | `actionTokenAddress` 为本社区代币或其直接子币，`0 < publicVerifierRatio < 1e18`（`GroupServiceExecutor.sol:612-624`）。每层及比例合计均 ≤ `1e18`，最多 7 层（`:585-596`） | 页面校验格式与数组元素，合约检查比例上限和代币关系 |
-| 投票附件 | `onProposalVoted` 对非空 `voteData` 回滚 `UnexpectedVoteData`（`GroupServiceExecutor.sol:642-652`） | 与 LP 行动相同，页面用一行提示说明附件限制 |
+| 链上读回 | 按提案社区代币地址和提案编号读取四项创建参数 | 行动社区代币地址与选中项一致，乘数和比例与编码值逐项相等 |
+| 比例范围 | `0 < publicVerifierRatio < 1e18`。各层代币提供者比例及其合计均不超过 `1e18` | 合约最多支持 7 层。当前表单提供两层输入 |
+| 投票附件 | `onProposalVoted` 只接受空 `voteData` | 页面显示说明，投票提交 `0x` |
 
 ### §1.2 投票（`Vote`）
 
@@ -137,7 +138,7 @@
 
 跑法：viem test client + `anvil_mine`；每组 `snapshot`/`revert`，跑完链状态逐 wei 回到跑前；先关 interval mining 再开 automine（顺序反了 anvil 会忽略 `setAutomine`），`finally` 恢复原值。
 
-2026-12-11 新增用例组 C。脚本从同一份公开 Anvil 导出加载 `GroupServiceExecutor` ABI 和 `GROUP_SERVICE_EXECUTOR_ADDRESS`，在独立 snapshot 中先用成员 1 在三个连续阶段分别推举 `0/0`、`20.5/0`、`20.5/10` 的单个动态 tuple。每组同时断言 `ServiceActionCreated`、`actionTokenAddress`、`govRatioMultiplier`、`publicVerifierRatio`，并逐项读取 `providerIncentiveRatios`。专用 8566 独立验收结果为 **221/221 PASS**，三个比例输入分别读回 `[]`、`[205000000000000000]`、`[205000000000000000, 100000000000000000]`。
+用例组 C 在首币社区分四轮推举链群服务提案。前三轮选本社区，分别输入 `0/0`、`20.5/0`、`20.5/10`。第四轮选由子币社区发射的孙币，输入 `20.5/10`。逐轮核对 `ServiceActionCreated` 中的行动社区代币地址和比例数组，再从执行器读回四项创建参数。[合约线脚本](../../../scripts/verify/gov-core-contract.mjs)
 
 | 项 | 结果 |
 | --- | --- |
@@ -189,6 +190,7 @@
 | G15 | 链上夹具创建正常 Callback 提案 → `/vote` 列表「去投票」→ 详情可投票（该执行器不收附件） | 先处理 `Phase == 0` 的创世前哨兵：按 `ORIGIN_BLOCKS` 推到首个阶段并 `sync`，确认轮次大于 0 后才创建行动。使用已部署 `LpExecutor` 和有效 `pair`，创建接口为 `onProposalCreated(address,uint256,bytes)`，`creationData = abi.encode(pair, 1e18)`，创建后 `joinTokenAddress` 返回同一 `pair`。列表给「去投票」入口，说明句是「这个提案执行地址不接受投票数据，直接投票就行」；详情渲染额度与票数输入，**不渲染投票数据填写框**（只给一句说明），且没有只读卡；用例不真的提交投票（`LpExecutor.onProposalVoted` 对非空载荷回滚 `UnexpectedVoteData`）。夹具快照后回滚 |
 | G16 | `/submit/new` 依次填 `LpExecutor` / `GroupActionExecutor` / `GroupServiceExecutor` 三个地址 → 「按字段填」→ 检查编码和字节数 → 切「原始数据」再切回 → 检查 `?executor=` 深链、回调地址预检、字段错误 → 用 `LpExecutor` 真实推举 | 链群行动与链群服务都对拍单个动态 tuple（链群行动 9 个字段，两条验证项时 768 字节），LP 对拍两个字段。LP 分支显示 `64 / 16,384 字节`，提交后检查推举回执并通过 `LpExecutor.joinTokenAddress` 读回同一交易对。页面状态由 Playwright 断言覆盖。 |
 | G17 | `/submit/new` 选择链群服务 → 先验证 `0/10` 被拦、小于 100 的单框 `2,5` 被格式错误拦住且不生成隐藏层、清空层被拦，再恢复 `0/0` 真实推举；下一轮填 `20.5/10` 真实推举 | 两个可见比例输入默认都是 `0`。`0/0` 的单个动态 tuple 为 192 字节，读回空数组；`20.5/10` 为 256 字节，读回 `[205000000000000000, 100000000000000000]`。浏览器回归覆盖浅深主题与手机、桌面视口，并核对真实回执和链上数组读回 |
+| G18 | 在首币社区创建链群服务提案，按符号选中孙币。输入治理权倍数 `5`、公共验证者比例 `10`、两层比例 `20.5/10` | 选择器显示孙币符号，创建数据与用孙币地址独立编码的结果一致。推举成功后，用首币地址和提案编号读回的 `actionTokenAddress` 等于孙币地址 |
 
 2026-12-11 更新 G17：链群服务页面、单测与 8566 脚本都按单个动态 tuple 实现。`E2E_ANVIL_RPC=http://127.0.0.1:8566 pnpm e2e e2e/gov-core-numbers.spec.ts --grep 'G16|G17'` 为 **2/2 PASS**，G17 的 `0/0` 与 `20.5/10` 两次真实推举均有回执和数组读回，并在手机与桌面视口、浅色与深色主题下覆盖页面状态。固定比例输入将 `2,5` 和 `2，5` 判为格式错误，G17 覆盖 `2,5` 错误提示、`0/0` 和两层比例的真实推举与数组读回。2026-12-17 同步 action `ebda0c6` 后，链群行动改为 `minJoinAmount` 字段与单个动态 tuple 编码（与链群服务相同）；LP 创建载荷缩为 64 字节。[G16/G17 源码](../../../e2e/gov-core-numbers.spec.ts) · [ADR-0016 ABI 复核](../../adr/0016-executor-payload-adapters.md#创建载荷的-abi)
 
@@ -211,9 +213,9 @@ make -C ../anvil bootstrap PORT=8566
 ANVIL_EXPORT_DIR=../anvil/.anvil/8566/export \
   node scripts/verify/gov-core-contract.mjs --rpc http://127.0.0.1:8566
 
-# 前端线 G17。确认开发地址簿与 8566 部署一致，再运行用例。
+# 前端线 G17、G18。确认开发地址簿与 8566 部署一致，再运行用例。
 pnpm exec playwright install chromium
-E2E_ANVIL_RPC=http://127.0.0.1:8566 pnpm e2e e2e/gov-core-numbers.spec.ts --grep "用例 G17"
+E2E_ANVIL_RPC=http://127.0.0.1:8566 pnpm e2e e2e/gov-core-numbers.spec.ts --grep "用例 G1[78]"
 ```
 
 `E2E_ANVIL_RPC` 只选择 Playwright 访问的端点。前端地址仍来自 `src/config/network/anvil31337_dev/network.json`，所以必须先用同一次 Anvil 的导出运行 `pnpm sync:anvil`，让页面与测试端点使用同一部署。`ANVIL_EXPORT_DIR` 必须指向这份导出。

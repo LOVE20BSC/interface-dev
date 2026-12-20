@@ -1497,7 +1497,7 @@ export const copy = {
         'group-service-executor': {
           actionTokenAddress: {
             label: '行动社区代币',
-            hint: '服务按这个社区的链群行动记录计算激励。只能选当前社区（提案社区）代币或它的直接子币，默认是当前社区。',
+            hint: '服务按这个社区的链群行动记录计算激励。可以选择 Launch 已登记发行的任何 LOVE20 社区代币，默认是当前社区。',
             placeholder: '选择社区代币',
           },
           govRatioMultiplier: {
@@ -1546,6 +1546,17 @@ export const copy = {
       tokenOption: (symbol: string, shortAddress: string) =>
         symbol === '' ? shortAddress : `${symbol}（${shortAddress}）`,
       tokenOptionFallback: '当前社区代币',
+      /** 行动社区代币选择器：Launch 登记目录（分页 + 符号查找）。 */
+      tokenPicker: {
+        title: '选择行动社区代币',
+        searchPlaceholder: '搜索社区代币符号',
+        searchHint: '可按符号搜索，或加载更多查看 Launch 已登记发行的社区代币。',
+        searchEmpty: '没有找到这个社区代币。',
+        searchLoading: '正在查找…',
+        loadMore: '加载更多',
+      },
+      tokenPickerGroup: 'Launch 已登记社区代币',
+      tokenPickerEmpty: '还没有已登记社区代币。',
     },
     intro: '流动性质押决定你的治理权；加速质押不产生治理权，只决定加速激励里你能分到多少。',
     executorMode: {
