@@ -12,7 +12,7 @@
 - `/vote/:id` 支持向回调提案投票，投票数据按执行器能力填写。LP 行动和链群服务不接受投票附件，链群行动支持结构化验证人编号。
 - LP 与链群服务表单的真实写链、合约读回、单测和浏览器回归覆盖见 [治理三线验收](product/three-line/gov-core.md#3-前端线) 与 [ADR-0016](adr/0016-executor-payload-adapters.md)。
 - 行动参与、验证和链群专页仍为占位页。test/prod 地址簿仍为零地址占位值，尚未配置部署数据。
-- 2026-12-19 已按 core `9bd2bb1` / action `6663093` / group-chat `31a20ba` 刷新 ABI 清单（Launch 增加 `distributorByTokenAddress`，GroupActionExecutor 增加 `isJoined`）；地址簿与 airdrop 快照不变，2026-12-17 已同步的 payload 与术语（提案激励「取消」、Stake `boostPower`、空投绝对起始可领取轮）保持有效。
+- 2026-12-20 已按 core `d4bcf9c` / action `3838484` / group-chat `2e2d955` 刷新 ABI 清单（GroupActionExecutor 增加 `WithdrawBelowMinJoinAmount` 与 `QuotaBelowMinJoinAmount` 错误，条目 187 → 189）；地址簿与 airdrop 快照不变，2026-12-17 已同步的 payload 与术语（提案激励「取消」、Stake `boostPower`、空投绝对起始可领取轮）保持有效。
 
 ## 未完成项
 

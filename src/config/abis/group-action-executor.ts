@@ -4715,6 +4715,27 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
+    name: 'QuotaBelowMinJoinAmount',
+    inputs: [
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'actual',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'minAmount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
     name: 'QuotaMemberIsGroupOwner',
     inputs: [
       {
@@ -5171,6 +5192,22 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'joined',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'WithdrawBelowMinJoinAmount',
+    inputs: [
+      {
+        name: 'actual',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'minAmount',
         type: 'uint256',
         internalType: 'uint256',
       },
