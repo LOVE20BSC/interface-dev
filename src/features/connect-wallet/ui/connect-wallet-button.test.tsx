@@ -1,8 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { http } from 'viem';
-import { createConfig, WagmiProvider } from 'wagmi';
-import { injected } from 'wagmi/connectors';
+import { createConfig, injected, WagmiProvider } from 'wagmi';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { targetChain } from '@/config/chain';
 import { NETWORK } from '@/config/networks';

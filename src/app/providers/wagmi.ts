@@ -1,6 +1,5 @@
 import { fallback, http, type Transport } from 'viem';
-import { createConfig } from 'wagmi';
-import { injected } from 'wagmi/connectors';
+import { createConfig, injected } from 'wagmi';
 import { targetChain } from '@/config/chain';
 import { NETWORK } from '@/config/networks';
 
