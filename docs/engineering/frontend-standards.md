@@ -1,6 +1,6 @@
 # 前端开发规范（LOVE20 interface）
 
-> **适用**：本仓 `interface-dev-dsh`（dev 变体），同一套规范适用于 `interface-test` / `interface` 两个变体。
+> **适用**：本仓 `interface-dev`（dev 变体），同一套规范适用于 `interface-test` / `interface` 两个变体。
 > **入口**：[AGENTS.md](../../AGENTS.md)——人和 AI 代理都从这里进；本文件是它的展开与证据。
 > **产品面规则不在这里**：[Docs 正式术语表](https://love20bsc.github.io/docs/GLOSSARY.html)（协议术语定义）与 [UI-COPY-STANDARDS.md](../../UI-COPY-STANDARDS.md)（界面文案纪律）、
 > [m0-ux-spec.md](../product/m0-ux-spec.md)（交互规格）。
@@ -51,7 +51,7 @@
 ### 1.3 适用范围
 
 - 覆盖：`src/`、`e2e/`、`scripts/`、`tests/`、根配置（`*.config.ts`、`package.json`）、`docs/` 下的实现与文档。
-- 不覆盖：兄弟仓 `../anvil/`（合约与部署导出，只读消费）、`dist*/`（构建产物）、`.research/`（本地产物，不入库）。
+- 不覆盖：Anvil 部署编排仓的实现；协议源码在其所属仓维护，跨仓同步与验证按 Matt-Gov 流程执行。自动化不得触碰 8545 人工链。`dist*/`（构建产物）与 `.research/`（本地产物，不入库）也不属于本规范的改动目标。
 
 ### 1.4 谁能改、怎么改
 
@@ -1753,7 +1753,7 @@ git config --get core.hooksPath           # 应输出 .githooks
 - **现象**：六个回执 module 加治理域的质押回执，各自手写「算区块浏览器链接 + `copied` 状态 + 复制按钮 + 2 秒复原 + 链接文案」；`交易哈希` 在 copy 里出现 8 次、`在区块浏览器里查看` 8 次、`复制交易哈希` 7 次，连复制成功的文案都分成两派。
 - **根因**：回执正文（标题 / 你得到什么 / 唯一按钮）每个 flow 确实不同，于是「连哈希行也一起复制」——把该复用的末端和不该复用的正文混在一起。
 - **正确写法**：哈希行用 `src/shared/ui/tx-hash-row.tsx`（`hash` + `testId` + 可选文案覆盖），公共词汇用 `copy.common.txHashLabel / txHashCopy / txHashExplorer`。**回执正文与关闭清理留在各 flow**，不要做成万能回执。布局确实不同的（流动性回执把链接居中、治理域是纯文本链）只共享文案，不改布局。
-- **证据**：[ADR-0009](../adr/0009-receipt-hash-row.md)；`src/shared/ui/tx-hash-row.tsx`；迁移前 `transfer-receipt.tsx` / `swap-receipt.tsx` / `batch-receipt.tsx` / `airdrop-receipt.tsx` / `mint-receipt.tsx` 各有一份同构实现。
+- **证据** 见 [ADR-0009](../adr/0009-receipt-hash-row.md) 和 `src/shared/ui/tx-hash-row.tsx`。
 
 ### 10.15 新增页面只改一行路由登记
 
@@ -1799,7 +1799,7 @@ git config --get core.hooksPath           # 应输出 .githooks
 
 ### 10.21 前端 ABI / 地址簿 与已部署产物的漂移由测试守门
 
-- **现象**：兄弟仓把 `Launch.launchToken` 从 `bytes[]` 改成 `bytes`（破坏性接口变更），前端 ABI 与链上合约对不上，e2e fixture 调 `cast send` 直接 revert。这个漂移是**跑 40 分钟全量 e2e** 才暴露的。
+- **现象**：合约仓把 `Launch.launchToken` 从 `bytes[]` 改成 `bytes`（破坏性接口变更），前端 ABI 与链上合约对不上，e2e fixture 调用直接 revert。当前应先运行 `pnpm abis:check`，再按改动范围运行相关测试。
 - **根因**：`src/config/abis/*` 与 `network.json` 是 `pnpm sync:anvil` 的生成物，生成后没人验证它仍与 `../anvil/export` 的部署产物一致；`pnpm sync:anvil` 只在有人记得跑的时候才跑。
 - **正确写法**：`src/config/abis/conformance.test.ts`（3 条，1 秒级）：
   1. 每个前端 ABI 模块用到的 selector ⊆ 已部署合约 ABI 的 selector（tuple 递归展开成 canonical 签名）；

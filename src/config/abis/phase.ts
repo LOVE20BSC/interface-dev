@@ -282,6 +282,22 @@ export const phaseAbi = [
   {
     type: 'error',
     name: 'PhaseNotStarted',
+    inputs: [
+      {
+        name: 'requiredPhase',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'currentPhase',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'ZeroPhaseNumber',
     inputs: [],
   },
 ] as const;

@@ -28,7 +28,7 @@ LOVE20BSC 协议前端的 **dev 变体**：纯静态、移动优先、无后端�
 | 7   | [e2e/README.md](e2e/README.md)                                                                               | 跑 e2e 前（8545/8555 硬边界，违反会毁掉人工测试链）                                                                                                             |
 | 8   | [docs/adr/](docs/adr/)                                                                                       | 要改架构，或需要理解已确认的设计取舍时                                                                                                                          |
 
-**设计速查（不另建 Design.md）**：动 UI 前按 §1 表第 3 行读 [m0-ux-spec.md](docs/product/m0-ux-spec.md) §0（设计原则）+ §4（横切交互）；样式/文案/可点态/数字看 [frontend-standards.md](docs/engineering/frontend-standards.md) §4 / §4.5.1 / §6；术语与禁用词看 [UI-COPY-STANDARDS.md](UI-COPY-STANDARDS.md)。设计规则只维护这几处，新增文档前先确认不会形成第四处真相来源。
+**设计速查（不另建 Design.md）**：动 UI 前按 §1 表第 4 行读 [m0-ux-spec.md](docs/product/m0-ux-spec.md) §0（设计原则）+ §4（横切交互）；样式/文案/可点态/数字看 [frontend-standards.md](docs/engineering/frontend-standards.md) §4 / §4.5.1 / §6；术语与禁用词看 [UI-COPY-STANDARDS.md](UI-COPY-STANDARDS.md)。设计规则只维护这几处，新增文档前先确认不会形成第四处真相来源。
 
 ## 2. 十条硬规则（违反会被门禁、验收或线上打回）
 
@@ -53,7 +53,7 @@ LOVE20BSC 协议前端的 **dev 变体**：纯静态、移动优先、无后端�
    `src/config/*/network.json`（`pnpm sync:anvil`）、ABI 模块（`pnpm sync:anvil`）、
    `src/config/build-id.generated.ts`。改文案走 `scripts/error-messages.zh.json`。
 10. **合约行为以源码和测试为准**：发现行为与当前规格不符时，先核对目标合约仓库的源码、测试和公开规格，
-    不在前端硬编码绕过值或编造数据。缺少的功能按「未配置 / 待接入 / 不支持」如实呈现。
+    不在前端硬编码绕过值或编造数据。发现页面缺少函数或需要调整合约行为时，按 [Matt-Gov 跨仓接入流程](https://github.com/LOVE20BSC/matt-gov/blob/main/README.md#前端页面缺少函数时)（本地 `../matt-gov/README.md`）核对现有能力、部署版本和 ABI。功能尚未接入时按实际状态呈现。
 
 **另外两条事故级禁令**：自动化永不触碰 **8545** 人工链（见 e2e/README 顶部事故记录）；
 `git commit` 前必须让 pre-commit 门禁跑完，不要习惯性 `--no-verify`。

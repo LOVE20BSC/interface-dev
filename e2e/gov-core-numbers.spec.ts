@@ -22,7 +22,7 @@ import {
   suspendMining,
 } from './chain';
 import { failReadsWithSelector } from './rpc-read-failure';
-import { ACCOUNTS, connect, installWallet, seedIdentity } from './wallet-stub';
+import { ACCOUNTS, connect, installWallet, seedIdentity, shortAddress } from './wallet-stub';
 
 /**
  * 治理域（core：推举 / 投票 / 治理激励 / 提案激励）前端线。
@@ -2399,7 +2399,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
 
       // ---- 0b. 已知执行器可以直接选，不用手填地址（owner 2026-12-06：手填体验不好）----
       await page.getByTestId('gov-submit-executor-picker').selectOption('lp-executor');
-      await expect(page.getByTestId('gov-submit-executor')).toHaveText('0x9A9f…63AE');
+      await expect(page.getByTestId('gov-submit-executor')).toHaveText(shortAddress(lpExecutor));
       await expect(page.getByTestId('gov-submit-executor-callback-only')).toBeVisible();
       // 已知执行器只能按回调处理：提案类型整块不再渲染。
       await expect(page.getByTestId('gov-submit-mode-callback')).toHaveCount(0);

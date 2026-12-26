@@ -21,7 +21,7 @@
 - **地址「对上」不等于代码对**：部署地址由 deployer nonce 决定，pinned 与 live 都从 nonce 0 部署时**地址可能逐位相同、合约代码却不同**（`launchToken(bytes[])` vs `launchToken(bytes)`）。判据是 `make -C ../anvil pin-status` 的 pinned vs live 列，不是地址。
 - **re-pin 流程**（live 前进之后）：`make -C ../anvil pin-lock` → `unpin` → `pin` → `bootstrap PORT=8555 PINNED=1`。`pin-lock` 要求 sibling 工作树干净；Python 的 `__pycache__/` 也会被算成脏（把 `__pycache__/` 加进对应仓的 `.gitignore`，或临时移走）。
 - **anvil 1.8.1 会在单次 `anvil_mine` 连挖 ~3,100 块时 wedge**（进程在 LISTEN、HTTP 全超时）。症状是「收据 60 秒没出现」，容易被误判成页面 bug。分块 240 块推、并加链健康探测快速失败。
-- **重建 8545 人工链**（只有 owner 明确授权才做）：`make -C ../anvil stop PORT=8545` → `clean PORT=8545` → `bootstrap PORT=8545`。`clean` 会清共享的 `out/cache/broadcast/export`，但**保留其他端口的 `.anvil/<port>/`**；地址确定性复现，前端地址簿不需要改。
+- **8545 人工链由开发者管理**：自动化不得停止、清理、bootstrap、回滚或向该链发送交易。需要独立链上验证时，使用空闲的独立端口（如 8566+），并按 Matt-Gov 的跨仓流程执行。
 - **e2e 失败先要证据，不要先改代码**：`--trace on` 拿 DOM 快照 + network，再用临时 `console.log` 在适配器/core 两端加探针（打完立刻 `cp` 备份还原），最后拿**链上回执 status** 与页面状态对账。2026-11-26 的 P0（成功交易被当成回滚）就是这么定位的：回执 0x1、页面无收据、`onConfirmed` 收到 `reverted=true`。
 
 ### 0.2 e2e 提速的真实账（2026-11-27 剖面实测，别再按直觉定目标）

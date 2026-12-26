@@ -7,6 +7,7 @@ import { encodeAbiParameters } from 'viem';
 import { useBytecode } from 'wagmi';
 import type { SubmitContext } from '@/entities/gov-core/model/use-submit-context';
 import { copy } from '@/shared/config/copy-pages';
+import { shortenAddress } from '@/shared/lib/format';
 import type { TxWatch } from '@/shared/model/use-tx-watch';
 import type { ExecutorPayloadTokenPicker } from '@/shared/ui/executor-payload-field';
 import type { SubmitWrite } from '../model/use-submit-write';
@@ -792,7 +793,7 @@ describe('SubmitPanel 提案执行地址选择器（已知执行器不用手填�
     // 地址不再需要手填：换成只读可复制的地址按钮。
     const shown = screen.getByTestId('gov-submit-executor');
     expect(shown.tagName).toBe('BUTTON');
-    expect(shown).toHaveTextContent(/0x9A9f…63AE/);
+    expect(shown).toHaveTextContent(shortenAddress(LP_EXECUTOR));
     // 结构化字段与编码预览都在（地址命中插件）。
     expect(screen.getByTestId('gov-submit-payload-fields')).toBeVisible();
     expect(screen.getByTestId('gov-submit-payload-join-token-address')).toBeVisible();

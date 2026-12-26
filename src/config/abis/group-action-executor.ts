@@ -12,17 +12,25 @@ export const groupActionExecutorAbi = [
         internalType: 'address',
       },
       {
-        name: 'groupManagerAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'groupMemberRelationAddress',
+        name: 'groupJoinAddress',
         type: 'address',
         internalType: 'address',
       },
     ],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'GROUP_JOIN_ADDRESS',
+    inputs: [],
+    outputs: [
+      {
+        name: 'groupJoinAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+    ],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -241,7 +249,7 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'actionIdsWithQuotaByProviderIdByGroupId',
+    name: 'cancelProposalReward',
     inputs: [
       {
         name: 'tokenAddress',
@@ -249,78 +257,14 @@ export const groupActionExecutorAbi = [
         internalType: 'address',
       },
       {
-        name: 'providerId',
+        name: 'round',
         type: 'uint256',
         internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'actionIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'addProviderQuota',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
       },
       {
         name: 'actionId',
         type: 'uint256',
         internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'amounts',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
       },
     ],
     outputs: [],
@@ -380,6 +324,72 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'decodeCreationParams',
+    inputs: [
+      {
+        name: 'creationData',
+        type: 'bytes',
+        internalType: 'bytes',
+      },
+    ],
+    outputs: [
+      {
+        name: 'params',
+        type: 'tuple',
+        internalType: 'struct GroupActionCreationParams',
+        components: [
+          {
+            name: 'joinTokenAddress',
+            type: 'address',
+            internalType: 'address',
+          },
+          {
+            name: 'activationStakeAmount',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'minJoinAmount',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'maxJoinAmountRatio',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'verifierStakeAmount',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'verifierPunishmentRatio',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'providerTraceDepth',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'verificationKeys',
+            type: 'string[]',
+            internalType: 'string[]',
+          },
+          {
+            name: 'verificationDescriptions',
+            type: 'string[]',
+            internalType: 'string[]',
+          },
+        ],
+      },
+    ],
+    stateMutability: 'pure',
+  },
+  {
+    type: 'function',
     name: 'electedRoundsByVerifierId',
     inputs: [
       {
@@ -426,29 +436,6 @@ export const groupActionExecutorAbi = [
       },
     ],
     stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'exit',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
   },
   {
     type: 'function',
@@ -577,94 +564,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'groupIdsByRound',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'groupIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'groupIdsWithAttributionByProviderId',
-    inputs: [
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'groupIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'groupIdsWithProviderRewardByProviderId',
     inputs: [
       {
@@ -714,74 +613,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'groupIdsWithQuotaByProviderId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'groupIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'isGroupActionCreated',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: '',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'isGroupMember',
     inputs: [
       {
@@ -798,6 +629,40 @@ export const groupActionExecutorAbi = [
     outputs: [
       {
         name: '',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'isGroupVerified',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'actionId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'groupId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    outputs: [
+      {
+        name: 'verified',
         type: 'bool',
         internalType: 'bool',
       },
@@ -864,105 +729,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'join',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'amount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'verificationValues',
-        type: 'string[]',
-        internalType: 'string[]',
-      },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'joinInfo',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'info',
-        type: 'tuple',
-        internalType: 'struct JoinInfo',
-        components: [
-          {
-            name: 'joinedRound',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'groupId',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'ownAmount',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-          {
-            name: 'providerAmount',
-            type: 'uint256',
-            internalType: 'uint256',
-          },
-        ],
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'joinTokenAddress',
     inputs: [
       {
@@ -1015,386 +781,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'joinedActionIdsByGroupId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'actionIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedActionIdsByMemberId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'actionIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedAmountByActionId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'amount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedAmountByGroupId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: '',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedAmountByMemberId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'amount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedGroupIds',
-    inputs: [
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'groupIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedGroupIdsByMemberId',
-    inputs: [
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'groupIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedMemberIds',
-    inputs: [
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'memberIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedMemberIdsByGroupId',
-    inputs: [
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'memberIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'joinedTokenAddressesByGroupIdByMemberId',
-    inputs: [
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'tokenAddresses',
-        type: 'address[]',
-        internalType: 'address[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'maxJoinAmount',
     inputs: [
       {
@@ -1410,7 +796,7 @@ export const groupActionExecutorAbi = [
     ],
     outputs: [
       {
-        name: '',
+        name: 'amount',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -1435,158 +821,6 @@ export const groupActionExecutorAbi = [
     outputs: [
       {
         name: '',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'memberIdsByActionId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'memberIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'memberIdsByGroupId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'memberIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'memberIdsWithAttributionByProviderIdByGroupId',
-    inputs: [
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'memberIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'phases',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -1654,7 +888,7 @@ export const groupActionExecutorAbi = [
     ],
     outputs: [
       {
-        name: '',
+        name: 'amount',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -1731,25 +965,150 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
+    name: 'onGroupActionExited',
+    inputs: [
+      {
+        name: 'context',
+        type: 'tuple',
+        internalType: 'struct GroupJoinContext',
+        components: [
+          {
+            name: 'tokenAddress',
+            type: 'address',
+            internalType: 'address',
+          },
+          {
+            name: 'actionId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'round',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'groupId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'memberId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'providerId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'ownAmountBefore',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'providerAmountBefore',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+        ],
+      },
+      {
+        name: '',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'onGroupActionJoined',
+    inputs: [
+      {
+        name: 'context',
+        type: 'tuple',
+        internalType: 'struct GroupJoinContext',
+        components: [
+          {
+            name: 'tokenAddress',
+            type: 'address',
+            internalType: 'address',
+          },
+          {
+            name: 'actionId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'round',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'groupId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'memberId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'providerId',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'ownAmountBefore',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+          {
+            name: 'providerAmountBefore',
+            type: 'uint256',
+            internalType: 'uint256',
+          },
+        ],
+      },
+      {
+        name: '',
+        type: 'bool',
+        internalType: 'bool',
+      },
+      {
+        name: '',
+        type: 'string[]',
+        internalType: 'string[]',
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     name: 'onGroupActivated',
     inputs: [
       {
-        name: '',
+        name: 'tokenAddress',
         type: 'address',
         internalType: 'address',
       },
       {
-        name: '',
+        name: 'phase',
         type: 'uint256',
         internalType: 'uint256',
       },
       {
-        name: '',
+        name: 'actionId',
         type: 'uint256',
         internalType: 'uint256',
       },
       {
-        name: '',
+        name: 'groupId',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -1760,29 +1119,29 @@ export const groupActionExecutorAbi = [
       },
     ],
     outputs: [],
-    stateMutability: 'view',
+    stateMutability: 'nonpayable',
   },
   {
     type: 'function',
     name: 'onGroupDeactivated',
     inputs: [
       {
-        name: '',
+        name: 'tokenAddress',
         type: 'address',
         internalType: 'address',
       },
       {
-        name: '',
+        name: 'phase',
         type: 'uint256',
         internalType: 'uint256',
       },
       {
-        name: '',
+        name: 'actionId',
         type: 'uint256',
         internalType: 'uint256',
       },
       {
-        name: '',
+        name: 'groupId',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -1793,7 +1152,7 @@ export const groupActionExecutorAbi = [
       },
     ],
     outputs: [],
-    stateMutability: 'view',
+    stateMutability: 'nonpayable',
   },
   {
     type: 'function',
@@ -1971,94 +1330,6 @@ export const groupActionExecutorAbi = [
       },
     ],
     stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'providerAmountsByMemberId',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'providerIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'amounts',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'providerAttribution',
-    inputs: [
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'phase',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -2248,70 +1519,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'providerQuotas',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'offset',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'reverse',
-        type: 'bool',
-        internalType: 'bool',
-      },
-    ],
-    outputs: [
-      {
-        name: 'memberIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'quotaAmounts',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'usedAmounts',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-      {
-        name: 'totalCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
     name: 'providerScoreAtLayer',
     inputs: [
       {
@@ -2362,63 +1569,6 @@ export const groupActionExecutorAbi = [
   {
     type: 'function',
     name: 'providerTraceDepth',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: '',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'removeProviderQuota',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberIds',
-        type: 'uint256[]',
-        internalType: 'uint256[]',
-      },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'requiredGroupActivationStakeAmount',
     inputs: [
       {
         name: 'tokenAddress',
@@ -2865,7 +2015,7 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'verificationInfosByRound',
+    name: 'verificationGroupIdsByActionId',
     inputs: [
       {
         name: 'tokenAddress',
@@ -2883,50 +2033,31 @@ export const groupActionExecutorAbi = [
         internalType: 'uint256',
       },
       {
-        name: 'memberId',
+        name: 'offset',
         type: 'uint256',
         internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
       },
     ],
     outputs: [
       {
-        name: 'keys',
-        type: 'string[]',
-        internalType: 'string[]',
+        name: 'groupIds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
       },
       {
-        name: 'values',
-        type: 'string[]',
-        internalType: 'string[]',
-      },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'verificationSchema',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
+        name: 'totalCount',
         type: 'uint256',
         internalType: 'uint256',
-      },
-    ],
-    outputs: [
-      {
-        name: 'keys',
-        type: 'string[]',
-        internalType: 'string[]',
-      },
-      {
-        name: 'descriptions',
-        type: 'string[]',
-        internalType: 'string[]',
       },
     ],
     stateMutability: 'view',
@@ -3355,72 +2486,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'function',
-    name: 'withdraw',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'amount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'withdrawProviderQuota',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'amount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
     name: 'withdrawVerifierStake',
     inputs: [
       {
@@ -3517,98 +2582,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'event',
-    name: 'GroupActionExited',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
-    name: 'GroupActionJoined',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'amount',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'verificationValues',
-        type: 'string[]',
-        indexed: false,
-        internalType: 'string[]',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
     name: 'GroupActionRewardStatsPrepared',
     inputs: [
       {
@@ -3643,55 +2616,6 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'totalActionCount',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
-    name: 'GroupActionWithdrawn',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'round',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'amount',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -3808,147 +2732,6 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'submittedMemberCount',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
-    name: 'ProviderQuotaAdded',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'amount',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'quotaTotal',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
-    name: 'ProviderQuotaRemoved',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'amount',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'quotaTotal',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-    ],
-    anonymous: false,
-  },
-  {
-    type: 'event',
-    name: 'ProviderQuotaRestored',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        indexed: true,
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'groupId',
-        type: 'uint256',
-        indexed: true,
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        indexed: false,
-        internalType: 'uint256',
-      },
-      {
-        name: 'amount',
         type: 'uint256',
         indexed: false,
         internalType: 'uint256',
@@ -4235,27 +3018,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'ActionMaxJoinAmountExceeded',
-    inputs: [
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actual',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'limit',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
     name: 'ActionNotCreated',
     inputs: [
       {
@@ -4288,27 +3050,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'AlreadyInOtherGroup',
-    inputs: [
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'existingGroupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'requestedGroupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
     name: 'BatchLengthMismatch',
     inputs: [
       {
@@ -4318,22 +3059,6 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'roundsLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'BelowMinJoinAmount',
-    inputs: [
-      {
-        name: 'actual',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'minAmount',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -4357,54 +3082,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'DuplicateVerificationKey',
-    inputs: [
-      {
-        name: 'index',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'previousIndex',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'GroupNotCreated',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'GroupOwnerExternalQuotaRejected',
-    inputs: [
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
     name: 'GroupVerificationAlreadyComplete',
     inputs: [
       {
@@ -4421,36 +3098,15 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'InexactJoinTokenTransfer',
+    name: 'GroupVerificationNotRequired',
     inputs: [
       {
-        name: 'expected',
+        name: 'groupId',
         type: 'uint256',
         internalType: 'uint256',
       },
       {
-        name: 'received',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'InsufficientProviderQuota',
-    inputs: [
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'required',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'available',
+        name: 'round',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -4464,17 +3120,6 @@ export const groupActionExecutorAbi = [
         name: 'length',
         type: 'uint256',
         internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'InvalidJoinTokenAddress',
-    inputs: [
-      {
-        name: 'joinTokenAddress',
-        type: 'address',
-        internalType: 'address',
       },
     ],
   },
@@ -4511,32 +3156,6 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'expectedLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'JoinNotOpen',
-    inputs: [
-      {
-        name: 'tokenAddress',
-        type: 'address',
-        internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'currentRound',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'createdRound',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -4592,7 +3211,7 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'NotGroupManager',
+    name: 'NotGroupJoin',
     inputs: [
       {
         name: 'caller',
@@ -4603,22 +3222,12 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'NotJoined',
+    name: 'NotGroupManager',
     inputs: [
       {
-        name: 'tokenAddress',
+        name: 'caller',
         type: 'address',
         internalType: 'address',
-      },
-      {
-        name: 'actionId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
       },
     ],
   },
@@ -4662,15 +3271,15 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'ProviderNotInGroup',
+    name: 'ProposalRewardStillClaimable',
     inputs: [
       {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
       },
       {
-        name: 'providerId',
+        name: 'round',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -4692,86 +3301,6 @@ export const groupActionExecutorAbi = [
       },
       {
         name: 'maxTraceDepth',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'QuotaArrayLengthMismatch',
-    inputs: [
-      {
-        name: 'memberIdsLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'amountsLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'QuotaBelowMinJoinAmount',
-    inputs: [
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actual',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'minAmount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'QuotaMemberIsGroupOwner',
-    inputs: [
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'QuotaMemberIsProvider',
-    inputs: [
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'QuotaNotGranted',
-    inputs: [
-      {
-        name: 'groupId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'providerId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'memberId',
         type: 'uint256',
         internalType: 'uint256',
       },
@@ -4932,128 +3461,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'TooManyVerificationEntries',
-    inputs: [
-      {
-        name: 'count',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'maxCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'TooManyVerificationValues',
-    inputs: [
-      {
-        name: 'count',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'maxCount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'VerificationDescriptionTooLong',
-    inputs: [
-      {
-        name: 'index',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'length',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'maxLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'VerificationInfoLengthMismatch',
-    inputs: [
-      {
-        name: 'expected',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'actual',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'VerificationKeyEmpty',
-    inputs: [
-      {
-        name: 'index',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'VerificationKeyTooLong',
-    inputs: [
-      {
-        name: 'index',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'length',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'maxLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'VerificationValueTooLong',
-    inputs: [
-      {
-        name: 'index',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'length',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'maxLength',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
     name: 'VerifierCandidateHasNoVotes',
     inputs: [
       {
@@ -5183,38 +3590,6 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'WithdrawAmountExceeded',
-    inputs: [
-      {
-        name: 'amount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'joined',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
-    name: 'WithdrawBelowMinJoinAmount',
-    inputs: [
-      {
-        name: 'actual',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-      {
-        name: 'minAmount',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
-  },
-  {
-    type: 'error',
     name: 'ZeroEffectiveJoinAmount',
     inputs: [
       {
@@ -5257,34 +3632,8 @@ export const groupActionExecutorAbi = [
   },
   {
     type: 'error',
-    name: 'ZeroGroupId',
-    inputs: [],
-  },
-  {
-    type: 'error',
-    name: 'ZeroJoinTokenAddress',
-    inputs: [],
-  },
-  {
-    type: 'error',
     name: 'ZeroMinJoinAmount',
     inputs: [],
-  },
-  {
-    type: 'error',
-    name: 'ZeroParticipationAmount',
-    inputs: [],
-  },
-  {
-    type: 'error',
-    name: 'ZeroQuotaAmount',
-    inputs: [
-      {
-        name: 'memberId',
-        type: 'uint256',
-        internalType: 'uint256',
-      },
-    ],
   },
   {
     type: 'error',
