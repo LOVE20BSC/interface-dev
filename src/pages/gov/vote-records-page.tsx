@@ -24,7 +24,7 @@ export function VoteRecordsPage() {
   const { symbol } = useCommunityContext();
   const token = useCommunityToken(symbol);
   const { isWrongChain } = useWalletConnection();
-  const access = useGovAccess(token.address, ['vote', 'submit', 'phase']);
+  const access = useGovAccess(token.address, ['vote', 'submit']);
   const clock = usePhaseClock({ refetchIntervalMs: GOV_POLL_MS });
   const votes = useMyVotes(token.address, {
     memberId: access.memberId,
@@ -33,13 +33,6 @@ export function VoteRecordsPage() {
 
   const q = `?symbol=${encodeURIComponent(symbol)}`;
   const voteAddress = configuredAddress('vote');
-
-  const refetchAll = () => {
-    votes.refetch();
-    clock.refetch();
-    token.refetch();
-    access.refetch();
-  };
 
   return (
     <div className="space-y-4">
@@ -73,7 +66,7 @@ export function VoteRecordsPage() {
               variant="secondary"
               size="md"
               className="mt-3"
-              onClick={refetchAll}
+              onClick={votes.refetch}
             >
               {copy.gov.myVotes.retry}
             </Button>

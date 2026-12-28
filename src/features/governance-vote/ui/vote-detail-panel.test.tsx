@@ -60,11 +60,12 @@ function renderPanel(
     readonly submitterId?: bigint | undefined;
     readonly quota?: VoteQuota;
     readonly proposal?: Partial<ProposalDetail>;
+    readonly writeError?: string;
   } = {},
 ): { readonly write: VoteWrite } {
   const write: VoteWrite = {
     stage: 'idle',
-    error: null,
+    error: options.writeError ?? null,
     watch: IDLE_WATCH,
     receipt: null,
     submit: vi.fn(),
@@ -90,6 +91,12 @@ function renderPanel(
 }
 
 describe('VoteDetailPanel executor modes', () => {
+  it('跨轮回滚后即使新一轮未推举该提案，也能看到刷新提示', () => {
+    renderPanel(0, { submitterId: 0n, writeError: copy.gov.vote.revert });
+    expect(screen.queryByTestId('gov-vote-detail-submit')).toBeNull();
+    expect(screen.getByTestId('gov-vote-detail-error-text')).toHaveTextContent('刷新后重试');
+  });
+
   it('shows the existing retry card when the proposal body read is paused', () => {
     const retry = vi.fn();
     render(

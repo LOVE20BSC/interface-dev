@@ -84,6 +84,7 @@ function renderPanel(
       readonly symbol?: string;
     }[];
     readonly tokenPicker?: ExecutorPayloadTokenPicker;
+    readonly context?: SubmitContext;
   } = {},
 ): { readonly write: SubmitWrite } {
   render(
@@ -93,7 +94,7 @@ function renderPanel(
         symbol="LOVE20"
         tokenAddress={TOKEN}
         memberId={1n}
-        context={CONTEXT}
+        context={options.context ?? CONTEXT}
         submittedTitle={undefined}
         write={w}
         onRefetch={() => {}}
@@ -115,6 +116,17 @@ function fillRequired(): void {
 }
 
 describe('SubmitPanel proposal executor copy', () => {
+  it('回执失败后即使新一轮已经推举过，仍能看到刷新提示', () => {
+    renderPanel(
+      { ...write(), error: copy.gov.submit.revert },
+      {
+        context: { ...CONTEXT, submittedProposalThisRound: 42n },
+      },
+    );
+    expect(screen.queryByTestId('gov-submit-form')).toBeNull();
+    expect(screen.getByTestId('gov-submit-error')).toHaveTextContent('刷新后重试');
+  });
+
   it('显示授权铸造地址，并说明接收方在铸造时另行指定', () => {
     renderPanel();
 

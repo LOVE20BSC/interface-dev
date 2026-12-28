@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { maxUint256 } from 'viem';
 import { useConfig } from 'wagmi';
 import { getBlockNumber, readContract, readContracts } from 'wagmi/actions';
@@ -44,6 +45,7 @@ export interface MyVotes {
 
 export interface MyVotesOptions {
   readonly memberId: bigint | undefined;
+  /** 只用于切轮时刷新，历史索引本身不依赖阶段时钟。 */
   readonly currentPhase: bigint | undefined;
   readonly pageSize?: number;
 }
@@ -55,8 +57,7 @@ export function useMyVotes(tokenAddress: HexAddress | undefined, options: MyVote
   const { memberId, currentPhase, pageSize = MY_VOTES_ROUNDS_PER_PAGE } = options;
   const configured =
     voteAddress !== undefined && submitAddress !== undefined && tokenAddress !== undefined;
-  const enabled =
-    configured && memberId !== undefined && currentPhase !== undefined && currentPhase >= 1n;
+  const enabled = configured && memberId !== undefined;
   const chainId = NETWORK.chainId;
 
   const history = useInfiniteQuery({
@@ -67,14 +68,13 @@ export function useMyVotes(tokenAddress: HexAddress | undefined, options: MyVote
       submitAddress,
       tokenAddress,
       memberId?.toString(),
-      currentPhase?.toString(),
       pageSize,
     ],
     enabled,
     staleTime: 0,
     initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
-      if (!enabled) throw new Error('Vote history requires a token, round and member');
+      if (!enabled) throw new Error('Vote history requires a token and member');
       // 倒序分页时新的一票会改变后续页的偏移量。第一屏和后续页共用一个区块，刷新时重取。
       const blockNumber =
         pageParam.blockNumber ?? (await getBlockNumber(config, { chainId, cacheTime: 0 }));
@@ -155,24 +155,34 @@ export function useMyVotes(tokenAddress: HexAddress | undefined, options: MyVote
     getNextPageParam: (page) => page.nextPage,
   });
 
+  // 时钟短暂读不到时记住上次轮次。等翻页完成再刷新，避免取消正在加载的下一页。
+  const lastPhase = useRef(currentPhase);
+  const { isFetching, refetch } = history;
+  useEffect(() => {
+    if (currentPhase === undefined || isFetching) return;
+    const previous = lastPhase.current;
+    lastPhase.current = currentPhase;
+    if (enabled && previous !== undefined && previous !== currentPhase) void refetch();
+  }, [currentPhase, enabled, isFetching, refetch]);
+
   const status: MyVotesStatus = !configured
     ? 'unconfigured'
-    : memberId === undefined || currentPhase === undefined || (enabled && history.isPending)
-      ? 'loading'
-      : history.isError
-        ? 'error'
+    : history.isError || (history.isPaused && history.data === undefined)
+      ? 'error'
+      : history.isPending
+        ? 'loading'
         : 'ready';
 
   return {
     status,
     rounds: history.data?.pages.flatMap((page) => page.rounds) ?? [],
-    isLoadingMore: history.hasNextPage && history.isFetching,
+    isLoadingMore: history.hasNextPage && isFetching,
     hasMore: history.hasNextPage,
     loadMore: () => {
-      if (enabled && history.hasNextPage && !history.isFetching) void history.fetchNextPage();
+      if (enabled && history.hasNextPage && !isFetching) void history.fetchNextPage();
     },
     refetch: () => {
-      if (enabled) void history.refetch();
+      if (enabled) void refetch();
     },
   };
 }

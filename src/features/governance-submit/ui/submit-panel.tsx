@@ -624,11 +624,6 @@ export function SubmitPanel({
               {localError}
             </p>
           ) : null}
-          {write.error !== null ? (
-            <p role="alert" data-testid="gov-submit-error" className="text-sm text-danger-strong">
-              {write.error}
-            </p>
-          ) : null}
 
           <div className="space-y-2">
             <Button
@@ -655,6 +650,11 @@ export function SubmitPanel({
         </>
       )}
 
+      {write.error !== null ? (
+        <p role="alert" data-testid="gov-submit-error" className="text-sm text-danger-strong">
+          {write.error}
+        </p>
+      ) : null}
       <TxStuckHint watch={write.watch} />
 
       <Sheet

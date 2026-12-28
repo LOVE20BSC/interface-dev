@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useMyVotes } from './use-my-votes';
+import { useMyVotes, type MyVotesOptions } from './use-my-votes';
 
 const { getBlockNumber, readContract, readContracts } = vi.hoisted(() => ({
   getBlockNumber: vi.fn(),
@@ -18,19 +18,15 @@ const TITLE = { head: { id: 11n }, body: { title: '提案十一' } };
 
 function renderMyVotes(
   pageSize = 10,
-  initialProps: { memberId: bigint | undefined } = { memberId: MEMBER },
+  initialProps: MyVotesOptions = { memberId: MEMBER, currentPhase: 100n },
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return renderHook(
-    ({ memberId }: typeof initialProps) =>
-      useMyVotes(TOKEN, { memberId, currentPhase: 100n, pageSize }),
-    {
-      initialProps,
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    },
-  );
+  return renderHook((options: MyVotesOptions) => useMyVotes(TOKEN, { ...options, pageSize }), {
+    initialProps,
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 beforeEach(() => {
@@ -40,6 +36,31 @@ beforeEach(() => {
 });
 
 describe('useMyVotes — 成员参与轮次', () => {
+  it('当前轮次读不到时仍能独立读取历史，时钟恢复后保留结果', async () => {
+    readContract.mockResolvedValueOnce([[3n], 1n]).mockResolvedValueOnce([TITLE]);
+    readContracts.mockResolvedValueOnce([[[11n], [20n], 1n]]).mockResolvedValueOnce([30n]);
+    const { result, rerender } = renderMyVotes(10, { memberId: MEMBER, currentPhase: undefined });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.rounds[0]?.round).toBe(3n);
+    rerender({ memberId: MEMBER, currentPhase: 100n });
+    expect(result.current.rounds[0]?.round).toBe(3n);
+    expect(getBlockNumber).toHaveBeenCalledTimes(1);
+  });
+
+  it('首次读取暂停时显示错误，恢复联网后继续读取', async () => {
+    readContract.mockResolvedValueOnce([[], 0n]);
+    onlineManager.setOnline(false);
+    try {
+      const { result } = renderMyVotes();
+      expect(result.current.status).toBe('error');
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(result.current.rounds).toEqual([]);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   it('跳过空轮，按轮次区分同一提案的票数，标题只读一次', async () => {
     readContract.mockResolvedValueOnce([[80n, 3n], 2n]).mockResolvedValueOnce([TITLE]);
     readContracts
@@ -107,25 +128,32 @@ describe('useMyVotes — 成员参与轮次', () => {
       expect(request).toMatchObject({ blockNumber: 123n, allowFailure: false });
     }
     readContract.mockResolvedValueOnce([[], 0n]);
-    rerender({ memberId: 8n });
+    rerender({ memberId: 8n, currentPhase: 100n });
     expect(result.current.rounds).toEqual([]);
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.rounds).toEqual([]);
     expect(readContracts).toHaveBeenCalledTimes(4);
   });
 
-  it('刷新时用新区块重读已展开的两页，新投票插入后仍按正确的轮次排列', async () => {
+  it.each(['手动刷新', '自动切轮'])('%s时用同一个新区块重读已展开的两页', async (trigger) => {
     getBlockNumber.mockResolvedValueOnce(123n).mockResolvedValueOnce(456n);
     for (const round of [80n, 3n, 100n, 80n]) {
       readContract.mockResolvedValueOnce([[round], 3n]).mockResolvedValueOnce([TITLE]);
       readContracts.mockResolvedValueOnce([[[11n], [round], 1n]]).mockResolvedValueOnce([200n]);
     }
-    const { result } = renderMyVotes(1);
+    const { result, rerender } = renderMyVotes(1);
     await waitFor(() => expect(result.current.hasMore).toBe(true));
     act(() => result.current.loadMore());
     await waitFor(() => expect(result.current.rounds.map((item) => item.round)).toEqual([80n, 3n]));
 
-    act(() => result.current.refetch());
+    if (trigger === '手动刷新') {
+      act(() => result.current.refetch());
+    } else {
+      rerender({ memberId: MEMBER, currentPhase: undefined });
+      expect(result.current.rounds.map((item) => item.round)).toEqual([80n, 3n]);
+      rerender({ memberId: MEMBER, currentPhase: 101n });
+      expect(result.current.rounds.map((item) => item.round)).toEqual([80n, 3n]);
+    }
     await waitFor(() =>
       expect(result.current.rounds.map((item) => item.round)).toEqual([100n, 80n]),
     );
@@ -162,15 +190,15 @@ describe('useMyVotes — 成员参与轮次', () => {
   });
 
   it('未取得身份时手动重试也不会请求链上记录', () => {
-    const { result } = renderMyVotes(10, { memberId: undefined });
+    const { result } = renderMyVotes(10, { memberId: undefined, currentPhase: 100n });
     act(() => result.current.refetch());
     expect(result.current.status).toBe('loading');
     expect(getBlockNumber).not.toHaveBeenCalled();
   });
 
-  it('轮次索引失败时显示错误，重试读到空索引后停止读取', async () => {
+  it('时钟不可用时轮次索引失败仍能重试，读到空索引后停止读取', async () => {
     readContract.mockRejectedValueOnce(new Error('rpc')).mockResolvedValueOnce([[], 0n]);
-    const { result } = renderMyVotes();
+    const { result } = renderMyVotes(10, { memberId: MEMBER, currentPhase: undefined });
     await waitFor(() => expect(result.current.status).toBe('error'));
     act(() => result.current.refetch());
     await waitFor(() => expect(result.current.status).toBe('ready'));

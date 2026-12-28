@@ -2822,38 +2822,99 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     }
   });
 
+  test('用例 G19 · 旧轮投票在新轮出块，表单关闭后仍提示刷新', async ({ page }) => {
+    const snapshot = await snapshotChain();
+    try {
+      await mineToNextPhase();
+      const signedRound = await readPhase();
+      const id = await seedProposal(signedRound, ACCOUNT, BigInt(MEMBER_ID), '跨轮投票');
+      expect(await readVoteByMember(signedRound)).toBe(0n);
+      await openPage(page, `/vote/${id}`);
+      await page.getByTestId('gov-vote-detail-amount').fill('1');
+      const button = page.getByTestId('gov-vote-detail-submit');
+      await expect(button).toBeEnabled();
+
+      // 停在本轮最后一个区块。钱包返回哈希后再挖出下一轮的第一个区块。
+      await suspendMining();
+      try {
+        const next = await readPhaseInfo(signedRound + 1n);
+        const height = await client.getBlockNumber({ cacheTime: 0 });
+        const blocks = next.startBlock - height - 1n;
+        if (blocks > 0n) await anvilRpc('anvil_mine', [`0x${blocks.toString(16)}`]);
+        expect(await readPhase()).toBe(signedRound);
+        await button.click();
+        await expect(button).toHaveText('已提交，等待上链');
+        await anvilRpc('anvil_mine', ['0x1']);
+        expect(await readPhase()).toBe(signedRound + 1n);
+      } finally {
+        await restoreMining();
+      }
+
+      await expect(page.getByTestId('gov-vote-detail-not-submitted')).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(button).toHaveCount(0);
+      await expect(page.getByTestId('gov-vote-detail-error-text')).toHaveText(
+        '投票没有成功，票数没有变化。如果治理轮次已切换，请刷新后重试。',
+      );
+      expect(await readVoteByMember(signedRound)).toBe(0n);
+      expect(await readVoteByMember(signedRound + 1n)).toBe(0n);
+    } finally {
+      await revertChain(snapshot);
+    }
+  });
+
   test('用例 G6 · 治理核心：/vote/records 跨过十个空轮仍能看到投票记录', async ({ page }) => {
     const { phaseBlocks } = await readPhaseInfo(await readPhase());
     await mine(phaseBlocks * 11n);
     expect(await readPhase()).toBeGreaterThan(round + 10n);
-    await openPage(page, '/vote/records');
-    await expect(page.getByTestId('gov-vote-records-title')).toHaveText('我的投票记录', {
-      timeout: 30_000,
-    });
-    await expect(page.getByTestId('gov-vote-records-go-vote')).toHaveText('去投票 >>');
-    await expect(page.getByTestId('gov-vote-records-body')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('gov-vote-records-error')).toHaveCount(0);
-    await expect(page.getByTestId('gov-vote-records-load-more')).toHaveCount(0);
-
-    // 投票那一轮的记录：轮次行 + 编号标题 + 我的投票 + 占该提案票数。
-    await expect(page.getByTestId(`gov-vote-records-round-line-${round.toString()}`)).toHaveText(
-      `治理第 ${grouped(round)} 轮`,
+    const restoreHistory = await failReadsWithSelector(
+      page,
+      toFunctionSelector('votedRoundsByMemberId(address,uint256,uint256,uint256,bool)'),
     );
-    await expect(
-      page.getByTestId(`gov-vote-records-entry-${round.toString()}-${proposalId.toString()}`),
-    ).toContainText(`#${proposalId.toString()} ${TITLE}`);
-    await expect(
-      page.getByTestId(`gov-vote-records-mine-${round.toString()}-${proposalId.toString()}`),
-    ).toHaveText(`我的投票 ${expectedAmount(VOTE_AMOUNT)} 票`);
-    const proposalVotes = (await client.readContract({
-      address: deployment.addresses.vote,
-      abi: VOTE_ABI,
-      functionName: 'voteAmountByProposalId',
-      args: [deployment.addresses.tokenAddress, round, proposalId],
-    })) as bigint;
-    await expect(
-      page.getByTestId(`gov-vote-records-share-${round.toString()}-${proposalId.toString()}`),
-    ).toHaveText(`占该提案票数 ${expectedSharePercent(VOTE_AMOUNT, proposalVotes)}%`);
+    await openPage(page, '/vote/records');
+    const error = page.getByTestId('gov-vote-records-error');
+    await expect(error).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('gov-vote-records-empty')).toHaveCount(0);
+    await restoreHistory();
+    await error.getByRole('button', { name: '重试' }).click();
+    await expect(page.getByTestId('gov-vote-records-body')).toBeVisible({ timeout: 30_000 });
+
+    // 重新进入页面，排除之前加载成功的缓存。当前轮次不可用时仍可查看完整记录。
+    const restorePhase = await failReadsWithSelector(page, toFunctionSelector('currentPhase()'));
+    try {
+      await page.reload();
+      await connect(page);
+      await expect(page.getByTestId('gov-vote-records-title')).toHaveText('我的投票记录', {
+        timeout: 30_000,
+      });
+      await expect(page.getByTestId('gov-vote-records-go-vote')).toHaveText('去投票 >>');
+      await expect(page.getByTestId('gov-vote-records-body')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('gov-vote-records-error')).toHaveCount(0);
+      await expect(page.getByTestId('gov-vote-records-load-more')).toHaveCount(0);
+
+      // 投票那一轮的记录：轮次行 + 编号标题 + 我的投票 + 占该提案票数。
+      await expect(page.getByTestId(`gov-vote-records-round-line-${round.toString()}`)).toHaveText(
+        `治理第 ${grouped(round)} 轮`,
+      );
+      await expect(
+        page.getByTestId(`gov-vote-records-entry-${round.toString()}-${proposalId.toString()}`),
+      ).toContainText(`#${proposalId.toString()} ${TITLE}`);
+      await expect(
+        page.getByTestId(`gov-vote-records-mine-${round.toString()}-${proposalId.toString()}`),
+      ).toHaveText(`我的投票 ${expectedAmount(VOTE_AMOUNT)} 票`);
+      const proposalVotes = (await client.readContract({
+        address: deployment.addresses.vote,
+        abi: VOTE_ABI,
+        functionName: 'voteAmountByProposalId',
+        args: [deployment.addresses.tokenAddress, round, proposalId],
+      })) as bigint;
+      await expect(
+        page.getByTestId(`gov-vote-records-share-${round.toString()}-${proposalId.toString()}`),
+      ).toHaveText(`占该提案票数 ${expectedSharePercent(VOTE_AMOUNT, proposalVotes)}%`);
+    } finally {
+      await restorePhase();
+    }
 
     await captureState(
       page,

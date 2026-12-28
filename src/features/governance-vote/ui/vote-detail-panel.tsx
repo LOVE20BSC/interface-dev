@@ -343,13 +343,9 @@ export function VoteDetailPanel({
               </div>
             )
           ) : null}
-          {(localError ?? write.error !== null) ? (
-            <p
-              role="alert"
-              data-testid="gov-vote-detail-error-text"
-              className="mt-2 text-sm text-danger-strong"
-            >
-              {localError ?? write.error}
+          {localError !== null ? (
+            <p role="alert" className="mt-2 text-sm text-danger-strong">
+              {localError}
             </p>
           ) : null}
           <Button
@@ -372,6 +368,15 @@ export function VoteDetailPanel({
         </Card>
       )}
 
+      {write.error !== null && localError === null ? (
+        <p
+          role="alert"
+          data-testid="gov-vote-detail-error-text"
+          className="text-sm text-danger-strong"
+        >
+          {write.error}
+        </p>
+      ) : null}
       <TxStuckHint watch={write.watch} />
 
       {/* 1~3. 提案信息：编号 + 标题 + 内容 / 执行地址 + 创建人 + 本轮推举人 / 得票 + 两个占比 */}
