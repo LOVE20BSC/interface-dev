@@ -78,7 +78,7 @@ function renderPanel(
         tokenAddress={TOKEN_ADDRESS}
         memberId={7n}
         symbol="LOVE20"
-        roundLabel={copy.gov.vote.roundHint('3')}
+        expectedRound={3n}
         detail={{ ...detail(executorMode, submitterId), ...options.proposal }}
         quota={options.quota ?? QUOTA}
         write={write}
@@ -99,7 +99,7 @@ describe('VoteDetailPanel executor modes', () => {
           tokenAddress={TOKEN_ADDRESS}
           memberId={7n}
           symbol="LOVE20"
-          roundLabel={copy.gov.vote.roundHint('3')}
+          expectedRound={3n}
           detail={{ ...detail(0), status: 'paused' }}
           quota={QUOTA}
           write={{
@@ -181,7 +181,7 @@ describe('VoteDetailPanel executor modes', () => {
     fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
 
     expect(write.submit).toHaveBeenCalledWith(
-      expect.objectContaining({ proposalIds: [42n], voteData: '0xAB' }),
+      expect.objectContaining({ expectedRound: 3n, proposalIds: [42n], voteData: '0xAB' }),
     );
   });
 
@@ -192,7 +192,7 @@ describe('VoteDetailPanel executor modes', () => {
     fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
 
     const input = vi.mocked(write.submit).mock.calls[0]?.[0];
-    expect(input).toBeDefined();
+    expect(input?.expectedRound).toBe(3n);
     expect(input !== undefined && 'voteData' in input).toBe(false);
   });
 
@@ -220,7 +220,7 @@ describe('VoteDetailPanel executor modes', () => {
           tokenAddress={TOKEN_ADDRESS}
           memberId={7n}
           symbol="LOVE20"
-          roundLabel={copy.gov.vote.roundHint('3')}
+          expectedRound={3n}
           detail={{
             ...detail(1, undefined),
             total: undefined,
@@ -269,7 +269,7 @@ describe('VoteDetailPanel 执行器插件的投票附件能力（ADR-0016）', (
     fireEvent.change(screen.getByTestId('gov-vote-detail-amount'), { target: { value: '5' } });
     fireEvent.click(screen.getByTestId('gov-vote-detail-submit'));
     expect(write.submit).toHaveBeenCalledWith(
-      expect.objectContaining({ voteAmounts: [5n * 10n ** 18n] }),
+      expect.objectContaining({ expectedRound: 3n, voteAmounts: [5n * 10n ** 18n] }),
     );
     const input = vi.mocked(write.submit).mock.calls[0]?.[0];
     expect(input !== undefined && 'voteData' in input).toBe(false);
@@ -304,6 +304,7 @@ describe('VoteDetailPanel 执行器插件的投票附件能力（ADR-0016）', (
 
     expect(write.submit).toHaveBeenCalledWith(
       expect.objectContaining({
+        expectedRound: 3n,
         voteData: encodeAbiParameters([{ type: 'uint256' }], [9n]),
       }),
     );

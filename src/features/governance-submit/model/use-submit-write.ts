@@ -23,6 +23,8 @@ export interface SubmitInput {
   readonly body: ProposalBodyInput;
   /** 首次推举的载荷：回调提案由用户填，不回调固定 `0x`。 */
   readonly submitData: HexData;
+  /** 构造交易时读取的治理轮次，合约会拒绝跨轮延迟交易。 */
+  readonly expectedRound: bigint;
 }
 
 /**

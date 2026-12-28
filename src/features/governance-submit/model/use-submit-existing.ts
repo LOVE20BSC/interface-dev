@@ -9,7 +9,7 @@ import { useSubmitExistingAdapter } from './submit-existing-adapter';
 /**
  * 「推举历史提案」的写链状态机（owner 2026-11-22）。
  *
- * 与新建提案分开：合约调用是 `Submit.submit(token, memberId, proposalId, submitData)`，
+ * 与新建提案分开：合约调用是 `Submit.submit(token, memberId, proposalId, submitData, expectedRound)`，
  * 没有 `ProposalCreated`（提案不是新建的），回执事实来自 `ProposalSubmitted` 事件
  * （轮次 + 提案编号 + 推举人）。
  *
@@ -24,6 +24,7 @@ export interface SubmitExistingInput {
   readonly proposalId: bigint;
   /** 推举载荷：回调提案由用户填，不回调固定 `0x`。 */
   readonly submitData: HexData;
+  readonly expectedRound: bigint;
 }
 
 export interface SubmitExistingReceipt {

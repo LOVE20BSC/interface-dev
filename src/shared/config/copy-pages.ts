@@ -1869,7 +1869,8 @@ export const copy = {
       totalShares: '流动性质押总份额',
       totalLp: '记在质押合约里的流动性凭证',
       withdrawableLp: '可撤出的流动性凭证',
-      feeLp: '已结算的手续费凭证',
+      feeLp: '待结算的流动性凭证',
+      feeRatio: '每次结算占全池流动性凭证的比例',
       liquidityPrincipal: '累计存入的社区代币本金',
       tokenAmount: (symbol: string) => `社区预计可取回 ${symbol}`,
       parentAmount: (symbol: string) => `社区预计可取回 ${symbol}`,
@@ -1879,7 +1880,7 @@ export const copy = {
       myTokenAmount: (symbol: string) => `我的预计可取回 ${symbol}`,
       myParentAmount: (symbol: string) => `我的预计可取回 ${symbol}`,
       goStake: '去质押流动性',
-      feeNote: '手续费结算是流动性凭证口径：结算后用于回购并销毁社区代币。',
+      feeNote: '任何人都可以发起结算，每个社区每轮最多结算一次。结算时回购并销毁社区代币。',
       empty: '这个社区还没有流动性质押。',
     },
     /**

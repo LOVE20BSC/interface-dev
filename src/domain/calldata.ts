@@ -2,8 +2,8 @@
  * 回调载荷（calldata）的纯口径：把用户粘贴的十六进制文本收敛成合约能收的 `bytes`。
  *
  * 合约侧的口径：
- * - `Submit.submitNewProposal(..., bytes creationData, bytes submitData)`；
- * - `Vote.vote(..., bytes[] voteData)`，长度要么是 0（不传），要么与提案数组等长。
+ * - `Submit.submitNewProposal(..., ProposalBody proposalBody, bytes submitData, uint256 expectedRound)`；
+ * - `Vote.vote(..., bytes[] voteData, uint256 expectedRound)`，长度要么是 0（不传），要么与提案数组等长。
  *
  * 这里只做「字符串 → 字节串」的判定，不碰 ABI 编码、不碰 React / viem：
  * 具体某个执行器要什么字段，由 `executor-payload.ts` 的适配器负责。

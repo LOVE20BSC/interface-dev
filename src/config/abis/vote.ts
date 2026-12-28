@@ -261,6 +261,11 @@ export const voteAbi = [
         type: 'bytes[]',
         internalType: 'bytes[]',
       },
+      {
+        name: 'expectedRound',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
     ],
     outputs: [],
     stateMutability: 'nonpayable',
@@ -599,6 +604,50 @@ export const voteAbi = [
   },
   {
     type: 'function',
+    name: 'votedRoundsByMemberId',
+    inputs: [
+      {
+        name: 'tokenAddress',
+        type: 'address',
+        internalType: 'address',
+      },
+      {
+        name: 'memberId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'offset',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'limit',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'reverse',
+        type: 'bool',
+        internalType: 'bool',
+      },
+    ],
+    outputs: [
+      {
+        name: 'rounds',
+        type: 'uint256[]',
+        internalType: 'uint256[]',
+      },
+      {
+        name: 'totalCount',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'voterBoost',
     inputs: [
       {
@@ -784,6 +833,38 @@ export const voteAbi = [
       },
       {
         name: 'voteAmountsLength',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'RoundNotCurrent',
+    inputs: [
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'current',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'SafeCastOverflowedUintDowncast',
+    inputs: [
+      {
+        name: 'bits',
+        type: 'uint8',
+        internalType: 'uint8',
+      },
+      {
+        name: 'value',
         type: 'uint256',
         internalType: 'uint256',
       },

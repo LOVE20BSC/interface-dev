@@ -18,6 +18,10 @@ describe.skipIf(!existsSync(SUBMIT_ABI_FILE))('治理合约线离线 ABI 预检'
       env: { ...process.env, ANVIL_EXPORT_DIR: EXPORT_DIR },
     });
     expect(output).toContain('[offline] encoded Submit.submitNewProposal');
+    expect(output).toContain('[offline] encoded Submit.submit\n');
+    expect(output).toContain('[offline] encoded Vote.vote');
+    expect(output).toContain('[offline] verified error Submit.RoundNotCurrent');
+    expect(output).toContain('[offline] verified error Vote.RoundNotCurrent');
     expect(output).toContain('[offline] encoded Mint.mintProposalReward');
     expect(output).toContain(
       '[offline] verified Submit.ProposalCreated(tokenAddress,proposalId,authorId,executor,executorMode,creationData,title,details)',

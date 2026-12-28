@@ -14,7 +14,7 @@ const SUBMIT_POLL_MS = 15_000;
  * - 推举权 = `memberGovPower >= ceil(totalGovPower * SUBMIT_MIN_RATIO / PRECISION)`
  *   且 `totalGovPower != 0`（`Submit.sol:76-99`）；`canSubmit` 就是这条规则的封装；
  * - 每个身份每轮**只能推举 1 个**（`MemberAlreadySubmitted`，`Submit.sol:329-341`），
- *   整轮上限 `SUBMIT_ROUND_LIMIT = 1000`（私有常量，读不到，界面不显示数字）。
+ *   整轮上限 `SUBMIT_ROUND_LIMIT = 200`（私有常量，读不到，界面不显示数字）。
  */
 
 export type SubmitContextStatus = 'unconfigured' | 'loading' | 'error' | 'ready';

@@ -32,6 +32,7 @@
 | 推举门槛 | `requiredGovPower = ceil(totalGovPower × SUBMIT_MIN_RATIO / PRECISION)`（`core/src/Submit.sol:83`） | `ceil(4472135954999579391818 × 5e15 / 1e18)` = **`22360679774997896960`**（页面 `22.3606`） |
 | 能否推举 | `totalGovPower ≠ 0 且 govPower(member1) ≥ requiredGovPower`（`core/src/Submit.sol:67,90`） | `4472135954999579391818 ≥ 22360679774997896960` → **可以** |
 | 正文上限 | `bytes(title) ≤ 256`、`bytes(details) ≤ 1024`（`Submit.sol`） | 一个中文字 = 3 字节；页面按 UTF-8 字节计数 |
+| 预期轮次 | `submitNewProposal`、`submit`、`vote` 的最后一项 `expectedRound` 等于构造交易时的治理轮次 | 第 2 轮的交易在第 3 轮执行时返回 `RoundNotCurrent(2, 3)` |
 | 每轮名额 | 每个身份每轮 1 个（`MemberAlreadySubmitted`，`Submit.sol:334-344`） | 第二次推举必 revert |
 
 ### §1.1b 回调创建载荷（已知执行器插件）
@@ -92,15 +93,16 @@
 | 累计检查 | `本轮已投 + 本次 ≤ 本次调用读取的 maxVoteAmount`，超出 revert `VoteLimitExceeded`（`core/src/Vote.sol:280-284`） | 用例投 100 票：`100e18 ≤ 4472135954999579391818` → 通过；投 `max+1` → revert |
 | 单提案票数 | 同一提案可累加（`Vote.sol:286-289`） | 投 100 → `voteAmountByProposalId = 100e18` |
 | 激励预留触发 | **本轮第一票**时 `Mint.reserveRoundReward`（`Vote.sol:302-305`） | 投完后 `Mint.govReward(round) > 0` |
-| 加速份额 | 首次投票记录 `Stake.boostPower`；本次种子无加速质押 → 0（`Vote.sol:262-275`） | `voterBoost = 0`、`totalVoterBoost = 0` |
+| 加速份额 | 一批投票在首次回调前读取一次 `Stake.boostPower`，同轮多批保留最高观测值。种子加速权为 0 | `voterBoost = 0`、`totalVoterBoost = 0` |
 
 ### §1.2b 治理首页「我的投票」卡
 
 | 量 | 公式（合约行号） | 期望 |
 | --- | --- | --- |
 | 本轮已投 | `voteAmountByMemberId(token, round, member1)` | 投票后 `100e18`（卡片显示 `100`）。投票页用 `maxVoteAmount − 本轮已投` 计算「还能投」，本例为 `4372135954999579391818`（`4,372.13`）。 |
-| 记录页 `/vote/records` | 同一组读数（`votedProposalIdsByMemberId` + `voteAmountByProposalId` + 标题），一页 10 轮 + 加载更多 | `治理第 R 轮`、`我的投票 100`、`占该提案票数 100%` |
-| 按轮记录 | `votedProposalIdsByMemberId(token, round, member1, 0, 50, false)` → (提案 id 列表, 我在每个提案的票数, 总数)（`Vote.sol:183-197`） | 投票那一轮返回 `[1]`、`[100e18]`、`1` |
+| 记录页 `/vote/records` | `votedRoundsByMemberId` 倒序取每页 10 个参与轮次，再读取明细、提案票数和标题。翻页沿用首屏区块 | `治理第 R 轮`、`我的投票 100`、`占该提案票数 100%` |
+| 成员参与轮次 | `votedRoundsByMemberId(token, memberId, 0, 1, true)` 读取最近一次参与的轮次和总数 | 第 2 轮投票，进入第 3 轮后返回 `[2]`、`1`。第 3 轮再次投票后，倒序从偏移 1 读取一条，返回 `[2]`、`2` |
+| 按轮记录 | `votedProposalIdsByMemberId(token, round, member1, 0, maxUint256, false)` → (提案 id 列表, 我在每个提案的票数, 总数)（`Vote.sol:203`） | 前端线返回 `[1]`、`[100e18]`、`1`。合约线用 `1000e18` 验证同一读法 |
 | 占该提案票数 | `myVoteSharePercent(我的票数, Vote.voteAmountByProposalId(round, 提案))` —— **分母是该提案的总票数**（owner 2026-11-21 更正；不是该轮总票数） | 本用例只有我投票 → `100e18 / 100e18` → `100%`；单测 `my-votes-share.test.ts` 用 100/400 证明分母不是轮总票数 |
 | 标题 | `Submit.proposalInfosByProposalIds(token, [ids])` 的 `body.title`（`ISubmit.sol:157-160`） | 与提案标题逐字相同 |
 
@@ -137,6 +139,8 @@
 > 运行：另起专用链后，把 `ANVIL_EXPORT_DIR` 指向该端口的 `export`，再执行 `node scripts/verify/gov-core-contract.mjs --rpc <该链 RPC>`。地址、ABI 和 `coreParams` 必须取自同一次 Anvil 导出。
 
 跑法：viem test client + `anvil_mine`；每组 `snapshot`/`revert`，跑完链状态逐 wei 回到跑前；先关 interval mining 再开 automine（顺序反了 anvil 会忽略 `setAutomine`），`finally` 恢复原值。
+
+用例组 A 在推进阶段前编码新建提案、推举历史提案和投票三笔调用，进入下一治理轮后用 `eth_call` 验证各自回滚的错误名、选择器和两项参数。隔离链 8661 使用 Core `aac934a`、Action `a2a649a` 和 Anvil 导出 `9a378f8`，合约线 **266/266 通过**。从第 2 轮切到第 3 轮时，三笔调用均返回 `0x1b1fc95c` 和参数 `(2, 3)`。身份 #1 此时的参与轮次为 `[2]`，总数为 1。在第 3 轮投票后，以倒序偏移量 1 读取一条，返回 `[2]`，总数为 2。
 
 用例组 C 在首币社区分四轮推举链群服务提案。前三轮选本社区，分别输入 `0/0`、`20.5/0`、`20.5/10`。第四轮选由子币社区发射的孙币，输入 `20.5/10`。逐轮核对 `ServiceActionCreated` 中的行动社区代币地址和比例数组，再从执行器读回四项创建参数。[合约线脚本](../../../scripts/verify/gov-core-contract.mjs)
 
@@ -180,7 +184,7 @@
 | G3 | `anvil_mine` 推一轮 → `/gov/rewards` 出现可铸造行 → 铸造（真实交易）→ 行变「已铸造」 | `1 轮可铸造` → `2,250,001` → `已铸造` / `0 轮可铸造` |
 | G4 | `/gov/proposal-rewards` 默认上一轮 → 池 / 总票数 / 门槛 / 行金额 / 达标说明 → `prev` 到空轮 → `next` 回 | `4,500,002` / `100` / `5` / `100 / 5` / `待结算` |
 | G5 | `/gov` 「我的投票」卡显示本轮已投、记录预览和完整记录入口 | 已投按当轮读回值校验，记录只预览两轮 |
-| G6 | `/vote/records` 独立记录页：标题 + 「去投票」+ 按轮分组（轮次行 / 编号标题 / 我的投票 / 占该提案票数） | `治理第 R 轮`、`#1 …`、`我的投票 100`、`占该提案票数 100%` |
+| G6 | `/vote/records` 在投票后推进 11 轮，首屏仍能看到投票记录。仅有一轮记录时隐藏「加载更多轮次」 | `治理第 R 轮`、`#1 …`、`我的投票 100`、`占该提案票数 100%` |
 | G7 | 本轮分给两个提案 100 与 50 票 → 承诺解锁期从 1 提到 2 → 给第二个提案再加 50 票 → 切轮并重新推举 | 上限翻倍，已投仍为 150 票，加票回执为 `本次合计投出 50 票`。切轮后旧轮共 200 票，新轮已投 `0 票`、还能投 `8,944.27 票`。留在原详情页时，表单在新一轮重新推举成功后恢复，分别显示创建人和当轮推举人 |
 | G8 | `/gov/proposal-rewards` 取消未达门槛的提案激励 | 两个提案分别得 100 票、1 票，门槛为 5.05 票。为后者确认取消后，页面收起取消入口，链上取消增量等于按 1 票分得的提案激励 |
 | G9 | 加速质押并投票，下一轮在 `/gov/rewards` 查看治理激励 | 投票激励和加速激励分别按各自的池与占比核对，加速激励大于零，页面有铸造入口 |
@@ -241,6 +245,7 @@ Running 4 tests using 1 worker
 | --- | --- | --- | --- | --- |
 | 推举门槛 | `22360679774997896960` | 同左（§1，ceil 定义式独立复算） | `22.3606`（`gov-submit-eligibility-threshold`） | ✅ |
 | 推举成功 | `proposalId = 旧 count + 1`、`isSubmitted = true` | 同左（§2，15 条） | 回执 `提案 #1「…」已经推举进本轮。`；`gov-submit-submitted` | ✅ |
+| 治理轮次切换 | 三个写入口核对交易轮次与当前轮次 | 旧轮调用均返回 `RoundNotCurrent(2, 3)` | G7 切轮后显示新轮次，待提案重新推举后恢复「投票」。G12 在新轮恢复「推举」 | ✅ |
 | 同轮再推举 | revert `MemberAlreadySubmitted` | `0xc3487d0d`，参数 `(token, round, 1)` | 不覆盖（页面只渲染一次表单；合约兜底） | ✅ |
 | 投票（前端线） | `voteAmountByProposalId = voteAmountByMemberId = totalVoteAmount = 100e18` | 前端线场景的链上读数与理论值相等 | 回执 `提案 #1：100 票` / `本次合计投出 100 票`；页面 `我已投 100 票`、`该提案本轮共 100 票` | ✅ |
 | 投票（合约线独立场景） | 该脚本独立使用 `1000e18` 输入并按同一公式核对三笔读数 | 三笔读数均等于 `1000e18` | 前端线不复用该场景 | ✅ |
@@ -257,7 +262,7 @@ Running 4 tests using 1 worker
 | 未达标提案取消 | `ceil` 门槛不足的份额 | 同左（`status=2`、`totalRewardCancelled` 增量、事件逐字相等；重复取消不 revert） | G8 覆盖从页面取消低票提案激励 | ✅ |
 | `cancelUnusedBoostReward` | `gov − gov/2` | 同左（§8） | 前端线不覆盖（页面没有入口） | ✅（合约线覆盖） |
 | 我的投票卡 · 本轮已投 | `voteAmountByMemberId` | 同左（§1.2b / §3 G5） | `100`（`gov-my-votes-used`，若当前轮已切换则为 `0`） | ✅ |
-| 记录（卡片预览两轮 / `/vote/records` 全量） | `votedProposalIdsByMemberId` + `voteAmountByProposalId`（分母=提案总票数） | 同左（§3 G5/G6） | 卡片 `查看全部投票记录 >>`。记录页 `治理第 R 轮`、`#1 …`、`我的投票 100`、`占该提案票数 100%` | ✅ |
+| 记录（卡片预览最近参与的两轮 / `/vote/records` 全量） | `votedRoundsByMemberId` + `votedProposalIdsByMemberId` + `voteAmountByProposalId`（分母=提案总票数） | 同左（§3 G5/G6） | 卡片 `查看全部投票记录 >>`。记录页 `治理第 R 轮`、`#1 …`、`我的投票 100`、`占该提案票数 100%` | ✅ |
 | 创建载荷长度（G16） | `abi.encode(address,uint256) = 64` 字节 | 同左：`LpExecutor.onProposalCreated` 按 64 字节解码 | `64 / 16,384 字节`（`gov-submit-creation-encoded-counter`） | ✅ |
 | 创建载荷内容（G16） | `abi.encode(pair, 1e18)` | 同左：`joinTokenAddress(token, id)` 读回 `pair` | 编码结果整串与 viem 独立编码相等（`gov-submit-creation-encoded`） | ✅ |
 | 链群行动创建载荷（G16） | `abi.encode(GroupActionCreationParams(...))`，单个动态 tuple；两条验证项时 768 字节 | 合约按结构体解码，正确编码已离线对拍 | G16 对拍 tuple 预览并检查 768 字节 | ✅ |

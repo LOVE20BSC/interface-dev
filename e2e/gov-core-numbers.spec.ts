@@ -257,7 +257,7 @@ const STAKE_ABI = parseAbi([
 const VOTE_ABI = parseAbi([
   'function voterBoost(address tokenAddress, uint256 round, uint256 memberId) view returns (uint256)',
   'function totalVoterBoost(address tokenAddress, uint256 round) view returns (uint256)',
-  'function vote(address tokenAddress, uint256 memberId, uint256[] proposalIds, uint256[] voteAmounts, bytes[] voteData)',
+  'function vote(address tokenAddress, uint256 memberId, uint256[] proposalIds, uint256[] voteAmounts, bytes[] voteData, uint256 expectedRound)',
   'function maxVoteAmount(address tokenAddress, uint256 memberId) view returns (uint256)',
   'function voteAmountByMemberId(address tokenAddress, uint256 round, uint256 memberId) view returns (uint256)',
   'function voteAmountByProposalId(address tokenAddress, uint256 round, uint256 proposalId) view returns (uint256)',
@@ -265,9 +265,9 @@ const VOTE_ABI = parseAbi([
 ]);
 const SUBMIT_ABI = parseAbi([
   'function isSubmitted(address tokenAddress, uint256 round, uint256 proposalId) view returns (bool)',
-  'function submit(address tokenAddress, uint256 memberId, uint256 proposalId, bytes submitData)',
+  'function submit(address tokenAddress, uint256 memberId, uint256 proposalId, bytes submitData, uint256 expectedRound)',
   'function proposalIds(address tokenAddress, uint256 offset, uint256 limit, bool reverse) view returns (uint256[] proposalIdList, uint256 totalCount)',
-  'function submitNewProposal(address tokenAddress, uint256 memberId, (string title, string details, address executor, uint8 executorMode, bytes creationData) proposalBody, bytes submitData) returns (uint256)',
+  'function submitNewProposal(address tokenAddress, uint256 memberId, (string title, string details, address executor, uint8 executorMode, bytes creationData) proposalBody, bytes submitData, uint256 expectedRound) returns (uint256)',
   'function canSubmit(address tokenAddress, uint256 memberId) view returns (bool)',
   'function MAX_TITLE_LENGTH() view returns (uint256)',
   'function MAX_CREATION_DATA_BYTES() view returns (uint256)',
@@ -799,6 +799,7 @@ async function seedProposal(
       creationData: '0x' as const,
     },
     '0x' as const,
+    round,
   ] as const;
   try {
     await client.simulateContract({
@@ -853,6 +854,7 @@ async function seedCallbackProposal(
       creationData,
     },
     '0x' as const,
+    round,
   ] as const;
   try {
     await client.simulateContract({
@@ -1677,7 +1679,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     await expect(page.getByTestId('gov-my-votes-remaining')).toHaveCount(0);
     await expect(page.getByTestId('gov-my-votes-round')).toHaveCount(0);
 
-    // 卡片只预览最近两轮：给「查看全部投票记录」入口；完整记录在独立页断言。
+    // 卡片只预览最近参与的两轮：给「查看全部投票记录」入口；完整记录在独立页断言。
     await expect(page.getByTestId('gov-my-votes-all-link')).toHaveText('查看全部投票记录 >>');
     await expect(page.getByTestId('gov-my-votes-error')).toHaveCount(0);
     // 还有票没投完 → 主按钮是「去投票」链接；投完了就是禁用的「本轮票已经投完」。
@@ -1702,12 +1704,6 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     );
   });
 
-  /**
-   * 用例 G6 · 独立页 `/vote/records`（旧库 `/vote/records` 的对应页，owner 2026-11-21 要求拆出来）。
-   *
-   * 断言：标题 +「去投票」入口 + 按轮记录（轮次行 / 编号 + 标题 / 我的投票 / 占该提案票数）
-   * + 空态与读失败分支存在性；期望值仍由链上读回派生。
-   */
   /**
    * 用例 G9 · 非零加速激励（走查覆盖缺口：`/gov/rewards` 的「加速激励」列只测过 0）。
    *
@@ -1767,7 +1763,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
         encodeFunctionData({
           abi: VOTE_ABI,
           functionName: 'vote',
-          args: [tokenAddress, BigInt(MEMBER_ID), [proposalId], [VOTE_AMOUNT], ['0x']],
+          args: [tokenAddress, BigInt(MEMBER_ID), [proposalId], [VOTE_AMOUNT], ['0x'], round],
         }),
       );
       expect(voteReceipt.status, '投票应当成功（夹具）').toBe('success');
@@ -1856,7 +1852,14 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
         encodeFunctionData({
           abi: VOTE_ABI,
           functionName: 'vote',
-          args: [tokenAddress, BigInt(MEMBER_ID), [p1, p2], [VOTE_AMOUNT, oneVote], ['0x', '0x']],
+          args: [
+            tokenAddress,
+            BigInt(MEMBER_ID),
+            [p1, p2],
+            [VOTE_AMOUNT, oneVote],
+            ['0x', '0x'],
+            round,
+          ],
         }),
       );
       expect(voteReceipt.status, '分票交易应当成功（夹具）').toBe('success');
@@ -1961,7 +1964,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
           encodeFunctionData({
             abi: VOTE_ABI,
             functionName: 'vote',
-            args: [tokenAddress, BigInt(MEMBER_ID), [proposalId], [amount], ['0x']],
+            args: [tokenAddress, BigInt(MEMBER_ID), [proposalId], [amount], ['0x'], round],
           }),
         );
         expect(receipt.status).toBe('success');
@@ -2052,7 +2055,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
         encodeFunctionData({
           abi: SUBMIT_ABI,
           functionName: 'submit',
-          args: [tokenAddress, BigInt(MEMBER_ID), p2, '0x'],
+          args: [tokenAddress, BigInt(MEMBER_ID), p2, '0x', round + 1n],
         }),
       );
       expect(submission.status).toBe('success');
@@ -2819,7 +2822,10 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     }
   });
 
-  test('用例 G6 · 治理核心：/vote/records 独立投票记录页（按轮分组）', async ({ page }) => {
+  test('用例 G6 · 治理核心：/vote/records 跨过十个空轮仍能看到投票记录', async ({ page }) => {
+    const { phaseBlocks } = await readPhaseInfo(await readPhase());
+    await mine(phaseBlocks * 11n);
+    expect(await readPhase()).toBeGreaterThan(round + 10n);
     await openPage(page, '/vote/records');
     await expect(page.getByTestId('gov-vote-records-title')).toHaveText('我的投票记录', {
       timeout: 30_000,
@@ -2827,6 +2833,7 @@ test.describe('治理域 core 前端线（推举 / 投票 / 治理激励 / 提�
     await expect(page.getByTestId('gov-vote-records-go-vote')).toHaveText('去投票 >>');
     await expect(page.getByTestId('gov-vote-records-body')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('gov-vote-records-error')).toHaveCount(0);
+    await expect(page.getByTestId('gov-vote-records-load-more')).toHaveCount(0);
 
     // 投票那一轮的记录：轮次行 + 编号标题 + 我的投票 + 占该提案票数。
     await expect(page.getByTestId(`gov-vote-records-round-line-${round.toString()}`)).toHaveText(

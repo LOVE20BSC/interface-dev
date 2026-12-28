@@ -18,7 +18,7 @@ import { StakeStatRow } from '@/features/governance-stake/ui/stake-controls';
 /**
  * 流动性质押数据（复刻 TKM `/stake/liquid`，只读）：社区流动性质押 + 我的明细 +
  * 「去质押」入口。旧版的「待分配手续费」两列在本协议里不存在（手续费按 LP 口径结算
- * 后回购销毁），改为展示手续费凭证与销毁量，并写明口径。
+ * 后回购销毁），改为展示待结算的流动性凭证与销毁量，并写明口径。
  */
 export function StakeLiquidPage() {
   const ctx = useGovContext();
@@ -54,7 +54,6 @@ function LiquidBody({ ctx, q }: { readonly ctx: GovContextValue; readonly q: str
 
       <Card data-testid="gov-liquid-mine">
         <CardTitle>{copy.gov.liquidPage.mineTitle}</CardTitle>
-        <p className="mt-1 text-[11px] leading-4 text-muted">{copy.gov.liquidPage.feeNote}</p>
         {hasStakePosition(ctx.member) ? (
           <div className="mt-3">
             <StakeStatRow

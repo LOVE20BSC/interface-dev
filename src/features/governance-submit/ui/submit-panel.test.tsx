@@ -137,6 +137,7 @@ describe('SubmitPanel 回调载荷', () => {
 
     expect(w.submit).toHaveBeenCalledWith(
       expect.objectContaining({
+        expectedRound: 1n,
         body: expect.objectContaining({ executorMode: 0, creationData: '0x' }),
         submitData: '0x',
       }),
@@ -162,6 +163,7 @@ describe('SubmitPanel 回调载荷', () => {
 
     expect(w.submit).toHaveBeenCalledWith(
       expect.objectContaining({
+        expectedRound: 1n,
         body: expect.objectContaining({ executorMode: 1, creationData: '0x1234' }),
         submitData: '0xAB',
       }),
@@ -282,7 +284,9 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
       target: { value: '1' },
     });
     fireEvent.click(screen.getByTestId('gov-submit-submit'));
-    expect(w.submit).toHaveBeenCalledWith(expect.objectContaining({ submitData: '0x' }));
+    expect(w.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedRound: 1n, submitData: '0x' }),
+    );
   });
 
   it('字段不合法：字段级报错 + 按钮禁用（原因写明没填完 / 没填对）', () => {
@@ -321,6 +325,7 @@ describe('SubmitPanel 已知执行器的结构化创建数据（ADR-0016）', ()
     fireEvent.click(screen.getByTestId('gov-submit-submit'));
     expect(w.submit).toHaveBeenCalledWith(
       expect.objectContaining({
+        expectedRound: 1n,
         body: expect.objectContaining({ executorMode: 1, creationData: ENCODED }),
       }),
     );
@@ -499,6 +504,7 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
     fireEvent.click(screen.getByTestId('gov-submit-submit'));
     expect(w.submit).toHaveBeenCalledWith(
       expect.objectContaining({
+        expectedRound: 1n,
         body: expect.objectContaining({ executorMode: 1, creationData: expected }),
       }),
     );
@@ -604,6 +610,7 @@ describe('SubmitPanel 其他已知执行器（插件化，ADR-0016）', () => {
     fireEvent.click(screen.getByTestId('gov-submit-submit'));
     expect(w.submit).toHaveBeenLastCalledWith(
       expect.objectContaining({
+        expectedRound: 1n,
         body: expect.objectContaining({ creationData: emptyExpected }),
       }),
     );

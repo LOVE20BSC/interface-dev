@@ -108,6 +108,7 @@ const EXPECTED = {
     communityShares: '4,472.13',
     communityTotalLp: '4,472.13',
     communityWithdrawableLp: '4,472.13',
+    communityFeeLp: '0',
     communityPrincipal: '200,000',
     communityBurned: '0',
     communityFeeRatio: '0.25%',
@@ -710,6 +711,11 @@ test.describe('治理域 前端线（理论线 §1 / §3）', () => {
     await expect(page.getByTestId('gov-community-principal')).toHaveText(
       EXPECTED.seed.communityPrincipal,
     );
+    const community = page.getByTestId('gov-community-panel');
+    await expect(community).toContainText('待结算的流动性凭证');
+    await expect(community).toContainText('每个社区每轮最多结算一次');
+    await expect(community).toContainText('每次结算占全池流动性凭证的比例');
+    await expect(page.getByTestId('gov-community-fee-lp')).toHaveText(EXPECTED.seed.communityFeeLp);
     await expect(page.getByTestId('gov-community-fee-ratio')).toHaveText(
       EXPECTED.seed.communityFeeRatio,
     );

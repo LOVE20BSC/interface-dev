@@ -55,21 +55,28 @@ export function SubmitHistoryPanel({
   onRefetch,
   onPageChange,
 }: SubmitHistoryPanelProps) {
+  const expectedRound = context.round?.number;
   const busy = write.stage !== 'idle' || write.receipt !== null;
   const submittedThisRoundId = context.submittedProposalThisRound;
   const alreadySubmitted = submittedThisRoundId !== undefined && submittedThisRoundId !== 0n;
-  const canSubmit = context.status === 'ready' && context.canSubmit === true && !alreadySubmitted;
+  const canSubmit =
+    expectedRound !== undefined &&
+    context.status === 'ready' &&
+    context.canSubmit === true &&
+    !alreadySubmitted;
   const canGoPrev = page > 1;
   const canGoNext = totalPages !== undefined && page < totalPages;
 
   /** 回调提案要填推举数据，所以先开抽屉；不回调的提案仍是一键推举。 */
   const [callbackTarget, setCallbackTarget] = useState<{
     readonly proposalId: bigint;
+    readonly expectedRound: bigint;
     readonly title: string;
   } | null>(null);
   const [payloadText, setPayloadText] = useState('');
   const payloadParsed = resolvePayload({ kind: 'raw', text: payloadText });
   const payloadInvalid = payloadParsed.kind === 'invalid';
+  const callbackOpen = callbackTarget !== null && callbackTarget.expectedRound === expectedRound;
 
   const closeCallbackSheet = (): void => {
     setCallbackTarget(null);
@@ -77,13 +84,14 @@ export function SubmitHistoryPanel({
   };
 
   const confirmCallbackSubmit = (): void => {
-    if (callbackTarget === null || payloadParsed.kind === 'invalid') return;
+    if (!callbackOpen || !canSubmit || busy || payloadParsed.kind === 'invalid') return;
     write.submit({
       submitAddress,
       tokenAddress,
       memberId,
       proposalId: callbackTarget.proposalId,
       submitData: payloadParsed.kind === 'empty' ? EMPTY_CALLDATA : payloadParsed.value,
+      expectedRound: callbackTarget.expectedRound,
     });
     closeCallbackSheet();
   };
@@ -210,6 +218,7 @@ export function SubmitHistoryPanel({
                       data-testid={`gov-submit-history-action-${id}`}
                       disabled={blocked}
                       onClick={() => {
+                        if (blocked || expectedRound === undefined) return;
                         // 已知执行器的推举回调不读数据（`ExecutorBase.onProposalSubmitted` 是空实现），
                         // 直接一键推举、载荷固定 0x；只有不认识的执行器才需要手填推举数据。
                         const known = findProposalExecutor(proposal.executor);
@@ -218,6 +227,7 @@ export function SubmitHistoryPanel({
                         if (executorMode === 'callback' && needsSubmitData) {
                           setCallbackTarget({
                             proposalId: proposal.proposalId,
+                            expectedRound,
                             title: proposal.title,
                           });
                           setPayloadText('');
@@ -229,6 +239,7 @@ export function SubmitHistoryPanel({
                           memberId,
                           proposalId: proposal.proposalId,
                           submitData: EMPTY_CALLDATA,
+                          expectedRound,
                         });
                       }}
                     >
@@ -290,7 +301,7 @@ export function SubmitHistoryPanel({
       <TxStuckHint watch={write.watch} />
 
       <Sheet
-        open={callbackTarget !== null}
+        open={callbackOpen}
         onOpenChange={(open) => {
           if (!open) closeCallbackSheet();
         }}
@@ -322,7 +333,7 @@ export function SubmitHistoryPanel({
             size="md"
             className="w-full"
             data-testid="gov-submit-history-callback-confirm"
-            disabled={busy || payloadInvalid}
+            disabled={!canSubmit || busy || payloadInvalid}
             onClick={confirmCallbackSubmit}
           >
             {copy.gov.submit.historyCallbackConfirm}

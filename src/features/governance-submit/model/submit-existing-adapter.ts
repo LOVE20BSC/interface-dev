@@ -7,8 +7,8 @@ import type { SubmitExistingInput, SubmitExistingReceipt } from './use-submit-ex
 /**
  * 治理域「推举历史提案」的写链 adapter：`persist:'none'`、`approve:'none'`。
  *
- * 合约调用是 `Submit.submit(token, memberId, proposalId, submitData)`（不新建提案，
- * 所以回执事实来自 `ProposalSubmitted`）；这里的 `send` 逐参保留迁移前的调用。
+ * 合约调用是 `Submit.submit(token, memberId, proposalId, submitData, expectedRound)`（不新建提案，
+ * 所以回执事实来自 `ProposalSubmitted`）；轮次取自推举时的资格快照。
  */
 export interface SubmitExistingAdapterOptions {
   /** 上链失败 / 回滚时的中文提示（沿用 hook 入参给的 copy，不新增文案）。 */
@@ -29,7 +29,13 @@ export function useSubmitExistingAdapter(
         address: intent.submitAddress,
         abi: submitAbi,
         functionName: 'submit',
-        args: [intent.tokenAddress, intent.memberId, intent.proposalId, intent.submitData],
+        args: [
+          intent.tokenAddress,
+          intent.memberId,
+          intent.proposalId,
+          intent.submitData,
+          intent.expectedRound,
+        ],
         ...(nonce !== undefined ? { nonce } : {}),
       }),
     parseReceipt: (_step, receipt) => options.parse(receipt),

@@ -8,7 +8,7 @@ import type { VoteInput } from './use-vote-write';
  * 治理域「投票」的写链 adapter：`persist:'none'`、`approve:'none'`。
  *
  * 回执里的数字只认链上事实（`VoteCast` 事件），解析仍走 `lib/vote-receipt` 的
- * `parseVoteReceipt`；`send` 逐参保留迁移前的 `Vote.vote(...)` 调用与 nonce 透传。
+ * `parseVoteReceipt`；`send` 将页面展示的轮次随投票参数和 nonce 一并传入。
  *
  * `voteData` 的契约（`Vote.sol:86-98`）：要么空数组，要么与提案数组等长。当前详情页
  * 一次只投一个提案，所以「填了就给 `[data]`，没填就给 `[]`」正好满足。
@@ -37,6 +37,7 @@ export function useVoteWriteAdapter(
           intent.proposalIds,
           intent.voteAmounts,
           intent.voteData === undefined ? [] : [intent.voteData],
+          intent.expectedRound,
         ],
         ...(nonce !== undefined ? { nonce } : {}),
       }),

@@ -548,6 +548,11 @@ export const submitAbi = [
         type: 'bytes',
         internalType: 'bytes',
       },
+      {
+        name: 'expectedRound',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
     ],
     outputs: [],
     stateMutability: 'nonpayable',
@@ -719,6 +724,11 @@ export const submitAbi = [
         name: 'submitData',
         type: 'bytes',
         internalType: 'bytes',
+      },
+      {
+        name: 'expectedRound',
+        type: 'uint256',
+        internalType: 'uint256',
       },
     ],
     outputs: [
@@ -978,6 +988,22 @@ export const submitAbi = [
       },
       {
         name: 'proposalId',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+    ],
+  },
+  {
+    type: 'error',
+    name: 'RoundNotCurrent',
+    inputs: [
+      {
+        name: 'round',
+        type: 'uint256',
+        internalType: 'uint256',
+      },
+      {
+        name: 'current',
         type: 'uint256',
         internalType: 'uint256',
       },

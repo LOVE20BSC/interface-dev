@@ -1,6 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
 import { copy } from '@/shared/config/copy-pages';
-import { formatCount } from '@/shared/lib/format';
 import { configuredAddress } from '@/config/networks';
 import { usePhaseClock } from '@/entities/phase/model/use-phase-clock';
 import { useCommunityToken } from '@/entities/community-token/model/use-community-token';
@@ -90,11 +89,7 @@ export function VoteDetailPage() {
             tokenAddress={token.address}
             memberId={access.memberId ?? 0n}
             symbol={symbol}
-            roundLabel={
-              round === undefined
-                ? copy.common.unknown
-                : copy.gov.vote.roundHint(formatCount(round))
-            }
+            expectedRound={round}
             detail={clock.status === 'error' ? { ...detail, status: 'error' } : detail}
             quota={quota}
             write={write}

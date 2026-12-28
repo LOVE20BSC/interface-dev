@@ -32,6 +32,7 @@ import {
   encodeFunctionData,
   http,
   isAddress,
+  maxUint256,
   publicActions,
   toFunctionSelector,
 } from 'viem';
@@ -562,15 +563,27 @@ const OFFLINE_EVENT_FIELDS = {
 
 const OFFLINE_ERROR_NAMES = {
   GroupServiceExecutor: ['ActionTokenNotLOVE20Token'],
-  Submit: ['MemberAlreadySubmitted', 'CallbackExecutorNotContract', 'ZeroExecutorAddress'],
-  Vote: ['VoteLimitExceeded'],
+  Submit: [
+    'RoundNotCurrent',
+    'MemberAlreadySubmitted',
+    'CallbackExecutorNotContract',
+    'ZeroExecutorAddress',
+  ],
+  Vote: ['RoundNotCurrent', 'VoteLimitExceeded'],
   Mint: ['MemberRewardAlreadyMinted', 'NotProposalExecutor', 'ZeroRecipientAddress'],
 };
 
 const OFFLINE_FUNCTION_NAMES = {
   Launch: ['addLaunchCount', 'launchToken', 'isLOVE20Token', 'parentToken', 'tokenAddressBySymbol'],
-  Submit: ['submitNewProposal', 'canSubmit', 'SUBMIT_MIN_RATIO'],
-  Vote: ['vote', 'maxVoteAmount', 'totalVoteAmount', 'totalVoterBoost'],
+  Submit: ['submitNewProposal', 'submit', 'canSubmit', 'SUBMIT_MIN_RATIO'],
+  Vote: [
+    'vote',
+    'votedRoundsByMemberId',
+    'votedProposalIdsByMemberId',
+    'maxVoteAmount',
+    'totalVoteAmount',
+    'totalVoterBoost',
+  ],
   Mint: ['mintGovReward', 'mintProposalReward', 'cancelProposalReward'],
   Stake: ['stakeLiquidity', 'govPower', 'totalGovPower'],
   GroupServiceExecutor: [
@@ -593,9 +606,10 @@ function validateOfflineAbi() {
     [
       'Submit',
       'submitNewProposal',
-      [CONTRACTS.token.address, MEMBER, proposalBody('offline'), '0x'],
+      [CONTRACTS.token.address, MEMBER, proposalBody('offline'), '0x', 1n],
     ],
-    ['Vote', 'vote', [CONTRACTS.token.address, MEMBER, [1n], [VOTE_AMOUNT], []]],
+    ['Submit', 'submit', [CONTRACTS.token.address, MEMBER, 1n, '0x', 1n]],
+    ['Vote', 'vote', [CONTRACTS.token.address, MEMBER, [1n], [VOTE_AMOUNT], [], 1n]],
     ['Mint', 'mintGovReward', [CONTRACTS.token.address, 1n, MEMBER, ACCOUNT_0]],
     ['Mint', 'mintProposalReward', [CONTRACTS.token.address, 1n, 1n, ACCOUNT_0]],
     [
@@ -624,6 +638,7 @@ function validateOfflineAbi() {
           creationData: groupServiceCreationData,
         },
         '0x',
+        1n,
       ],
     ],
   ];
@@ -701,6 +716,7 @@ async function submitProposal(from, memberId, tag) {
       memberId,
       proposalBody(tag),
       '0x',
+      roundBefore,
     ]),
   });
   await guardRound(roundBefore, `submit ${tag}`);
@@ -729,6 +745,7 @@ async function submitGroupServiceProposal(ratioCase) {
         creationData,
       },
       '0x',
+      roundBefore,
     ]),
   });
   await guardRound(roundBefore, `GroupService ${ratioCase.label}`);
@@ -751,6 +768,7 @@ async function vote(from, memberId, proposalIds, voteAmounts) {
       proposalIds,
       voteAmounts,
       [],
+      roundBefore,
     ]),
   });
   await guardRound(roundBefore, `vote ${proposalIds.join(',')}`);
@@ -1010,6 +1028,7 @@ async function runGovFlow() {
         MEMBER,
         proposalBody('A-dup'),
         '0x',
+        round0,
       ]),
     },
     'Submit',
@@ -1066,6 +1085,7 @@ async function runGovFlow() {
         [proposalA],
         [maxVoteAmount0 + 1n],
         [],
+        round0,
       ]),
     },
     'Vote',
@@ -1144,10 +1164,59 @@ async function runGovFlow() {
   );
 
   // ═══ §5 推进阶段（anvil_mine 到下一阶段）═══════════════════════════════════════
+  const pendingCalls = [
+    [
+      'Submit',
+      'submitNewProposal',
+      CONTRACTS.submit.address,
+      [CONTRACTS.token.address, MEMBER, proposalBody('stale'), '0x', round0],
+    ],
+    [
+      'Submit',
+      'submit',
+      CONTRACTS.submit.address,
+      [CONTRACTS.token.address, MEMBER, proposalA, '0x', round0],
+    ],
+    [
+      'Vote',
+      'vote',
+      CONTRACTS.vote.address,
+      [CONTRACTS.token.address, MEMBER, [proposalA], [VOTE_AMOUNT], [], round0],
+    ],
+  ].map(([abi, name, to, inputs]) => ({ abi, name, to, data: encodeCall(abi, name, inputs) }));
   const step1 = await mineToNextPhase(round0);
   const round1 = step1.phase;
   check('§5 Phase.currentPhase 增加', true, round1 > round0);
   check('§5 currentPhase = round0 + 1', round0 + 1n, round1);
+  for (const { abi, name, to, data } of pendingCalls) {
+    await expectRevert(
+      '跨轮 ' + abi + '.' + name,
+      { from: ACCOUNT_0, to, data },
+      abi,
+      'RoundNotCurrent',
+      [round0, round1],
+    );
+  }
+  const [votedRounds, roundCount] = await read('vote', 'votedRoundsByMemberId', [
+    CONTRACTS.token.address,
+    MEMBER,
+    0n,
+    1n,
+    true,
+  ]);
+  check('成员参与轮数', 1n, roundCount);
+  check('最近参与的治理轮', round0, votedRounds[0]);
+  const [ids, amounts, count] = await read('vote', 'votedProposalIdsByMemberId', [
+    CONTRACTS.token.address,
+    round0,
+    MEMBER,
+    0n,
+    maxUint256,
+    false,
+  ]);
+  check('本轮投过的提案数', 1n, count);
+  checkBigIntArray('按轮读取投票提案', [proposalA], ids);
+  checkBigIntArray('按轮读取投票金额', [VOTE_AMOUNT], amounts);
   check(
     '§5 上一轮已结束：Vote.isRoundEnded(round0) = true',
     true,
@@ -1248,6 +1317,15 @@ async function runGovFlow() {
   const availableAtReserve1 = await read('mint', 'rewardAvailable', [CONTRACTS.token.address]);
   const reservedBefore1 = await read('mint', 'totalRewardReserved', [CONTRACTS.token.address]);
   await vote(ACCOUNT_0, MEMBER, [proposalB], [VOTE_AMOUNT]);
+  const [olderRounds, totalRounds] = await read('vote', 'votedRoundsByMemberId', [
+    CONTRACTS.token.address,
+    MEMBER,
+    1n,
+    1n,
+    true,
+  ]);
+  check('第二次参与后的轮数', 2n, totalRounds);
+  checkBigIntArray('倒序第二页的参与轮次', [round0], olderRounds);
   check(
     '§3 round1 Vote.voteAmountByProposalId = 传入金额',
     VOTE_AMOUNT,

@@ -6,9 +6,7 @@ import { configuredAddress, type HexAddress } from '@/config/networks';
 /**
  * 「铸造治理激励」的逐轮读模型。
  *
- * 为什么是**倒序扫描**而不是链上索引：`Mint.govRewardByMemberId(token, round, memberId)`
- * 是 `(token, round, memberId)` 三维键，链上没有按身份 NFT 索引全部参与轮次的入口。
- * 所以前端从
+ * 激励列表包含没投票的轮次，`Vote.votedRoundsByMemberId` 只返回参与轮次。页面从
  * `currentPhase - 1`（只有**已结束**的轮次能铸）往回扫，一页 20 轮，滚到底再往前。
  *
  * 不承诺「一次铸完」：`Mint.mintGovRewards` 要的是**明确的轮次数组**，其中任何一轮

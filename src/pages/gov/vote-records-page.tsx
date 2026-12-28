@@ -17,7 +17,7 @@ import { GovAccessGate } from '@/widgets/gov-access-gate/gov-access-gate';
 /**
  * 独立页 `/vote/records`（旧库 `/vote/records` 的对应页）：我的投票记录，按轮次倒序。
  *
- * 治理首页的「我的投票」卡只预览最近两轮；这里给完整列表（一页 10 轮 + 加载更多）。
+ * 治理首页的「我的投票」卡只预览最近参与的两轮。这里按参与轮次分页，每页 10 轮。
  * 只读：投票入口在标题行右侧「去投票」。
  */
 export function VoteRecordsPage() {

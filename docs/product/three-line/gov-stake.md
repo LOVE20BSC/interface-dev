@@ -10,6 +10,8 @@
 >
 > **§1 的数值不来自链上返回**：`boostStakeCap` / `memberStake` / `totalStake` / `govPower` 这些 view 在 §2 里只作为**交叉核对**出现（第 4 列「链上交叉核对」），期望值由 §1.2 的公式独立算出。
 
+隔离链 8661 使用 Core `aac934a` 和 Anvil 导出 `9a378f8`，`scripts/verify/gov-stake-contract.mjs` **161/161 通过**。费用兑换失败后提取及同一轮重试由 `StakeAbandon.t.sol` 的 `testSettlementFailureAllowsWithdrawalAndSameRoundRetry` 覆盖。
+
 2026-11-28 在专用 8566 链从区块 0 部署后复验。合约线从区块 251、阶段 3 开始，**161/161 通过**。脚本从这条链的 Anvil 部署导出读取地址，使用自身声明的 ABI 调用 `govPower`、`totalGovPower` 等接口。8567 是之前的术语复验临时链。历史记录保留当时的地址、交易哈希和字段名。
 
 ## §0 环境与初始状态
@@ -125,7 +127,7 @@ anvil 固定账户（mnemonic `test test … junk`）；本文件把「anvil 第
 3. 铸 LP（pair 先收到两侧，再 `mint`）：`L = min(floor(t·S/R_T), floor(p·S/R_P))`（`S ≠ 0`）。
 4. 记账份额：`sharesAdded = (TLS == 0 || WLP_before == 0) ? L : floor(TLS·L / WLP_before)`。
 5. 治理权增量：`govPowerAdded = (shares_before + sharesAdded)·phases − shares_before·prevPhases`；随后 `shares += sharesAdded`、`phases = phases`、`TLS += sharesAdded`、`WLP += L`、`liquidityTokenAmount += t`、`firstGovPowerRound ??= P`。
-6. 展平检查（本部署处处成立）：`_applyReclassification` 每次都用 `sqrtK(当前储备)·总LP/有效供应量` 与上一次基线比较，**本任务全程没有 swap**（储备比例恒定），所以 `currentSqrtKOfLp == lastSqrtKOfLp` → 不重分类，`feeLp = 0`、`WLP` 不缩水；`_settleFees` 的 `settlementUnit = floor(effectiveSupply·2.5e15/1e18) > feeLp = 0` → 不结算。**因此 `sharesAdded` 恒等于 `L`**（`TLS == WLP_before` 只在种子后的第一次质押成立；用例 C1 用它，C4 之后又回到相等）。
+6. 重分类检查。`_reclassifyLiquidity` 比较 `floor(sqrt(R_T × R_P) × 账本 LP / 有效供应量)` 与上一次基线。C1 按种子储备比例存入，两次快照之间没有兑换或捐赠，`feeLp = 0`。用例开始时 `TLS == WLP_before`，因此 `sharesAdded = L`。
 
 **② 加速质押 `stakeBoost(token, boostAmount, phases, memberId, deadline)`**
 
@@ -146,14 +148,14 @@ anvil 固定账户（mnemonic `test test … junk`）；本文件把「anvil 第
 
 **④ 申请解锁 `unstake(token, memberId)`**（owner only）
 
-前置：有流动性、无在途申请、**本阶段该成员没投过票也没推举过**（否则 `GovPowerUsed`）。
+成员须有流动性份额且尚未申请解锁。本轮已经推举或投票的成员也可以申请，先前的推举和票数仍然有效。
 效果：`unlockRequestPhase = P`；`govPowerRemoved = V_m = shares × phases`（治理权清零）；`boostPower(memberId, P) −= boostShares`（`totalBoostPowerRemoved(P) += boostShares`）；**`member.liquidityShares` / `boostShares` 不清零**（撤出时才处理）。
 
 **⑤ 撤出 `withdraw(token, memberId, deadline)`**（owner only）
 
 前置：`P > unlockRequestPhase + promisedWaitingPhases`（**严格大于**），否则 `UnlockRoundNotReached(P, unlockRequestPhase + phases)`。
 ```
-lpAmount  = floor(liquidityShares × WLP / TLS)        // 先 _settleFees，再按可分配 LP 分
+lpAmount  = floor(liquidityShares × WLP / TLS)        // 先重分类，再按可提取 LP 分配
 WLP      -= lpAmount ; TLS -= liquidityShares
 tokenOut  = floor(lpAmount × R_T / S)                 // pair.burn(msg.sender)
 parentOut = floor(lpAmount × R_P / S)
@@ -161,7 +163,11 @@ liquidityTokenAmount -= floor(liquidityShares × liquidityTokenAmount / TLS_befo
 boost 返还：transfer(msg.sender, boostShares)（社区代币），totalBoostShares -= boostShares
 member 的 stake 状态整条删除
 ```
-`_canBurn` 要求 `lpAmount·R_T ≥ effectiveSupply && lpAmount·R_P ≥ effectiveSupply`（本用例成立）。
+`_canBurn` 要求 `lpAmount·R_T ≥ effectiveSupply && lpAmount·R_P ≥ effectiveSupply`（本用例成立）。若成员应得的 LP 大于零而任一侧取整为零，成员直接收到 LP。
+
+存入、提取或放弃流动性质押时，Stake 先重分类，再按份额记账。费用 LP 留在账本，由任意地址单独调用 `settleFees`。每个社区每轮最多成功一次。结算交易回滚后可在同一轮重试，成员可独立提取。
+
+`/stake/liquid` 的「待结算的流动性凭证」读取 `totalStake.feeLp`，即按当前池状态重分类后尚待处理的数量。种子数据中该值为 `0`，每次结算比例为 `0.25%`，以全池有效供应量为基数。
 
 ### 用例 C1（正常路径 1：流动性质押，1,000 TestLOVE20 + 1 TestWETH，10 阶段）
 
@@ -265,7 +271,7 @@ C4 从 C3 的状态出发。`unlockRequestPhase = P = 211`（实测，与 §0 �
 
 | 量 | 公式 | 理论值（wei） | 页面文本 |
 | --- | --- | --- | --- |
-| `WLP` / `TLS`（结算后，无 swap → 不重分类） | 同 C1 终态 | `4494496634774577288782` / `4494496634774577288782` | `4,494.49` |
+| `WLP` / `TLS`（提取前按池状态重分类，池子没有增值） | 同 C1 终态 | `4494496634774577288782` / `4494496634774577288782` | `4,494.49` |
 | `lpAmount` | `floor(22360679774997896964 × WLP / TLS)` | `22360679774997896964` | — |
 | 取回 TestLOVE20（LP 折算） | `floor(lpAmount·R_T/S)` | `999999999999999999995` | `999.9999` |
 | 取回 TestWETH | `floor(lpAmount·R_P/S)` | `499999999999999999` | `0.499999` |

@@ -10,7 +10,7 @@ import { useMyVotes } from '@/entities/gov-core/model/use-my-votes';
 import { useVoteQuota } from '@/entities/gov-core/model/use-vote-quota';
 import { MyVoteRounds } from './my-vote-rounds';
 
-/** 卡片只预览最近两轮，完整记录在 `/vote/records`（owner 2026-11-21）。 */
+/** 卡片只预览最近参与的两轮，完整记录在 `/vote/records`（owner 2026-11-21）。 */
 const PREVIEW_ROUNDS = 2;
 
 export interface MyVotesCardProps {
@@ -32,7 +32,7 @@ export interface MyVotesCardProps {
  * - 一格「本轮已投」← 旧 `MyVotingPanel` 的「我的已投票数」；
  * - 主按钮「去投票」← 旧版同款入口（本轮投完变禁用，无治理权改引导句）；
  * - 记录区 ← 旧 `MyVotingPanel` 的右链接「我的投票记录 >>」+ `/vote/records` 的预览；
- *   卡片只给最近两轮，完整列表在独立页 `/vote/records`。
+ *   卡片只给最近参与的两轮，完整列表在独立页 `/vote/records`。
  *
  * 读失败给「读不到 + 重试」，不把未知渲染成 0（硬规则 4）。
  */

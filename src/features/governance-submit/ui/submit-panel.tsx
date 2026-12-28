@@ -230,6 +230,7 @@ export function SubmitPanel({
       : executorNotContract
         ? copy.gov.submit.executorFixFields
         : null;
+  const expectedRound = context.round?.number;
   const busy = write.stage !== 'idle' || write.receipt !== null;
   const submittedId = context.submittedProposalThisRound;
   const hasSubmitted = submittedId !== undefined && submittedId !== 0n;
@@ -237,6 +238,7 @@ export function SubmitPanel({
     !busy &&
     blockedReason === null &&
     limits !== undefined &&
+    expectedRound !== undefined &&
     context.status === 'ready' &&
     context.canSubmit === true;
   const disabledReason = disabledReasonOf(write, context, limits, blockedReason);
@@ -269,7 +271,7 @@ export function SubmitPanel({
   };
 
   const submit = (): void => {
-    if (limits === undefined) return;
+    if (!canPress || limits === undefined || expectedRound === undefined) return;
     const built = buildSubmit(effectiveDraft, limits, EXECUTOR_PAYLOAD_ADAPTERS, encodeContext);
     if (built.kind === 'invalid') {
       // 载荷问题已经在字段下方标出来了，不在按钮上方再说一遍。
@@ -287,6 +289,7 @@ export function SubmitPanel({
       memberId,
       body: built.request.body,
       submitData: built.request.submitData,
+      expectedRound,
     });
   };
 
@@ -781,7 +784,8 @@ function disabledReasonOf(
   if (write.stage === 'wallet') return copy.gov.tx.wallet;
   if (write.stage === 'pending' || write.receipt !== null) return copy.gov.submit.pending;
   if (context.status === 'loading') return copy.common.loading;
-  if (context.status !== 'ready' || limits === undefined) return copy.common.readFailed;
+  if (context.status !== 'ready' || context.round === undefined || limits === undefined)
+    return copy.common.readFailed;
   if (context.canSubmit !== true) return copy.gov.submit.eligibilityCannot;
   return blockedReason;
 }

@@ -63,7 +63,10 @@ function history(executorMode: number, executor: string = EXECUTOR): ProposalHis
 function renderPanel(
   executorMode: number,
   executor?: string,
-): { readonly write: SubmitExistingWrite } {
+): {
+  readonly write: SubmitExistingWrite;
+  readonly updateContext: (context: SubmitContext) => void;
+} {
   const write: SubmitExistingWrite = {
     stage: 'idle',
     error: null,
@@ -72,14 +75,14 @@ function renderPanel(
     submit: vi.fn(),
     closeReceipt: vi.fn(),
   };
-  render(
+  const panel = (context: SubmitContext) => (
     <MemoryRouter>
       <SubmitHistoryPanel
         submitAddress={SUBMIT_ADDRESS}
         symbol="LOVE20"
         tokenAddress={TOKEN_ADDRESS}
         memberId={7n}
-        context={CONTEXT}
+        context={context}
         page={1}
         totalPages={1}
         history={history(executorMode, executor)}
@@ -87,9 +90,10 @@ function renderPanel(
         onRefetch={() => {}}
         onPageChange={() => {}}
       />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
-  return { write };
+  const { rerender } = render(panel(CONTEXT));
+  return { write, updateContext: (context) => rerender(panel(context)) };
 }
 
 describe('SubmitHistoryPanel · 已知执行器的推举回调不读数据', () => {
@@ -101,12 +105,23 @@ describe('SubmitHistoryPanel · 已知执行器的推举回调不读数据', () 
 
     expect(screen.queryByTestId('gov-submit-history-callback')).toBeNull();
     expect(write.submit).toHaveBeenCalledWith(
-      expect.objectContaining({ proposalId: 42n, submitData: '0x' }),
+      expect.objectContaining({ expectedRound: 3n, proposalId: 42n, submitData: '0x' }),
     );
   });
 });
 
 describe('SubmitHistoryPanel executor modes', () => {
+  it('closes a pending callback on a round change and blocks submission without a round', () => {
+    const { write, updateContext } = renderPanel(1);
+    fireEvent.click(screen.getByTestId('gov-submit-history-action-42'));
+    expect(screen.getByTestId('gov-submit-history-callback-confirm')).toBeEnabled();
+    updateContext({ ...CONTEXT, round: { number: 4n, blockNumber: 200n } });
+    expect(screen.queryByTestId('gov-submit-history-callback-confirm')).toBeNull();
+    updateContext({ ...CONTEXT, round: undefined });
+    expect(screen.getByTestId('gov-submit-history-action-42')).toBeDisabled();
+    expect(write.submit).not.toHaveBeenCalled();
+  });
+
   it('未知执行模式只读且不渲染推举按钮', () => {
     renderPanel(2);
 
@@ -123,7 +138,7 @@ describe('SubmitHistoryPanel executor modes', () => {
     fireEvent.click(screen.getByTestId('gov-submit-history-action-42'));
 
     expect(write.submit).toHaveBeenCalledWith(
-      expect.objectContaining({ proposalId: 42n, submitData: '0x' }),
+      expect.objectContaining({ expectedRound: 3n, proposalId: 42n, submitData: '0x' }),
     );
   });
 
@@ -142,7 +157,7 @@ describe('SubmitHistoryPanel executor modes', () => {
     fireEvent.click(screen.getByTestId('gov-submit-history-callback-confirm'));
 
     expect(write.submit).toHaveBeenCalledWith(
-      expect.objectContaining({ proposalId: 42n, submitData: '0xAB' }),
+      expect.objectContaining({ expectedRound: 3n, proposalId: 42n, submitData: '0xAB' }),
     );
   });
 
@@ -168,7 +183,7 @@ describe('SubmitHistoryPanel executor modes', () => {
     fireEvent.click(screen.getByTestId('gov-submit-history-callback-confirm'));
 
     expect(write.submit).toHaveBeenCalledWith(
-      expect.objectContaining({ proposalId: 42n, submitData: '0x' }),
+      expect.objectContaining({ expectedRound: 3n, proposalId: 42n, submitData: '0x' }),
     );
   });
 });

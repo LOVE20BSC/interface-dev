@@ -17,6 +17,8 @@ export interface VoteInput {
   readonly memberId: bigint;
   readonly proposalIds: readonly bigint[];
   readonly voteAmounts: readonly bigint[];
+  /** 构造交易时读取的治理轮次，合约会拒绝跨轮延迟交易。 */
+  readonly expectedRound: bigint;
   /**
    * 投票载荷：回调提案由用户填，`undefined` 表示不传（合约允许 `voteData.length == 0`）。
    * 当前投票详情页一次只投一个提案，所以单个值就够；将来多提案投票要改成与

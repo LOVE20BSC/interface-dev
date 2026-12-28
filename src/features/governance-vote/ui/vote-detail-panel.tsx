@@ -15,7 +15,7 @@ import {
   minProposalVoteAmount,
   validateVoteAllocation,
 } from '@/domain/gov-core';
-import { formatTokenAmount } from '@/shared/lib/format';
+import { formatCount, formatTokenAmount } from '@/shared/lib/format';
 import { formatSharePercent } from '@/shared/lib/share-percent';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -37,7 +37,7 @@ export interface VoteDetailPanelProps {
   readonly tokenAddress: HexAddress;
   readonly memberId: bigint;
   readonly symbol: string;
-  readonly roundLabel: string;
+  readonly expectedRound: bigint | undefined;
   readonly detail: ProposalDetail;
   readonly quota: VoteQuota;
   readonly write: VoteWrite;
@@ -60,7 +60,7 @@ export function VoteDetailPanel({
   tokenAddress,
   memberId,
   symbol,
-  roundLabel,
+  expectedRound,
   detail,
   quota,
   write,
@@ -114,6 +114,7 @@ export function VoteDetailPanel({
         )
       : null;
   const canSubmit =
+    expectedRound !== undefined &&
     detail.status === 'ready' &&
     isSubmitted &&
     supportsVoting &&
@@ -138,13 +139,14 @@ export function VoteDetailPanel({
       setLocalError(copy.gov.vote.amountTooMany(formatTokenAmount(remaining ?? 0n, VOTE_DECIMALS)));
       return;
     }
-    if (!canSubmit) return;
+    if (!canSubmit || expectedRound === undefined) return;
     write.submit({
       voteAddress,
       tokenAddress,
       memberId,
       proposalIds: [detail.proposalId],
       voteAmounts: [parsed.value],
+      expectedRound,
       // 留空就不传（合约允许 voteData 为空数组），填了才带一段。
       ...(votePayload?.kind === 'ok' ? { voteData: votePayload.value } : {}),
     });
@@ -373,7 +375,14 @@ export function VoteDetailPanel({
       <TxStuckHint watch={write.watch} />
 
       {/* 1~3. 提案信息：编号 + 标题 + 内容 / 执行地址 + 创建人 + 本轮推举人 / 得票 + 两个占比 */}
-      <ProposalInfoCard detail={detail} roundLabel={roundLabel} />
+      <ProposalInfoCard
+        detail={detail}
+        roundLabel={
+          expectedRound === undefined
+            ? copy.common.unknown
+            : copy.gov.vote.roundHint(formatCount(expectedRound))
+        }
+      />
 
       <Sheet
         open={write.receipt !== null}

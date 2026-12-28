@@ -83,6 +83,7 @@ export function GovCommunityPanel({
         />
         <StakeStatRow
           label={copy.gov.liquidPage.feeLp}
+          note={copy.gov.liquidPage.feeNote}
           value={formatTokenAmount(community.feeLp, STAKE_DECIMALS)}
           testId="gov-community-fee-lp"
         />
@@ -103,7 +104,7 @@ export function GovCommunityPanel({
         />
         {feeRatio !== undefined ? (
           <StakeStatRow
-            label={copy.gov.liquidPage.feeNote}
+            label={copy.gov.liquidPage.feeRatio}
             value={`${feeRatio}%`}
             testId="gov-community-fee-ratio"
           />

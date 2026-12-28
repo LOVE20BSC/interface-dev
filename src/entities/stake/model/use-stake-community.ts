@@ -12,7 +12,7 @@ export interface StakeCommunity {
   readonly totalLp: bigint | undefined;
   readonly withdrawableLp: bigint | undefined;
   readonly totalBoostShares: bigint | undefined;
-  /** `totalStake` 第 4 项：已结算的手续费凭证（LP 口径）。 */
+  /** `totalStake` 第 4 项：按当前池状态重分类后待结算的流动性凭证。 */
   readonly feeLp: bigint | undefined;
   /** 本阶段社区总治理权（`totalGovPower(token, 当前阶段)`）。 */
   readonly totalGovPower: bigint | undefined;
