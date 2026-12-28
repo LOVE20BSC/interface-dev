@@ -114,6 +114,31 @@ describe('useMyVotes — 成员参与轮次', () => {
     expect(readContracts).toHaveBeenCalledTimes(4);
   });
 
+  it('刷新时用新区块重读已展开的两页，新投票插入后仍按正确的轮次排列', async () => {
+    getBlockNumber.mockResolvedValueOnce(123n).mockResolvedValueOnce(456n);
+    for (const round of [80n, 3n, 100n, 80n]) {
+      readContract.mockResolvedValueOnce([[round], 3n]).mockResolvedValueOnce([TITLE]);
+      readContracts.mockResolvedValueOnce([[[11n], [round], 1n]]).mockResolvedValueOnce([200n]);
+    }
+    const { result } = renderMyVotes(1);
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.rounds.map((item) => item.round)).toEqual([80n, 3n]));
+
+    act(() => result.current.refetch());
+    await waitFor(() =>
+      expect(result.current.rounds.map((item) => item.round)).toEqual([100n, 80n]),
+    );
+    expect(result.current.rounds.map((item) => item.entries[0]?.myVotes)).toEqual([100n, 80n]);
+    expect(getBlockNumber).toHaveBeenCalledTimes(2);
+    expect(readContract.mock.calls.slice(4).map(([, request]) => request.blockNumber)).toEqual([
+      456n,
+      456n,
+      456n,
+      456n,
+    ]);
+  });
+
   it('同一轮超过 50 个提案时分批取标题，保留最后一项票数和占比分母', async () => {
     const ids = Array.from({ length: 51 }, (_, index) => BigInt(index + 1));
     readContract

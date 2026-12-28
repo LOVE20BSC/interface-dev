@@ -1,5 +1,4 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { maxUint256 } from 'viem';
 import { useConfig } from 'wagmi';
 import { getBlockNumber, readContract, readContracts } from 'wagmi/actions';
@@ -59,7 +58,6 @@ export function useMyVotes(tokenAddress: HexAddress | undefined, options: MyVote
   const enabled =
     configured && memberId !== undefined && currentPhase !== undefined && currentPhase >= 1n;
   const chainId = NETWORK.chainId;
-  const [refreshNonce, setRefreshNonce] = useState(0);
 
   const history = useInfiniteQuery({
     queryKey: [
@@ -71,7 +69,6 @@ export function useMyVotes(tokenAddress: HexAddress | undefined, options: MyVote
       memberId?.toString(),
       currentPhase?.toString(),
       pageSize,
-      refreshNonce,
     ],
     enabled,
     staleTime: 0,
@@ -175,7 +172,7 @@ export function useMyVotes(tokenAddress: HexAddress | undefined, options: MyVote
       if (enabled && history.hasNextPage && !history.isFetching) void history.fetchNextPage();
     },
     refetch: () => {
-      if (enabled) setRefreshNonce((nonce) => nonce + 1);
+      if (enabled) void history.refetch();
     },
   };
 }
