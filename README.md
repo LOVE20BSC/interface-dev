@@ -77,7 +77,7 @@ make phase-auto PORT=8571
 
 每个业务模块按所选部署、社区、成员和区块查询。新增执行器或分发器时，先把 ABI 和实例纳入目标清单，再提供业务读取、参数编码、操作资格和回执复核。外部提案可以查阅原文和投票，按需传入回调数据。另一执行器共用 GroupJoin 时，客户端核对提案的执行器、参与代币和 GroupJoin 绑定，确认后开放通用参与和退出。合伙交易与回执复核见 [transactions.ts](apps/web/partner/transactions.ts)，通用发送路径见 [wallet.ts](packages/chain/wallet.ts)。
 
-评分签名前客户端重新检查当前验证轮、当选身份、群成员顺序、起始位置和下一块的截止条件。合约的 `submitOriginScores` 目前缺少预期轮次参数，钱包等待期间跨轮仍可能发生。客户端会继续核对回执中的轮次、成员数、群进度和链上得分。[评分交易实现](apps/web/verify/transactions.ts)
+客户端把读取名单时的验证轮作为 `submitOriginScores` 的最后一个参数 `expectedRound`，评分和空群确认都绑定这一轮。签名前客户端重新检查当前验证轮、当选身份、群成员顺序、起始位置和下一块的截止条件。交易跨轮入块时，合约以 `RoundNotCurrent` 回滚，验证者需查看新一轮名单后重新提交。交易成功后，客户端核对回执中的轮次、成员数、群进度和链上得分。[评分交易实现](apps/web/verify/transactions.ts)
 
 ### 独立验收链
 

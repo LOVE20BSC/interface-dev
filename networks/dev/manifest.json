@@ -47,7 +47,7 @@
     "intendedSnapshotUri": "https://love20bsc.github.io/core/script/network/anvil31337_dev/airdrop.json",
     "merkleRoot": "0x046a5d5357fd4da6986a88fb1e2baf3603375d2099ce9f46b9d6fbe333c6c404",
     "remainingAmount": 500000000000000000000000000,
-    "snapshotFile": ".anvil/8615/export/airdrop/anvil31337_dev.json",
+    "snapshotFile": "export/airdrop/anvil31337_dev.json",
     "snapshotUri": "https://love20bsc.github.io/core/script/network/anvil31337_dev/airdrop.json",
     "token": "0x6F1216D1BFe15c98520CA1434FC1d9D57AC95321",
     "totalClaimedAmount": 500000000000000000000000000,
@@ -310,7 +310,7 @@
       "AirdropDistributor": "f1f925f66d1d4d3d5e90e09821121b92673aa3ff63af930810202238414a8264",
       "BatchTransfer": "9184f987343809463cff9afdcf19e35e726fae3c06f3d3c367ba4a318ecd0c83",
       "GovVotedBanSource": "58e72ab843baadeefb41534cea59d8607b727234d176ea7e7345670a7b692019",
-      "GroupActionExecutor": "e084cc9deef3d458418629f180809234e99f9bc2986d96963cd76703a4021d85",
+      "GroupActionExecutor": "ef77393993b21364d482b06d2a99f1a9a59d93bd1df9b47f7f65ee3557d3474b",
       "GroupActionGovManager": "e0209a2f994a532ecdc07f7b6058adbe45eba8cac83ef8909a5945fc5b3dbb3a",
       "GroupActionMainManager": "e0209a2f994a532ecdc07f7b6058adbe45eba8cac83ef8909a5945fc5b3dbb3a",
       "GroupAdmin": "067f27417d47dc28c0d320a7def2b7a59a88cdff84ef281a149fdc68abee529b",
@@ -348,11 +348,11 @@
     },
     "repos": {
       "action": {
-        "commit": "c4aee65e8395d0954df997e07e385d30101e05fe",
+        "commit": "f78bb2433c69f8b3016991c3bd8eec901834c087",
         "kind": "commit"
       },
       "anvil": {
-        "commit": "a2aa64f0aa9ea6ba5eb02dc00db140530594e705",
+        "commit": "263c0403d38ea4816ad342f1bc375fbe128fb1a0",
         "kind": "commit"
       },
       "core": {

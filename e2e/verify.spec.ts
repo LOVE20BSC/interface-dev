@@ -135,11 +135,11 @@ async function rejected(
   details: unknown[],
   id = verifier,
 ) {
-  const input = {
-    from: account(id),
-    to: addr(executor),
-    data: encodeFunctionData({ abi: abi(executor), functionName: method, args }),
-  };
+  const data = encodeFunctionData({ abi: abi(executor), functionName: method, args });
+  await rejectedData(data, errorName, details, id);
+}
+async function rejectedData(data: Hex, errorName: string, details: unknown[], id = verifier) {
+  const input = { from: account(id), to: addr(executor), data };
   const response = await recordedFetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -178,14 +178,13 @@ async function receipt(page: Page, fn: string, args: unknown[], eventName: strin
 }
 
 const verifyCall = 'submitOriginScores';
-const scoreArgs = (id: bigint, offset: bigint, scores: bigint[], sender = verifier) => [
-  token,
-  id,
-  sender,
-  group,
-  offset,
-  scores,
-];
+const scoreArgs = (
+  id: bigint,
+  offset: bigint,
+  scores: bigint[],
+  expectedRound: bigint,
+  sender = verifier,
+) => [token, id, sender, group, offset, scores, expectedRound];
 async function progression(
   id: bigint,
   selected: bigint,
@@ -261,7 +260,7 @@ async function scored(
   const { block, event } = await receipt(
     page,
     verifyCall,
-    scoreArgs(id, offset, scores),
+    scoreArgs(id, offset, scores, round),
     'OriginScoresSubmitted',
   );
   expect(event).toEqual({
@@ -350,15 +349,19 @@ test('公共验证 · 逐人草稿、成员定位、零分、续评、输入纠�
       await expect(ui('submit')).toHaveCount(0);
       await rejected(
         verifyCall,
-        scoreArgs(1n, 0n, [100n], 2n),
+        scoreArgs(1n, 0n, [100n], round, 2n),
         'VerifierNotElected',
         [2n, round],
         2n,
       );
       await select(page, 'verifier');
       await expect(ui('score-1')).toHaveValue('95');
-      await rejected(verifyCall, scoreArgs(1n, 0n, [101n]), 'ScoreLimitExceeded', [0n, 101n, 100n]);
-      await rejected(verifyCall, scoreArgs(1n, 0n, []), 'OriginScoresEmpty', []);
+      await rejected(verifyCall, scoreArgs(1n, 0n, [101n], round), 'ScoreLimitExceeded', [
+        0n,
+        101n,
+        100n,
+      ]);
+      await rejected(verifyCall, scoreArgs(1n, 0n, [], round), 'OriginScoresEmpty', []);
       await ui('submit').click();
       await expect(ui('group-progress')).toHaveText('1 / 3');
       const first = weights[0] * 95n;
@@ -368,7 +371,7 @@ test('公共验证 · 逐人草稿、成员定位、零分、续评、输入纠�
       await expect(ui('score-3')).toHaveValue('');
     });
     await test.step('校验粘贴顺序与行号，保留合法零分，复算 300×95 + 200×0 + 100×100', async () => {
-      await rejected(verifyCall, scoreArgs(1n, 0n, [0n]), 'StartIndexMismatch', [1n, 0n]);
+      await rejected(verifyCall, scoreArgs(1n, 0n, [0n], round), 'StartIndexMismatch', [1n, 0n]);
       await ui('paste').click();
       await ui('input').fill('2 0');
       await expect(page.getByRole('alert')).toContainText('第 1 行');
@@ -387,10 +390,12 @@ test('公共验证 · 逐人草稿、成员定位、零分、续评、输入纠�
       await expect(ui('member-3')).toContainText('原始分 0');
       await expect(ui('member-2')).toContainText('加权得分 10000');
       await expect(ui('submit')).toHaveCount(0);
-      await rejected(verifyCall, scoreArgs(1n, 3n, [1n]), 'GroupVerificationAlreadyComplete', [
-        group,
-        round,
-      ]);
+      await rejected(
+        verifyCall,
+        scoreArgs(1n, 3n, [1n], round),
+        'GroupVerificationAlreadyComplete',
+        [group, round],
+      );
       await page.getByRole('link', { name: '返回链群列表' }).click();
       await expect(ui('members')).toHaveText('3 / 3');
       await expect(ui('total')).toHaveText(formatEther(total));
@@ -412,6 +417,90 @@ async function advance(nextPhase: bigint, shift = 0n) {
   expect(await client.getBlockNumber()).toBe(start + shift);
   expect(await read('Phase', 'currentPhase')).toBe(shift < 0n ? nextPhase - 1n : nextPhase);
 }
+
+test('公共验证 · 同一验证者跨轮入块的旧评分回滚，按新名单重新提交成功', async ({ page }) => {
+  await isolated(page, async () => {
+    const ui = (name: string) => page.getByTestId('verify-' + name);
+    const next = round + 1n;
+    const scores = [83n];
+    const args = scoreArgs(2n, 0n, scores, round);
+    const expected = encodeFunctionData({ abi: abi(executor), functionName: verifyCall, args });
+    await ui('action-2').click();
+    await ui('group-1').click();
+    await ui('score-2').fill('83');
+    await progression(2n, round, [2n], [80n * unit], []);
+
+    await test.step('预演成功后切换阶段，保留原交易数据并核对回退原因和新轮进度', async () => {
+      let simulated = false;
+      let delayed = false;
+      await page.route(endpoint.href, async (route) => {
+        const request = route.request();
+        if (delayed || request.method() !== 'POST') return route.fallback();
+        const calls = [request.postDataJSON()].flat();
+        if (calls.some((call) => call.method === 'eth_call' && call.params[0].data === expected))
+          simulated = true;
+        if (calls.some((call) => call.method === 'eth_sendTransaction')) {
+          expect(simulated).toBe(true);
+          delayed = true;
+          await advance(phase + 1n);
+        }
+        return route.fallback();
+      });
+      const sent = page.waitForResponse((response) => {
+        const request = response.request();
+        if (response.url() !== endpoint.href || request.method() !== 'POST') return false;
+        return [request.postDataJSON()]
+          .flat()
+          .some((call) => call.method === 'eth_sendTransaction');
+      });
+      await ui('submit').click();
+      const response = await sent;
+      const request = [response.request().postDataJSON()]
+        .flat()
+        .find((call) => call.method === 'eth_sendTransaction');
+      const hash = [await response.json()].flat().find((item) => item.id === request.id)
+        .result as Hex;
+      expect(hash).toMatch(/^0x[0-9a-f]{64}$/i);
+      const result = await client.waitForTransactionReceipt({ hash, pollingInterval: 100 });
+      const tx = await client.getTransaction({ hash });
+      expect(getAddress(tx.from)).toBe(account(verifier));
+      expect(getAddress(tx.to!)).toBe(addr(executor));
+      expect(tx.input).toBe(expected);
+      expect(result.status).toBe('reverted');
+      expect(result.logs).toHaveLength(0);
+      await rejectedData(tx.input, 'RoundNotCurrent', [round, next]);
+      expect(await read(executor, 'verifiedMemberCount', [token, round, 2n, group])).toBe(0n);
+      await progression(2n, next, [2n], [80n * unit], [], result.blockNumber);
+      await expect(ui('member-2')).toContainText('未评分');
+      await expect(page.getByRole('alert')).toContainText('验证轮已切换，请查看新一轮的名单。');
+      await expect(ui('submit')).toHaveCount(0);
+      await expect(ui('success')).toHaveCount(0);
+    });
+
+    await test.step('同一群和起点按新验证轮评分，核对事件和成员加权得分', async () => {
+      await ui('round').selectOption(String(next));
+      await ui('group-1').click();
+      await expect(ui('score-2')).toHaveValue('');
+      await ui('score-2').fill('83');
+      await ui('submit').click();
+      await expect(ui('success')).toHaveText('评分已确认');
+      const { event, block } = await receipt(
+        page,
+        verifyCall,
+        scoreArgs(2n, 0n, scores, next),
+        'OriginScoresSubmitted',
+      );
+      expect(event).toMatchObject({
+        round: next,
+        verifierId: verifier,
+        groupId: group,
+        startIndex: 0n,
+      });
+      await progression(2n, next, [2n], [80n * unit], scores, block);
+      await expect(ui('member-2')).toContainText('加权得分 6640');
+    });
+  });
+});
 
 test('往期公示 · 核对当轮字段、只读评分、五种主题与验证截止区块', async ({ page }) => {
   await isolated(page, async () => {
@@ -473,7 +562,7 @@ test('往期公示 · 核对当轮字段、只读评分、五种主题与验证�
       const { event, block } = await receipt(
         page,
         verifyCall,
-        scoreArgs(2n, 0n, [100n]),
+        scoreArgs(2n, 0n, [100n], round + 1n),
         'OriginScoresSubmitted',
       );
       expect(event).toMatchObject({
@@ -488,10 +577,12 @@ test('往期公示 · 核对当轮字段、只读评分、五种主题与验证�
         totalActionFinalScore: 80n * 100n * unit,
       });
       await progression(2n, round + 1n, [2n], [80n * unit], [100n], block);
-      await rejected(verifyCall, scoreArgs(2n, 0n, [0n]), 'GroupVerificationAlreadyComplete', [
-        1n,
-        round + 1n,
-      ]);
+      await rejected(
+        verifyCall,
+        scoreArgs(2n, 0n, [0n], round + 1n),
+        'GroupVerificationAlreadyComplete',
+        [1n, round + 1n],
+      );
     });
     await test.step('每款主题用 English 打开真实验证列表和成员详情，检查 320px 布局', async () => {
       for (const skin of ['dark', 'sun', 'sea', 'jade', 'iris']) {
@@ -787,7 +878,7 @@ test('多群验证 · 实际激活七个新群、连续加载、按名称定位�
       await expect(ui('submit')).toContainText('7 人');
       await ui('submit').click();
       await expect(ui('group-progress')).toHaveText('7 / 7');
-      const args = [token, id, verifier, groups[6], 0n, scores];
+      const args = [token, id, verifier, groups[6], 0n, scores, next];
       const { event, block } = await receipt(page, verifyCall, args, 'OriginScoresSubmitted');
       expect(event).toEqual({
         tokenAddress: token,

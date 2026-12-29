@@ -7,9 +7,10 @@ import {
   type Hex,
 } from 'viem';
 import GroupActionExecutor from '../../../networks/abis/GroupActionExecutor.json';
+import { contractRevert } from '../../../packages/chain/revert';
 import { canSubmit, pendingDuty } from '../../../packages/protocol/verify';
 import type { FeatureProps } from '../feature';
-import { reader } from '../governance/read';
+import { reader } from '../overview/read';
 import { progress, type Group } from './read';
 
 const abi = GroupActionExecutor as Abi;
@@ -22,6 +23,13 @@ export interface Submission {
   scores: bigint[];
 }
 
+export function scoreFailure(error: unknown) {
+  const revert = contractRevert(error, abi);
+  if (revert?.errorName === 'RoundNotCurrent') return { code: 'roundChanged' };
+  const code = error instanceof Error ? error.message : '';
+  return { code: code === 'failed' ? 'failedTx' : code, reason: revert?.reason };
+}
+
 export async function sendScores(ctx: FeatureProps, batch: Submission) {
   const { token, memberId, client } = ctx;
   const { id, round, group, members, scores } = batch;
@@ -31,7 +39,7 @@ export async function sendScores(ctx: FeatureProps, batch: Submission) {
   const data = encodeFunctionData({
     abi,
     functionName: 'submitOriginScores',
-    args: [token, id, memberId, group.id, group.verified, scores],
+    args: [token, id, memberId, group.id, group.verified, scores, round],
   });
   return ctx.send({
     address,
@@ -62,7 +70,7 @@ export async function sendScores(ctx: FeatureProps, batch: Submission) {
           false,
         ]),
       ]);
-      // submitOriginScores has no round argument. The next block must still be in this round.
+      // Avoid asking for a signature when the earliest inclusion block is already too late.
       if (current !== round || blockNumber + 1n >= deadline) throw Error('roundChanged');
       if (
         !pendingDuty(current, round, winner, status, memberId) ||

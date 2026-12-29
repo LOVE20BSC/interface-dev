@@ -937,6 +937,7 @@ test('链群服务 · 同一轮两项行动按来源批量铸造提供者和合�
         1n,
         0n,
         scores,
+        round,
       ]);
       expect(await read(group, 'isRoundVerified', [token, round, action], after)).toBe(true);
       expect(await read(group, 'totalActionFinalScore', [token, round, action], after)).toBe(

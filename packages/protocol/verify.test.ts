@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { canSubmit, parseScores, pendingDuty, totals } from './verify';
 
 describe('public verification', () => {
+  it('only accepts the selected verification round, even for a repeat winner', () => {
+    expect(pendingDuty(10n, 10n, 6n, 2, 6n)).toBe(true);
+    expect(pendingDuty(11n, 10n, 6n, 2, 6n)).toBe(false);
+    expect(pendingDuty(10n, 11n, 6n, 2, 6n)).toBe(false);
+    expect(pendingDuty(0n, 0n, 6n, 2, 6n)).toBe(false);
+  });
+
   it('requires one explicit empty submission for a listed empty group', () => {
     const empty = { count: 0n, verified: 0n, done: false };
     const full = { count: 2n, verified: 2n, done: true };

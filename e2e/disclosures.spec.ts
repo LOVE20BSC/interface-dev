@@ -266,7 +266,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
         return {
           contract: executor,
           name: 'submitOriginScores',
-          args: [...key, 6n, groupId, startIndex, scores],
+          args: [...key, 6n, groupId, startIndex, scores, round],
           eventName: 'OriginScoresSubmitted',
           expected: {
             round,

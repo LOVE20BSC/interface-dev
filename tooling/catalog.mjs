@@ -64,6 +64,22 @@ function decimal(value, field) {
   return String(value);
 }
 
+// A matching manifest hash alone can still describe the old six-argument deployment.
+function verifyScoringAbi(abi) {
+  const scores = abi.find((item) => item.type === 'function' && item.name === 'submitOriginScores');
+  assert.deepEqual(
+    scores?.inputs.map((input) => input.type),
+    ['address', 'uint256', 'uint256', 'uint256', 'uint256', 'uint256[]', 'uint256'],
+    'GroupActionExecutor.submitOriginScores requires a trailing uint256 expectedRound',
+  );
+  const mismatch = abi.find((item) => item.type === 'error' && item.name === 'RoundNotCurrent');
+  assert.deepEqual(
+    mismatch?.inputs.map((input) => input.type),
+    ['uint256', 'uint256'],
+    'GroupActionExecutor requires RoundNotCurrent(uint256,uint256)',
+  );
+}
+
 function publicScenarios(source, deployment) {
   if (deployment) {
     assert.equal(source.chainId, deployment.chainId, 'Scenario chain ID differs');
@@ -194,7 +210,9 @@ export function catalog({ target = process.env.LOVE20_TARGET ?? 'dev', root = '.
     const file = name + '.json';
     const abi = read(join(sourceAbis, file), target);
     assert.equal(hash(abi), sha, 'ABI differs for ' + name);
-    assert(Array.isArray(JSON.parse(abi)), 'Invalid ABI for ' + name);
+    const entries = JSON.parse(abi);
+    assert(Array.isArray(entries), 'Invalid ABI for ' + name);
+    if (name === 'GroupActionExecutor') verifyScoringAbi(entries);
     abis.set(file, abi);
   }
   let scenarios = { round: '0', roles: [] };

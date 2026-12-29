@@ -2,17 +2,16 @@ import { useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { formatUnits, type Hex } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
-import { canSubmit, parseScores, validScore } from '../../../packages/protocol/verify';
+import { canSubmit, election, parseScores, validScore } from '../../../packages/protocol/verify';
 import { groupMember } from '../actions/historyRead';
 import { Amount, Fields, useSnapshot } from '../actions/shared';
 import { More } from '../chat/Alerts';
 import type { FeatureProps } from '../feature';
-import { revertReason } from '../governance/transactions';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { draftKey, loadDraft, saveDraft, type Draft } from './draft';
 import { readRoster, type Group, type Verification } from './read';
-import { confirmScores, sendScores, type Submission } from './transactions';
+import { confirmScores, scoreFailure, sendScores, type Submission } from './transactions';
 
 interface Props {
   ctx: FeatureProps;
@@ -304,15 +303,15 @@ export function ScoreGroup({ ctx, data, group }: Props) {
       setState({ hash, success: true, busy: true });
       window.scrollTo(0, 0);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : '';
-      const message = t[reason as keyof typeof t];
+      const { code, reason } = scoreFailure(error);
+      const message = t[code as keyof typeof t];
       setState({
         hash,
         error: hash
           ? t.unverified
           : typeof message === 'string'
             ? message
-            : [t.failedTx, revertReason(error)].filter(Boolean).join(' '),
+            : [t.failedTx, reason].filter(Boolean).join(' '),
       });
     } finally {
       await ctx.refresh().catch(() => setState((prev) => ({ ...prev, error: t.failed })));
@@ -320,6 +319,10 @@ export function ScoreGroup({ ctx, data, group }: Props) {
       setState((prev) => ({ ...prev, busy: false }));
     }
   }
+  // A phase change reloads this view, including when an already-sent transaction reverts.
+  const expiredDuty =
+    data.election?.status === election.failed && data.election.id === ctx.memberId && !group.done;
+  const error = expiredDuty ? t.roundChanged : state.error;
   return (
     <>
       <a className="link verify-back" href={'#/verify?id=' + id + '&round=' + round}>
@@ -353,8 +356,8 @@ export function ScoreGroup({ ctx, data, group }: Props) {
           </details>
         )}
       </header>
-      {(state.hash || state.error || state.busy) && (
-        <div className="verify-row" role={state.error ? 'alert' : 'status'}>
+      {(state.hash || error || state.busy) && (
+        <div className="verify-row" role={error ? 'alert' : 'status'}>
           {state.success ? (
             <strong className="verify-good" data-testid="verify-success">
               {group.count ? t.recordedScores : t.emptyDone}
@@ -362,7 +365,7 @@ export function ScoreGroup({ ctx, data, group }: Props) {
           ) : (
             state.busy && t.pendingTx
           )}
-          {state.error && <span className="verify-warn">{state.error}</span>}
+          {error && <span className="verify-warn">{error}</span>}
           {state.hash && <AddressCopy value={state.hash} lang={ctx.lang} />}
         </div>
       )}

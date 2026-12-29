@@ -94,6 +94,22 @@ it('keeps the previous ABI, manifest, lock and empty role set on late validation
   expect(catalog({ root }).scenarios).toEqual({ round: '0', roles: [] });
 });
 
+it('rejects a correctly hashed legacy scoring ABI before replacing the working deployment', () => {
+  catalog({ root, input });
+  const previous = snapshot();
+  const data = JSON.parse(devManifest);
+  const path = join(input, 'abis/GroupActionExecutor.json');
+  const abi = JSON.parse(read(path));
+  const submit = abi.find((item: { name?: string }) => item.name === 'submitOriginScores');
+  submit.inputs.pop();
+  const bytes = JSON.stringify(abi);
+  writeFileSync(path, bytes);
+  data.provenance.abiSha256.GroupActionExecutor = hash(bytes);
+  writeFileSync(manifest, JSON.stringify(data));
+  expect(() => catalog({ root, input })).toThrow('expectedRound');
+  expect(snapshot()).toEqual(previous);
+});
+
 it('rejects mismatched locks, the manual Anvil endpoint and public Anvil sync', () => {
   catalog({ root, input });
   vi.stubEnv('LOVE20_RPC', 'http://127.0.0.1:8545');

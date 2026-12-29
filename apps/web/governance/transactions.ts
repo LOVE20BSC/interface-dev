@@ -1,5 +1,4 @@
 import {
-  decodeErrorResult,
   encodeFunctionData,
   isAddressEqual,
   parseEventLogs,
@@ -13,6 +12,7 @@ import Vote from '../../../networks/abis/Vote.json';
 import GroupActionExecutor from '../../../networks/abis/GroupActionExecutor.json';
 import GroupServiceExecutor from '../../../networks/abis/GroupServiceExecutor.json';
 import LpExecutor from '../../../networks/abis/LpExecutor.json';
+import { contractRevert } from '../../../packages/chain/revert';
 import type { WriteRequest } from '../../../packages/chain/wallet';
 import type { VoteItem } from '../../../packages/protocol/voting';
 import { decodeConfig } from '../../../packages/protocol/voteProposal';
@@ -217,16 +217,5 @@ const errors = [Vote, Submit, GroupActionExecutor, GroupServiceExecutor, LpExecu
   .flat()
   .filter((item) => item.type === 'error') as Abi;
 export function revertReason(error: unknown) {
-  let cause = error;
-  while (cause && typeof cause === 'object') {
-    if ('data' in cause && typeof cause.data === 'string' && cause.data.startsWith('0x')) {
-      try {
-        const { errorName, args } = decodeErrorResult({ abi: errors, data: cause.data as Hex });
-        return errorName + '(' + (args ?? []).join(', ') + ')';
-      } catch {
-        return cause.data;
-      }
-    }
-    cause = 'cause' in cause ? cause.cause : undefined;
-  }
+  return contractRevert(error, errors)?.reason;
 }
