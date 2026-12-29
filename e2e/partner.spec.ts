@@ -1,0 +1,162 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { createPublicClient, getAddress, http, parseAbi, parseUnits, type Hex } from 'viem';
+import { endpoint } from './endpoint';
+
+const client = createPublicClient({
+  cacheTime: 0,
+  transport: http(endpoint.href, { retryCount: 0, timeout: 4000 }),
+});
+function rpc<T>(method: string, ...params: unknown[]) {
+  return client.request<{ Parameters: unknown[]; ReturnType: T }>({ method, params });
+}
+
+const { contracts } = JSON.parse(
+  readFileSync(new URL('../networks/dev/manifest.json', import.meta.url), 'utf8'),
+);
+const scenarios = JSON.parse(
+  readFileSync(new URL('../networks/dev/scenarios.json', import.meta.url), 'utf8'),
+);
+const history = BigInt(scenarios.round);
+const token = getAddress(contracts.LOVE20Token.address);
+const service = {
+  address: getAddress(contracts.GroupServiceExecutor.address),
+  abi: parseAbi([
+    'function currentVerifyRound() view returns (uint256)',
+    'function partners(address,uint256,uint256,uint256) view returns (uint256[],uint256[])',
+    'function partnerRewardBySourceActionIdByGroupId(address,uint256,uint256,uint256,uint256,uint256) view returns (uint256,bool)',
+  ]),
+};
+const shares = (round: bigint) =>
+  client.readContract({
+    ...service,
+    functionName: 'partners',
+    args: [token, round, 1n, 1n],
+  });
+const reward = (id: bigint) =>
+  client.readContract({
+    ...service,
+    functionName: 'partnerRewardBySourceActionIdByGroupId',
+    args: [token, history, id, 1n, 1n, 4n],
+  });
+
+test('合伙人核对并铸造两项历史分账，群主更新当前轮分成', async ({ page }) => {
+  test.setTimeout(90_000);
+  page.setDefaultTimeout(10_000);
+  const metadata = await rpc<{ chainId: number; clientVersion: string; forkedNetwork: unknown }>(
+    'anvil_metadata',
+  );
+  expect(metadata.chainId).toBe(31337);
+  expect(metadata.clientVersion).toMatch(/^anvil\//i);
+  expect(metadata.forkedNetwork).toBeNull();
+  expect(await client.getChainId()).toBe(31337);
+  const interval = await rpc<number | null>('anvil_getIntervalMining');
+  const auto = await rpc<boolean>('anvil_getAutomine');
+  const snapshot = await rpc<Hex>('evm_snapshot');
+  const ui = (name: string) => page.getByTestId('partner-' + name);
+  const action = ui('group-1').getByTestId('partner-action-1');
+  async function select(role: 'partner' | 'owner', round: bigint) {
+    await page.getByTestId('identity-switch').click();
+    await page.getByTestId('identity-' + role).click();
+    await ui('round').click();
+    await ui('round-input').fill(String(round));
+    await ui('round-input').press('Enter');
+    await expect(ui('round')).toHaveText('第 ' + round + ' 轮');
+    await ui(role === 'partner' ? 'partnered' : 'owned').click();
+    await expect(action).toBeVisible({ timeout: 10_000 });
+  }
+
+  try {
+    await rpc('anvil_setIntervalMining', 0);
+    await rpc('anvil_setAutomine', true);
+    await page.route('**/*', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.port === '8545' || (request.method() === 'POST' && url.origin !== endpoint.origin)) {
+        return route.abort();
+      }
+      await route.continue();
+    });
+    await page.goto('/#/partner', { waitUntil: 'domcontentloaded' });
+    await select('partner', history);
+    await expect(action).toContainText('30%');
+
+    for (const [id, amount] of [
+      [3n, '163,174.010947850563046741'],
+      [4n, '41,490.514024734484310994'],
+    ] as const) {
+      await test.step('合伙人 #4 核验并铸造服务 #' + id, async () => {
+        const wei = parseUnits(amount.replaceAll(',', ''), 18);
+        const display = amount + ' TestLOVE20';
+        const row = action.getByTestId('partner-service-' + token.toLowerCase() + '-' + id);
+        const mint = action.getByTestId('partner-mint-' + id);
+        expect(await reward(id)).toEqual([wei, false]);
+        await expect(row).toContainText(display);
+        await expect(row).toContainText('可铸造');
+        await row.click();
+        await expect(ui('proof-match')).toHaveText('复算结果与链上一致', { timeout: 10_000 });
+        await expect(ui('proof-amount')).toHaveText(display);
+        const total = '2,700,001.620000405000054 TestLOVE20';
+        await expect(ui('total-weight')).toHaveText(total);
+        await expect(ui('group-weight')).toHaveText(total);
+        await expect(ui('contributions')).toHaveText('按行动核对贡献');
+        await ui('contributions').click();
+        await expect(ui('contributions-match')).toHaveText('两项合计均与链上一致');
+        for (const [source, title, weight] of [
+          ['1', '社群内容共创 #1', '1,800,001.080000270000036 TestLOVE20'],
+          ['2', '新成员答疑 #2', '900,000.540000135000018 TestLOVE20'],
+        ] as const) {
+          const contribution = ui('contribution-' + source);
+          await expect(contribution.getByText(title, { exact: true })).toBeVisible();
+          await expect(contribution.getByText(weight, { exact: true })).toHaveCount(2);
+        }
+        await expect(ui('action-2')).toHaveCount(0);
+        await row.click();
+        await mint.click();
+        await expect(ui('success')).toContainText('合伙人激励已铸造', { timeout: 15_000 });
+        await expect(ui('success')).toContainText(display);
+        await ui('close').click();
+        expect(await reward(id)).toEqual([wei, true]);
+        await expect(row).toContainText('已铸造');
+        await expect(mint).toHaveCount(0);
+      });
+    }
+
+    await test.step('群主 #1 修改行动 #1 的本轮配置并核对历史轮', async () => {
+      const current = await client.readContract({ ...service, functionName: 'currentVerifyRound' });
+      expect(current).toBeGreaterThan(history);
+      await select('owner', current);
+      await ui('edit-1').click();
+      await expect(ui('id-0')).toHaveValue('4');
+      await expect(ui('percent-0')).toHaveValue('25');
+      await expect(ui('id-1')).toHaveValue('3');
+      await expect(ui('percent-1')).toHaveValue('10');
+      await ui('review').click();
+      await expect(ui('error')).toHaveText('请先修改名单或分成比例。');
+      await ui('percent-0').fill('12.5');
+      await ui('review').click();
+      await expect(ui('confirmation')).toContainText('12.5%');
+      await expect(ui('confirmation')).toContainText('22.5%');
+      await ui('confirm').click();
+      await expect(ui('success')).toContainText('分账已更新', { timeout: 15_000 });
+      await ui('close').click();
+      await expect(action).toContainText('12.5%');
+      expect(await shares(current)).toEqual([
+        [4n, 3n],
+        [parseUnits('0.125', 18), parseUnits('0.1', 18)],
+      ]);
+      expect(await shares(history)).toEqual([
+        [4n, 3n],
+        [parseUnits('0.3', 18), parseUnits('0.15', 18)],
+      ]);
+    });
+  } finally {
+    try {
+      await rpc('anvil_setAutomine', false);
+      expect(await rpc<boolean>('evm_revert', snapshot)).toBe(true);
+    } finally {
+      if (interval) await rpc('anvil_setIntervalMining', interval);
+      else await rpc('anvil_setAutomine', auto);
+    }
+  }
+});

@@ -1,120 +1,84 @@
-import { fileURLToPath, URL } from 'node:url';
-import tailwindcss from '@tailwindcss/vite';
+import { createRequire } from 'node:module';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, type HtmlTagDescriptor, type Plugin } from 'vite';
-import { DEPLOYMENT_FILES, resolveVariant, type EnvVariant } from './src/config/variant';
+import { defineConfig, type Plugin } from 'vite';
 
-function normalizeBase(raw: string | undefined): string {
-  const value = (raw ?? '/').trim();
-  if (value.length === 0 || value === '/') return '/';
-  const withLeading = value.startsWith('/') ? value : `/${value}`;
-  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
-}
+const { catalog } = createRequire(import.meta.url)('./tooling/catalog.mjs') as {
+  catalog: () => {
+    deployment: typeof __DEPLOYMENT__;
+    scenarios: typeof __SCENARIOS__;
+    abis: Map<string, Buffer>;
+  };
+};
 
-interface HtmlMetaOptions {
-  readonly variant: EnvVariant;
-  readonly base: string;
-  readonly siteOrigin: string | undefined;
-}
+const abiPrefix = '\0love20-abi:';
 
-/**
- * Build-time head injection (ADR-0001):
- *  - non-prod builds are noindex; SPA routes are not indexable anyway
- *  - canonical / og:url need absolute URLs, which must be baked in at build time
- */
-function htmlMetaPlugin(options: HtmlMetaOptions): Plugin {
+// Imports name the contract. Resolve them only to the bytes verified for this target.
+function lockedAbis(abis: Map<string, Buffer>): Plugin {
   return {
-    name: 'love20-html-meta',
-    transformIndexHtml(html): { html: string; tags: HtmlTagDescriptor[] } {
-      const tags: HtmlTagDescriptor[] = [];
-      if (options.variant !== 'prod') {
-        tags.push({
-          tag: 'meta',
-          attrs: { name: 'robots', content: 'noindex, nofollow' },
-          injectTo: 'head-prepend',
-        });
-      }
-      tags.push({
-        tag: 'meta',
-        attrs: { name: 'love20:variant', content: options.variant },
-        injectTo: 'head',
-      });
-      if (options.siteOrigin !== undefined) {
-        const origin = options.siteOrigin.replace(/\/$/, '');
-        const url = `${origin}${options.base}`;
-        tags.push(
-          { tag: 'link', attrs: { rel: 'canonical', href: url }, injectTo: 'head' },
-          { tag: 'meta', attrs: { property: 'og:url', content: url }, injectTo: 'head' },
-          {
-            tag: 'meta',
-            attrs: { property: 'og:image', content: `${origin}${options.base}og.png` },
-            injectTo: 'head',
-          },
-          {
-            tag: 'meta',
-            attrs: { property: 'og:image:width', content: '1200' },
-            injectTo: 'head',
-          },
-          {
-            tag: 'meta',
-            attrs: { property: 'og:image:height', content: '630' },
-            injectTo: 'head',
-          },
-          {
-            tag: 'meta',
-            attrs: { property: 'og:image:alt', content: 'LOVE20 去中心化社群铸币协议' },
-            injectTo: 'head',
-          },
-        );
-      }
-      return { html, tags };
+    name: 'locked-abis',
+    enforce: 'pre',
+    resolveId(source) {
+      const match = /^(?:\.\.\/)+networks\/abis\/([^/]+)\.json$/.exec(source);
+      if (match) return abiPrefix + match[1];
+    },
+    load(id) {
+      if (!id.startsWith(abiPrefix)) return;
+      const name = id.slice(abiPrefix.length);
+      const abi = abis.get(name + '.json');
+      if (!abi) this.error('Unpinned ABI: ' + name);
+      return 'export default ' + abi;
     },
   };
 }
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '');
-  const variant = resolveVariant(env.VITE_ENV, mode);
-  const base = normalizeBase(env.VITE_BASE);
-  const siteOrigin = env.VITE_SITE_ORIGIN;
-  const deploymentFile = DEPLOYMENT_FILES[variant];
+const publicBundle: Plugin = {
+  name: 'public-bundle',
+  apply: 'build',
+  generateBundle(_, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (file.type !== 'chunk') continue;
+      if (
+        file.moduleIds.some((id) => id.includes('/apps/web/local/')) ||
+        /anvil_(metadata|getAutomine|getIntervalMining|setAutomine|setIntervalMining|mine)/.test(
+          file.code,
+        )
+      ) {
+        this.error('Local Anvil controls in public bundle: ' + file.fileName);
+      }
+    }
+  },
+};
 
+export default defineConfig(() => {
+  const { deployment, scenarios, abis } = catalog();
+  const local = deployment.target === 'dev';
   return {
-    base,
-    plugins: [react(), tailwindcss(), htmlMetaPlugin({ variant, base, siteOrigin })],
-    resolve: {
-      alias: {
-        '@': fileURLToPath(new URL('./src', import.meta.url)),
-        '@deployments': fileURLToPath(
-          new URL(`./src/config/network/${deploymentFile}`, import.meta.url),
-        ),
-      },
+    base: './',
+    plugins: [react(), lockedAbis(abis), !local && publicBundle],
+    define: {
+      __LOCAL__: local,
+      __DEPLOYMENT__: JSON.stringify(deployment),
+      __SCENARIOS__: JSON.stringify(scenarios),
     },
     build: {
       target: 'es2022',
-      minify: 'terser',
-      terserOptions: {
-        compress: {
-          passes: 3,
-          pure_getters: true,
-          unsafe: true,
-          unsafe_arrows: true,
-          unsafe_methods: true,
+      outDir: 'dist',
+      emptyOutDir: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id, { getModuleInfo }) {
+            if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+            // Only group ABIs already needed by the overview. Feature-only ABIs stay lazy.
+            if (
+              id.startsWith(abiPrefix) &&
+              getModuleInfo(id)?.importers.some((file) => file.includes('/apps/web/overview/'))
+            )
+              return 'overview-abis';
+          },
         },
-        mangle: true,
-        format: { comments: false },
       },
-      sourcemap: false,
-      reportCompressedSize: true,
-      chunkSizeWarningLimit: 700,
     },
-    server: {
-      host: '127.0.0.1',
-      port: 5173,
-    },
-    preview: {
-      host: '127.0.0.1',
-      port: 4173,
-    },
+    server: { host: '127.0.0.1' },
+    preview: { host: '127.0.0.1' },
   };
 });

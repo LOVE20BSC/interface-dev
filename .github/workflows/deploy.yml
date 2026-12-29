@@ -1,223 +1,75 @@
-name: deploy-pages
-
-# Deploy exactly one build variant per repository to GitHub Pages (ADR-0002 §5).
-#
-# Environment selection is by repository-name keyword, never by branch:
-#   name contains "dev"   -> dev   (base /interface-dev/)
-#   else contains "test"  -> test  (base /interface-test/)
-#   else                  -> prod  (base /)
-# The lowercased name after the final "/" is tested in that order
-# (dev -> test -> prod), so every repository always resolves to one variant.
-# Accepted consequence: a fork whose name contains "dev" (for example
-# someone/interface-dev) builds the dev variant. The owner accepted this in
-# exchange for interface1 / interface2 / interface3 and other
-# bandwidth-splitting repositories (no dev/test keyword) falling through to
-# prod automatically.
-# `vars.VITE_ENV` (dev|test|prod) explicitly overrides the keyword and
-# `vars.VITE_BASE` overrides the base path. Only the `prepare` job branches;
-# the build receives plain VITE_ENV / VITE_BASE / VITE_SITE_ORIGIN values.
-#
-# Placeholders: none. All three repository names and the LOVE20BSC owner are
-# known today, so the base paths and the default site origin are real values,
-# not __GH_OWNER__ / __GH_REPO__ placeholders. When prod moves to a custom
-# domain, set the repository variable VITE_SITE_ORIGIN (e.g.
-# https://love20.example) instead of editing this file.
-#
-# release-guard (comment only, no enforcement): production deploys of
-# LOVE20BSC/interface are supposed to arrive only through
-# `pnpm release-to LOVE20BSC/interface`, i.e. a fast-forward push whose commit
-# was already released to the earlier repositories (ADR-0002 §4). Actions
-# cannot tell that push apart from a direct push or a web-UI merge, so nothing
-# in this workflow enforces the rule. The invariant relies on branch protection
-# in every participating repository: no direct pushes to `main`, no
-# pull-request merges, no force-pushes.
+name: Deploy Pages
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  prepare:
-    name: Resolve build variant
+  build:
     runs-on: ubuntu-latest
-    outputs:
-      environment: ${{ steps.resolve.outputs.environment }}
-      base_path: ${{ steps.resolve.outputs.base_path }}
-      site_origin: ${{ steps.resolve.outputs.site_origin }}
+    permissions:
+      contents: read
     steps:
-      - name: Resolve environment and base path
-        id: resolve
+      - name: Select deployment
         env:
           REPOSITORY: ${{ github.repository }}
-          REPOSITORY_OWNER: ${{ github.repository_owner }}
-          VITE_ENV_OVERRIDE: ${{ vars.VITE_ENV }}
-          VITE_BASE_OVERRIDE: ${{ vars.VITE_BASE }}
-          VITE_SITE_ORIGIN_OVERRIDE: ${{ vars.VITE_SITE_ORIGIN }}
+          OVERRIDE: ${{ vars.LOVE20_TARGET }}
         run: |
           set -euo pipefail
-
-          # ADR-0002 §5: match keywords in the repository name, never the full
-          # owner/repo identity and never a branch. Lowercasing the segment
-          # after the final "/" makes the rule deterministic for forks and for
-          # interface1 / interface2 / interface3. Order matters: dev wins over
-          # test, test wins over prod.
-          repo_name="$(printf '%s' "${REPOSITORY##*/}" | tr '[:upper:]' '[:lower:]')"
-          if [[ -n "${VITE_ENV_OVERRIDE}" ]]; then
-            environment="$(printf '%s' "${VITE_ENV_OVERRIDE}" | tr '[:upper:]' '[:lower:]')"
-          elif [[ "${repo_name}" == *dev* ]]; then
-            environment="dev"
-          elif [[ "${repo_name}" == *test* ]]; then
-            environment="test"
-          else
-            environment="prod"
-          fi
-
-          # Base path follows the resolved variant, not the repository's owner.
-          # vars.VITE_BASE still wins; normalize it to /prefix/ with one leading
-          # and one trailing slash.
-          case "${environment}" in
-            dev) default_base="/interface-dev/" ;;
-            test) default_base="/interface-test/" ;;
-            prod) default_base="/" ;;
+          repo="$(printf '%s' "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          case "$repo" in
+            love20bsc/interface-dev) target=dev ;;
+            love20bsc/interface-test) target=test ;;
+            love20bsc/interface) target=prod ;;
             *)
-              echo "::error::vars.VITE_ENV must be dev, test or prod (got '${environment}')."
-              exit 1
-              ;;
+              case "$OVERRIDE" in
+                dev|test|prod) target="$OVERRIDE" ;;
+                *) echo '::error::Set repository variable LOVE20_TARGET to dev, test or prod.'; exit 1 ;;
+              esac ;;
           esac
-          base_path="${VITE_BASE_OVERRIDE:-${default_base}}"
-          [[ "${base_path}" == /* ]] || base_path="/${base_path}"
-          [[ "${base_path}" == */ ]] || base_path="${base_path}/"
-
-          if [[ -n "${VITE_SITE_ORIGIN_OVERRIDE}" ]]; then
-            site_origin="${VITE_SITE_ORIGIN_OVERRIDE}"
-          else
-            # tr instead of ${VAR,,} so the script also runs on bash 3.2 (macOS)
-            # while producing the same lowercase Pages host.
-            owner_lower="$(printf '%s' "${REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-            site_origin="https://${owner_lower}.github.io"
+          if [[ -n "$OVERRIDE" && "$OVERRIDE" != "$target" ]]; then
+            echo "::error::$REPOSITORY requires LOVE20_TARGET=$target."
+            exit 1
           fi
+          echo "LOVE20_TARGET=$target" >> "$GITHUB_ENV"
+          echo "Building $REPOSITORY for $target"
 
-          {
-            echo "environment=${environment}"
-            echo "base_path=${base_path}"
-            echo "site_origin=${site_origin}"
-          } >> "${GITHUB_OUTPUT}"
-
-          {
-            echo "### Build variant"
-            echo ""
-            echo "| repository | vars.VITE_ENV | environment | base path | site origin |"
-            echo "| --- | --- | --- | --- | --- |"
-            echo "| \`${REPOSITORY}\` | \`${VITE_ENV_OVERRIDE:-<unset>}\` | \`${environment}\` | \`${base_path}\` | \`${site_origin}\` |"
-          } >> "${GITHUB_STEP_SUMMARY}"
-
-  check:
-    name: Check
-    runs-on: ubuntu-latest
-    steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-      - name: Reject committed private configuration
+      - name: Reject tracked account files
         run: |
           if [ -n "$(git ls-files -- '.account' '**/.account')" ]; then
-            echo "::error::.account must not be tracked by Git"
+            echo '::error::.account must not be tracked by Git'
             exit 1
           fi
 
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+          package-manager-cache: false
 
       - name: Install project pnpm
-        id: pnpm
-        run: |
-          npm install --global --ignore-scripts --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
-          echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+        run: npm install --global --ignore-scripts --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
 
-      - uses: actions/cache@v5
-        with:
-          path: ${{ steps.pnpm.outputs.store }}
-          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
 
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
-      - name: Check ABI deployment sources
-        run: pnpm abis:check --sources-only
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Lint
-        run: pnpm lint
-
-      # Same gate as the local pre-commit hook (`pnpm check` starts with this).
-      # Added 2026-11-17 with the one-off repo-wide format commit (owner chose
-      # to make Prettier a real gate instead of a config nobody ran).
-      - name: Format check
-        run: pnpm format:check
-
-      - name: Unit tests
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
-
-  build:
-    name: Build
-    needs: [prepare, check]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Install project pnpm
-        id: pnpm
-        run: |
-          npm install --global --ignore-scripts --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
-          echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v5
-        with:
-          path: ${{ steps.pnpm.outputs.store }}
-          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
-      # No conditionals here: prepare already resolved the variant and base.
-      # `pnpm build` runs typecheck, vite build, postbuild and the bundle budget.
-      - name: Build
-        run: pnpm build
-        env:
-          VITE_ENV: ${{ needs.prepare.outputs.environment }}
-          VITE_BASE: ${{ needs.prepare.outputs.base_path }}
-          VITE_SITE_ORIGIN: ${{ needs.prepare.outputs.site_origin }}
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
   deploy:
-    name: Deploy to GitHub Pages
-    needs: [check, build]
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -226,6 +78,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v5

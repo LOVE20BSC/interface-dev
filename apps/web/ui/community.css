@@ -1,0 +1,69 @@
+.community-sheet .community-current,
+.community-sheet .community-row,
+.community-sheet .community-row > button:first-child,
+.community-sheet .community-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.community-sheet .community-current {
+  padding: 12px 14px;
+  flex-wrap: wrap;
+}
+.community-sheet .community-current > div {
+  display: grid;
+  min-width: 0;
+  margin-right: auto;
+}
+.community-sheet .community-current strong {
+  font-size: 17px;
+}
+.community-sheet .community-current small,
+.community-sheet .community-pin,
+.community-sheet .community-row svg {
+  color: var(--muted);
+}
+.community-sheet .community-row {
+  padding: 0 12px 0 15px;
+}
+.community-sheet .community-row + .community-row {
+  border-top: 1px solid var(--line);
+}
+.community-sheet .community-row > button:first-child {
+  flex: 1;
+  min-height: 50px;
+  min-width: 0;
+  text-align: left;
+}
+.community-sheet .community-pin[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+.community-sheet .community-search,
+.community-sheet .link {
+  font-size: 13px;
+  min-height: 44px;
+  color: var(--accent);
+  margin-top: 6px;
+}
+.community-sheet form {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-bottom: 10px;
+}
+.community-sheet input {
+  min-width: 0;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 9px 13px;
+}
+.community-sheet .cta {
+  padding: 0 15px;
+}
+.community-sheet .error-msg {
+  grid-column: 1/-1;
+  margin-top: 2px;
+}

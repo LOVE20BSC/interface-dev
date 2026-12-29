@@ -1,0 +1,240 @@
+.phase-tools {
+  display: grid;
+  min-width: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  padding-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+
+.phase-tools .phase-line,
+.phase-tools.phase-wait,
+.phase-tools .phase-counter,
+.phase-tools .phase-button,
+.phase-tools .phase-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.phase-tools button {
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+.phase-tools button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.phase-tools button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.phase-tools :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.phase-tools .phase-summary {
+  padding: 10px 15px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.phase-tools .phase-title {
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+
+.phase-tools .phase-mode {
+  margin-left: auto;
+  color: var(--good);
+  font-weight: 600;
+  font-size: 12px;
+  text-align: right;
+}
+
+.phase-tools .phase-mode.is-pause {
+  color: var(--accent);
+}
+
+.phase-tools .phase-refresh {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
+  margin-right: -9px;
+  flex-shrink: 0;
+}
+
+.phase-tools .phase-heights {
+  margin: 10px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.phase-tools .phase-heights > :last-child,
+.phase-tools .phase-prediction > :last-child {
+  text-align: right;
+}
+
+.phase-tools .phase-heights strong {
+  display: block;
+  font-size: clamp(24px, 7vw, 32px);
+  letter-spacing: -0.035em;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.phase-tools .phase-track {
+  height: 6px;
+  background: var(--line);
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.phase-tools .phase-track > div {
+  height: 100%;
+  background: var(--brand);
+}
+
+.phase-tools .phase-bounds,
+.phase-tools .phase-prediction,
+.phase-tools .phase-sync-data {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.phase-tools .phase-bounds {
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.phase-tools .phase-prediction {
+  margin-top: 14px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+
+.phase-tools .phase-prediction b,
+.phase-tools .phase-sync-data strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.phase-tools .phase-section {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+}
+
+.phase-tools .phase-section + .phase-section {
+  border-top: 1px solid var(--line);
+}
+
+.phase-tools h3 {
+  font-size: 16px;
+  margin: 0 0 2px;
+}
+
+.phase-tools p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.phase-tools .phase-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 8px;
+}
+
+.phase-tools .phase-button {
+  justify-content: center;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  min-height: 44px;
+  padding: 7px 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.phase-tools .phase-next {
+  background: var(--brand);
+  color: #201b0d;
+  border-color: var(--brand);
+}
+
+.phase-tools .phase-step {
+  margin-top: 3px;
+}
+
+.phase-tools .phase-counter {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  gap: 0;
+  background: var(--panel);
+}
+
+.phase-tools .phase-counter button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+}
+
+.phase-tools .phase-counter input {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  line-height: 36px;
+  font-size: 16px;
+  padding: 0;
+  width: 56px;
+}
+
+.phase-tools summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+
+.phase-tools .phase-feedback {
+  position: sticky;
+  z-index: 1;
+  top: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--good);
+  font-size: 13px;
+}
+
+.phase-tools .phase-feedback span {
+  flex-basis: 100%;
+}
+
+.phase-tools .phase-feedback.error,
+.phase-tools .phase-edge {
+  color: var(--bad);
+}
