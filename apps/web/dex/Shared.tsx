@@ -4,7 +4,8 @@ import { type ReactNode } from 'react';
 import { formatUnits, isAddressEqual, type Address } from 'viem';
 import type { WalletAsset } from '../assets/read';
 import type { FeatureProps } from '../feature';
-import { Load, quantity } from '../ui/Shared';
+import { NumberValue } from '../ui/NumberValue';
+import { Load } from '../ui/Shared';
 import { dex } from './copy';
 import { market, type Market, type Selection } from './read';
 import './dex.css';
@@ -141,7 +142,7 @@ export function Field({
         <label htmlFor={'dex-' + id}>{label}</label>
         {account && (
           <span data-testid={'dex-balance-' + id}>
-            {t.balance} {quantity(asset.balance, asset.decimals, lang, 8)}
+            {t.balance} <NumberValue value={asset.balance} decimals={asset.decimals} lang={lang} />
           </span>
         )}
       </div>

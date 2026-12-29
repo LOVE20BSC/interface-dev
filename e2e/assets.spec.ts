@@ -24,6 +24,7 @@ import manifest from '../networks/dev/manifest.json' with { type: 'json' };
 import scenario from '../networks/dev/scenarios.json' with { type: 'json' };
 import { recordedFetch, test, expect } from './evidence';
 import { endpoint } from './endpoint';
+import { expectedNumber } from './numbers';
 
 const client = createPublicClient({
   cacheTime: 0,
@@ -45,6 +46,7 @@ const batch = addr('BatchTransfer');
 const pair = addr('UniswapV2Pair');
 const unit = 10n ** 18n;
 const value = (amount: bigint) => formatEther(amount) + ' TestLOVE20';
+const compactToken = (amount: bigint) => expectedNumber(amount) + ' TestLOVE20';
 const read = <T = bigint>(
   contract: Contract,
   functionName: string,
@@ -363,23 +365,22 @@ test('资产 · 六种 NFT 的钱包、治理和链群质押及自有与体验�
         community,
         parent,
       });
-      for (const [asset, quantity] of [
+      const balances = [
         [zeroAddress, native],
         [token, community],
         [wrapped, parent],
-      ] as const) {
-        await expect
-          .poll(async () => (await ui('wallet-' + asset).innerText()).replaceAll(',', ''))
-          .toContain(formatEther(quantity));
+      ] as const;
+      for (const [asset, quantity] of balances) {
+        await expect(ui('wallet-' + asset).locator('strong')).toHaveText(expectedNumber(quantity));
       }
       await expect(page.locator('main')).not.toContainText('USDT');
-      await expect(ui('liquidity')).toContainText(formatEther(stake[0]) + ' 份');
+      await expect(ui('liquidity')).toContainText(expectedNumber(stake[0]) + ' 份');
       await expect(ui('liquidity')).toContainText(
-        value(stake[4]) + ' + ' + formatEther(stake[5]) + ' TestWETH',
+        compactToken(stake[4]) + ' + ' + expectedNumber(stake[5]) + ' TestWETH',
       );
-      await expect(ui('boost')).toContainText(formatEther(stake[1]) + ' 份');
-      await expect(ui('activation')).toContainText(value(activation));
-      await expect(ui('verifier')).toContainText(value(verifier));
+      await expect(ui('boost')).toContainText(expectedNumber(stake[1]) + ' 份');
+      await expect(ui('activation')).toContainText(compactToken(activation));
+      await expect(ui('verifier')).toContainText(compactToken(verifier));
       await expect(ui('liquidity')).toHaveAttribute('href', '#/stake');
       await expect(ui('activation')).toHaveAttribute('href', '#/groups');
       await expect(ui('verifier')).toHaveAttribute('href', '#/verify');
@@ -391,13 +392,26 @@ test('资产 · 六种 NFT 的钱包、治理和链群质押及自有与体验�
           read('GroupJoin', 'joinedAmountByMemberId', key, block),
         ]);
         expect(info.ownAmount + info.providerAmount).toBe(sum);
-        await expect(ui('action-' + action)).toContainText('自有资金' + value(info.ownAmount));
         await expect(ui('action-' + action)).toContainText(
-          '已用体验代币' + value(info.providerAmount),
+          '自有资金' + compactToken(info.ownAmount),
+        );
+        await expect(ui('action-' + action)).toContainText(
+          '已用体验代币' + compactToken(info.providerAmount),
         );
         await expect(ui('action-' + action)).toHaveAttribute('href', '#/actions?id=' + action);
       }
       await width(page);
+      await page.getByRole('button', { name: '完整数值', exact: true }).click();
+      for (const [asset, quantity] of balances) {
+        const text = await ui('wallet-' + asset)
+          .locator('strong')
+          .innerText();
+        expect(text.replaceAll(',', '')).toBe(formatEther(quantity));
+      }
+      const shares = await ui('liquidity').locator('strong').innerText();
+      expect(shares.replaceAll(',', '')).toBe(formatEther(stake[0]) + ' 份');
+      await width(page);
+      await page.getByRole('button', { name: '简略', exact: true }).click();
     }
   });
 });
@@ -647,11 +661,15 @@ test('钱包 LP 双币折算 · 真实组池后转出 LP 和封装币', async ({
       const issued = await read('UniswapV2Pair', 'totalSupply', [], block);
       const owned = await balance(pair, member, block);
       expect(owned).toBe(expected);
-      const share = formatUnits((owned * 10000n + issued / 2n) / issued, 2) + '%';
-      await expect(pool).toContainText(formatEther(owned));
+      const hundredths = (owned * 10000n) / issued;
+      const share = owned && !hundredths ? '<0.01%' : formatUnits(hundredths, 2) + '%';
+      await expect(pool.locator('strong')).toHaveText(expectedNumber(owned));
       await expect(pool).toContainText('占全池 ' + share);
       await expect(pool).toContainText(
-        value((owned * a) / issued) + ' + ' + formatEther((owned * b) / issued) + ' TestWETH',
+        compactToken((owned * a) / issued) +
+          ' + ' +
+          expectedNumber((owned * b) / issued) +
+          ' TestWETH',
       );
       await expect(pool).toHaveAttribute('href', '#/pools?lp=' + pair);
       await evidence('LP-' + block, { block, x, y, issued, owned, share });
@@ -829,7 +847,9 @@ test('治理质押 · 解锁阶段的前一块与首块，五种主题和中英�
       owner,
     );
     await expect(page.getByText('解锁中 · 第 ' + until + ' 阶段可取回')).toBeVisible();
-    await expect(page.getByTestId('asset-liquidity')).toContainText(formatEther(stake[0]) + ' 份');
+    await expect(page.getByTestId('asset-liquidity')).toContainText(
+      expectedNumber(stake[0]) + ' 份',
+    );
     await rpc('anvil_mine', '0x1');
     expect(await read('Stake', 'canWithdraw', [token, 1n])).toBe(true);
     await expect(page.getByText('可取回', { exact: true })).toBeVisible();

@@ -3,7 +3,9 @@ import { BookOpen, ChevronRight, ExternalLink } from 'lucide-react';
 import { formatUnits, isAddressEqual, type Address } from 'viem';
 import { useState } from 'react';
 import type { FeatureProps } from '../feature';
-import { AddressCopy, Load, quantity } from '../ui/Shared';
+import { compactNumber, exactNumber, sharePercent } from '../../../packages/protocol/numbers';
+import { copy } from '../copy';
+import { AddressCopy, Load } from '../ui/Shared';
 import { readAt } from './shared';
 import { readChildren, type Community } from '../../../packages/chain/community';
 
@@ -140,8 +142,10 @@ export default function Token(
   const data = query.data;
   if (!data)
     return <Load lang={lang} retry={query.isError ? () => void query.refetch() : undefined} />;
-  const number = (v: bigint, d = data.decimals) => quantity(v, d, lang, precision ? d : 6);
-  const percent = (v: bigint) => formatUnits(v, 16) + '%';
+  const number = (v: bigint, d = data.decimals) =>
+    precision ? exactNumber(v, d) : compactNumber(v, d);
+  const percent = (v: bigint) =>
+    precision ? formatUnits(v, 16) + '%' : sharePercent(v, 10n ** 18n);
   const bar = (v: bigint) => ({
     width: data.cap ? Number((v * 10000n) / data.cap) / 100 + '%' : '0%',
   });
@@ -167,13 +171,7 @@ export default function Token(
             aria-pressed={precision}
             onClick={() => setPrecision(!precision)}
           >
-            {lang === 'zh'
-              ? precision
-                ? '简略'
-                : '完整数值'
-              : precision
-                ? 'Compact'
-                : 'Full precision'}
+            {precision ? copy[lang].compactValue : copy[lang].fullValue}
           </button>
         </div>
         <strong data-testid="token-supply">{number(data.supply)}</strong>

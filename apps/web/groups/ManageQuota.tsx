@@ -28,7 +28,7 @@ export function Impact({
   return (
     <div data-testid="quota-impact">
       <Fact label={t.receive}>
-        <Amount value={refund} asset={asset} />
+        <Amount value={refund} asset={asset} exact />
       </Fact>
       <h3>{t.impact}</h3>
       {!used ? (
@@ -36,11 +36,11 @@ export function Impact({
       ) : (
         <>
           <Fact label={t.usedChange}>
-            <Amount value={used} asset={asset} />
+            <Amount value={used} asset={asset} exact />
           </Fact>
           {own ? (
             <Fact label={t.retain}>
-              <Amount value={own} asset={asset} />
+              <Amount value={own} asset={asset} exact />
             </Fact>
           ) : (
             <p>{t.willExit}</p>
@@ -186,7 +186,7 @@ export function ManageQuota({ ctx, group, asset, grant, busy, submit, cancel, su
                       {t.useAll}
                     </button>
                     <Fact label={t.receive}>
-                      <Amount value={amount ?? 0n} asset={asset} />
+                      <Amount value={amount ?? 0n} asset={asset} exact />
                     </Fact>
                   </div>
                 )}

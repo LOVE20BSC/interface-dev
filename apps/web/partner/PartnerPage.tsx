@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { copy, type Language } from './copy';
-import { money, percent } from './format';
+import { compactNumber } from '../../../packages/protocol/numbers';
+import { percent } from './format';
 import Proof from './Proof';
 import {
   readGroup,
@@ -231,7 +232,8 @@ function ServiceRow({ ctx, config, service, ratio, current }: ServiceProps) {
           <>
             <span className={'ps-status ps-' + state}>{t[state]}</span>
             <strong className="ps-amount">
-              {current ? meta.data.symbol : money(reward.data.amount, meta.data)}
+              {!current && compactNumber(reward.data.amount, meta.data.decimals) + ' '}
+              {meta.data.symbol}
             </strong>
           </>
         )}

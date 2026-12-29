@@ -1,17 +1,11 @@
 import { formatUnits, maxUint256, numberToHex, parseUnits, type Hex } from 'viem';
+export { sharePercent as shareOf } from './numbers';
 
 const precision = 10n ** 18n;
 export const votes = (amount: bigint) => formatUnits(amount, 18);
 export const availableVotes = (limit: bigint, cast: bigint) => (limit > cast ? limit - cast : 0n);
 export const threshold = (total: bigint, ratio: bigint) =>
   (total * ratio + precision - 1n) / precision;
-
-export function shareOf(amount: bigint, total: bigint) {
-  if (!total) return '—';
-  if (!amount) return '0%';
-  if (amount * 10000n < total) return '<0.01%';
-  return formatUnits((amount * 10000n + total / 2n) / total, 2) + '%';
-}
 
 // The row being edited can reuse its own allocation. Votes have 18 decimal places on chain.
 export function quickAmount(available: bigint, assigned: bigint, current: bigint, percent: number) {

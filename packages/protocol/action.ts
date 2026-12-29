@@ -1,4 +1,5 @@
 import { isAddressEqual, maxUint256, parseUnits, zeroAddress, type Address } from 'viem';
+import { estimatedPercent } from './numbers';
 
 export function positiveId(input: string | null) {
   if (!input || !/^[1-9]\d{0,77}$/.test(input)) return undefined;
@@ -81,10 +82,9 @@ export function proposalBudget(pool: bigint, votes: bigint, totalVotes: bigint, 
 // is confined to compounding this illustrative rate over a fractional year.
 export function annualRate(budget: bigint, value: bigint | undefined, seconds: number | undefined) {
   if (!value) return '—';
-  if (!budget) return '0.00%';
+  if (!budget) return estimatedPercent(0);
   if (!seconds || seconds <= 0) return '—';
   const power = (Math.log1p(Number(budget) / Number(value)) * 31536000) / seconds;
   if (power >= Math.log(1e10)) return '≥1,000,000,000,000%';
-  const percent = Math.expm1(power) * 100;
-  return percent < 0.005 ? '<0.01%' : percent.toFixed(2) + '%';
+  return estimatedPercent(Math.expm1(power) * 100);
 }

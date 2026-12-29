@@ -1,6 +1,7 @@
 import { isAddressEqual, zeroAddress, formatUnits, type Address } from 'viem';
 import { ensureAllowance } from '../../../packages/chain/allowance';
 import type { FeatureProps } from '../feature';
+import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { managedId, reader, useChatQuery, type Manager, type Room, type ChatInfo } from './read';
@@ -102,15 +103,31 @@ export function Activation({ ctx, room }: { ctx: FeatureProps; room: Room }) {
         <div className="card data-card">
           <div>
             <span>{t.cost}</span>
-            {formatUnits(data.cost, data.decimals)} {data.symbol}
+            <b>
+              {formatUnits(data.cost, data.decimals)} {data.symbol}
+            </b>
           </div>
           <div>
             <span>{t.balance}</span>
-            {formatUnits(data.balance, data.decimals)} {data.symbol}
+            <b>
+              <NumberValue
+                value={data.balance}
+                decimals={data.decimals}
+                lang={ctx.lang}
+                symbol={data.symbol}
+              />
+            </b>
           </div>
           <div>
             <span>{t.allowance}</span>
-            {formatUnits(data.allowance, data.decimals)} {data.symbol}
+            <b>
+              <NumberValue
+                value={data.allowance}
+                decimals={data.decimals}
+                lang={ctx.lang}
+                symbol={data.symbol}
+              />
+            </b>
           </div>
           {needsApproval && ctx.longApproval && <div>{t.unlimited}</div>}
         </div>

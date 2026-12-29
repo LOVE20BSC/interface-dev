@@ -1,10 +1,11 @@
 import { ArrowLeftRight, ArrowUpRight, ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { formatUnits } from 'viem';
-import { Amount, Fact, useSnapshot } from '../actions/shared';
+import { useState, type ReactNode } from 'react';
+import { compactNumber, exactNumber } from '../../../packages/protocol/numbers';
+import { Fact, useSnapshot } from '../actions/shared';
 import { copy as appCopy } from '../copy';
 import type { FeatureProps } from '../feature';
-import { AddressCopy, Load, quantity } from '../ui/Shared';
+import { NumberValue } from '../ui/NumberValue';
+import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { participations, portfolio, stakes } from './read';
 import '../actions/actions.css';
@@ -19,9 +20,19 @@ function Entry({ href, children, testId }: { href: string; children: ReactNode; 
   );
 }
 
-function WalletBalances({ ctx }: { ctx: FeatureProps }) {
+type AssetProps = { ctx: FeatureProps; full: boolean };
+
+function assetNumbers(full: boolean) {
+  const number = full ? exactNumber : compactNumber;
+  const amount = (value: bigint, asset: { decimals: number; symbol: string }) =>
+    number(value, asset.decimals) + ' ' + asset.symbol;
+  return { number, amount };
+}
+
+function WalletBalances({ ctx, full }: AssetProps) {
   const { lang } = ctx;
   const t = copy[lang];
+  const { number, amount } = assetNumbers(full);
   const query = useSnapshot(ctx, ['portfolio'], () => portfolio(ctx));
   const data = query.data;
   return (
@@ -49,11 +60,17 @@ function WalletBalances({ ctx }: { ctx: FeatureProps }) {
             >
               <div className="asset-line">
                 <span>{asset.symbol}</span>
-                <strong>{quantity(asset.balance, asset.decimals, lang, asset.decimals)}</strong>
+                <strong>
+                  {full ? (
+                    exactNumber(asset.balance, asset.decimals)
+                  ) : (
+                    <NumberValue value={asset.balance} decimals={asset.decimals} lang={lang} />
+                  )}
+                </strong>
               </div>
             </div>
           ))}
-          {data.pools.map(({ asset, share, amount, other, parentAmount }) => (
+          {data.pools.map(({ asset, share, amount: tokenAmount, other, parentAmount }) => (
             <Entry
               key={asset.address}
               testId={'pool-' + asset.address}
@@ -61,14 +78,13 @@ function WalletBalances({ ctx }: { ctx: FeatureProps }) {
             >
               <div className="asset-line">
                 <span>{asset.symbol}</span>
-                <strong>{formatUnits(asset.balance, asset.decimals)}</strong>
+                <strong>{number(asset.balance, asset.decimals)}</strong>
               </div>
               <small>
                 {t.share} {share}
               </small>
               <small>
-                <Amount value={amount} asset={data.assets[0]} /> +{' '}
-                <Amount value={parentAmount} asset={other} />
+                {amount(tokenAmount, data.assets[0])} + {amount(parentAmount, other)}
               </small>
             </Entry>
           ))}
@@ -78,9 +94,10 @@ function WalletBalances({ ctx }: { ctx: FeatureProps }) {
   );
 }
 
-function MemberAssets({ ctx }: { ctx: FeatureProps }) {
+function MemberAssets({ ctx, full }: AssetProps) {
   const { lang } = ctx;
   const t = copy[lang];
+  const { number, amount } = assetNumbers(full);
   const stakeQuery = useSnapshot(ctx, ['assets-stake'], () => stakes(ctx));
   const actions = useSnapshot(ctx, ['assets-actions'], () => participations(ctx));
   const stake = stakeQuery.data;
@@ -102,19 +119,19 @@ function MemberAssets({ ctx }: { ctx: FeatureProps }) {
               <div className="asset-line">
                 {t.liquidity}
                 <strong>
-                  {formatUnits(stake.shares, 18)} {t.shares}
+                  {number(stake.shares)} {t.shares}
                 </strong>
               </div>
               <small>
-                <Amount value={stake.amount} asset={stake.asset} /> +{' '}
-                <Amount value={stake.parentAmount} asset={stake.parentAsset} />
+                {amount(stake.amount, stake.asset)} +{' '}
+                {amount(stake.parentAmount, stake.parentAsset)}
               </small>
             </Entry>
             <Entry href="#/stake" testId="boost">
               <div className="asset-line">
                 {t.boost}
                 <strong>
-                  {formatUnits(stake.boost, stake.asset.decimals)} {t.shares}
+                  {number(stake.boost, stake.asset.decimals)} {t.shares}
                 </strong>
               </div>
             </Entry>
@@ -133,20 +150,16 @@ function MemberAssets({ ctx }: { ctx: FeatureProps }) {
             <Entry href="#/groups" testId="activation">
               <div className="asset-line">
                 {t.activation}
-                <strong>
-                  <Amount value={stake.activation} asset={stake.asset} />
-                </strong>
+                <strong>{amount(stake.activation, stake.asset)}</strong>
               </div>
             </Entry>
             <Entry href="#/verify" testId="verifier">
               <div className="asset-line">
                 {t.verifierStake}
                 <strong>
-                  {stake.verifier === undefined ? (
-                    t.notStarted
-                  ) : (
-                    <Amount value={stake.verifier} asset={stake.asset} />
-                  )}
+                  {stake.verifier === undefined
+                    ? t.notStarted
+                    : amount(stake.verifier, stake.asset)}
                 </strong>
               </div>
             </Entry>
@@ -175,14 +188,8 @@ function MemberAssets({ ctx }: { ctx: FeatureProps }) {
                 <h3>
                   {action.title} #{String(action.id)}
                 </h3>
-                <Fact label={t.own}>
-                  <Amount value={action.own} asset={action} />
-                </Fact>
-                {action.group && (
-                  <Fact label={t.sponsored}>
-                    <Amount value={action.trial} asset={action} />
-                  </Fact>
-                )}
+                <Fact label={t.own}>{amount(action.own, action)}</Fact>
+                {action.group && <Fact label={t.sponsored}>{amount(action.trial, action)}</Fact>}
               </Entry>
             ))}
           </div>
@@ -194,6 +201,7 @@ function MemberAssets({ ctx }: { ctx: FeatureProps }) {
 
 export default function Assets(ctx: FeatureProps) {
   const t = appCopy[ctx.lang];
+  const [full, setFull] = useState(false);
   if (!ctx.account)
     return (
       <button className="cta" onClick={ctx.pick}>
@@ -205,10 +213,13 @@ export default function Assets(ctx: FeatureProps) {
       <div className="asset-line">
         <AddressCopy value={ctx.account} lang={ctx.lang} />
         {!!ctx.memberId && <small>NFT #{String(ctx.memberId)}</small>}
+        <button className="small-link link" aria-pressed={full} onClick={() => setFull(!full)}>
+          {full ? t.compactValue : t.fullValue}
+        </button>
       </div>
-      <WalletBalances ctx={ctx} />
+      <WalletBalances ctx={ctx} full={full} />
       {ctx.memberId ? (
-        <MemberAssets ctx={ctx} />
+        <MemberAssets ctx={ctx} full={full} />
       ) : (
         <button className="cta" onClick={ctx.pick}>
           {t.select}

@@ -14,6 +14,7 @@ import {
 import { test, expect, recordedFetch } from './evidence';
 import { endpoint } from './endpoint';
 import { address, account, token, client, abi, rpc, earnLaunchRight } from './launchFixture';
+import { expectedNumber } from './numbers';
 
 const actor = account('member');
 type Contract = Parameters<typeof address>[0];
@@ -255,6 +256,8 @@ test('直接池按 997/1000 核对指定支付、指定收到、授权和原生�
     await expect(ui(page, 'pay-token')).toHaveValue(token);
     await expect(ui(page, 'receive-token')).toHaveValue(zeroAddress);
     await expect(ui(page, 'pay-token').locator('option')).toHaveCount(3);
+    await expect(ui(page, 'balance-pay')).toHaveText('余额 ' + expectedNumber(before.community));
+    await expect(ui(page, 'balance-receive')).toHaveText('余额 ' + expectedNumber(before.native));
     await ui(page, 'pay').fill('0.1234567890123456789');
     await expect(ui(page, 'review')).toBeDisabled();
     await ui(page, 'pay').fill(fmt(input));
@@ -289,6 +292,9 @@ test('直接池按 997/1000 核对指定支付、指定收到、授权和原生�
     expect(await read('LOVE20Token', 'allowance', [actor, address(router)])).toBe(0n);
     await ui(page, 'flip').click();
     await expect(ui(page, 'pay-token')).toHaveValue(zeroAddress);
+    await expect(ui(page, 'balance-pay')).toHaveText('余额 ' + expectedNumber(first.after.native));
+    await ui(page, 'pay-25').click();
+    await expect(ui(page, 'pay')).toHaveValue(fmt(first.after.native / 4n));
     const receive = 3n * unit;
     const pay = exactOut(first.after.y, first.after.x, receive);
     const maximum = (pay * 10050n + 9999n) / 10000n;
@@ -413,11 +419,15 @@ test('封装及解封 1:1，TestWETH 直接池按固定输出核对授权上限'
 });
 
 async function checkPosition(page: Page, s: State) {
-  await expect(ui(page, 'reserves')).toContainText(fmt(s.x) + ' TestLOVE20');
-  await expect(ui(page, 'reserves')).toContainText(fmt(s.y) + ' TestWETH');
-  await expect(ui(page, 'position')).toContainText(fmt(s.lp) + ' LP');
-  await expect(ui(page, 'underlying')).toContainText(fmt((s.lp * s.x) / s.supply) + ' TestLOVE20');
-  await expect(ui(page, 'underlying')).toContainText(fmt((s.lp * s.y) / s.supply) + ' TestWETH');
+  await expect(ui(page, 'reserves')).toContainText(expectedNumber(s.x) + ' TestLOVE20');
+  await expect(ui(page, 'reserves')).toContainText(expectedNumber(s.y) + ' TestWETH');
+  await expect(ui(page, 'position')).toContainText(expectedNumber(s.lp) + ' LP');
+  await expect(ui(page, 'underlying')).toContainText(
+    expectedNumber((s.lp * s.x) / s.supply) + ' TestLOVE20',
+  );
+  await expect(ui(page, 'underlying')).toContainText(
+    expectedNumber((s.lp * s.y) / s.supply) + ' TestWETH',
+  );
   await width(page);
 }
 
@@ -433,7 +443,8 @@ test('普通模式储备比例组池，检查 LP、双币折算和原生币撤�
     await expect(ui(page, 'paired')).toHaveValue(zeroAddress);
     await expect(ui(page, 'prices')).toContainText('1 TestLOVE20 ≈ 0.0005 TestWETH');
     await expect(ui(page, 'prices')).toContainText('1 TestWETH ≈ 2,000 TestLOVE20');
-    await expect(ui(page, 'average')).toContainText('0.0005 TestWETH');
+    // The pair stores floor(2^112 / 2000), just below the exact spot ratio.
+    await expect(ui(page, 'average')).toContainText('0.000499999 TestWETH');
     const native = unit / 10n;
     const community = (native * before.x) / before.y;
     const minted = min((community * before.supply) / before.x, (native * before.supply) / before.y);
@@ -468,6 +479,10 @@ test('普通模式储备比例组池，检查 LP、双币折算和原生币撤�
       native: add.before.native - native - add.gas,
     });
     await checkPosition(page, add.after);
+    await ui(page, 'position').getByRole('button').click();
+    const full = page.getByRole('dialog', { name: '完整数值' });
+    await expect(full.getByText(fmt(add.after.lp), { exact: true })).toBeVisible();
+    await full.getByRole('button', { name: '关闭' }).click();
     await ui(page, 'remove').click();
     await ui(page, 'lp-50').click();
     const burn = add.after.lp / 2n;
@@ -719,13 +734,9 @@ test('发射子币后直接池缺失，首次注入锁定 1,000 个 LP 最小单
     expect(await read(pair, 'totalSupply', [], undefined, created)).toBe(supply);
     expect(await read(pair, 'balanceOf', [zeroAddress], undefined, created)).toBe(1000n);
     expect(await read(pair, 'balanceOf', [actor], undefined, created)).toBe(minted);
-    await expect(ui(page, 'position')).toContainText(fmt(minted) + ' LP');
-    await expect(ui(page, 'underlying')).toContainText(
-      fmt((minted * 5n * unit) / supply) + ' TestWAVE20',
-    );
-    await expect(ui(page, 'underlying')).toContainText(
-      fmt((minted * 2n * unit) / supply) + ' TestWETH',
-    );
+    await expect(ui(page, 'position')).toContainText('3.16227 LP');
+    await expect(ui(page, 'underlying')).toContainText('4.99999 TestWAVE20');
+    await expect(ui(page, 'underlying')).toContainText('1.99999 TestWETH');
     await expect(ui(page, 'average')).toContainText('观测数据不足');
   });
 });

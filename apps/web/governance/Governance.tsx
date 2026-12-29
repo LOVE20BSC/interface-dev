@@ -1,6 +1,7 @@
 import { hashKey, useQuery } from '@tanstack/react-query';
 import { ChevronRight, History, Layers3, Send } from 'lucide-react';
 import { useState } from 'react';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import {
   allocate,
   parseAmount,
@@ -12,9 +13,11 @@ import {
 } from '../../../packages/protocol/voting';
 import type { FeatureProps } from '../feature';
 import { categories, samePhase, type Row } from '../overview/read';
+import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { Candidates } from './Candidates';
 import { copy } from './copy';
+import { percent } from './Parameters';
 import { Create, Endorse, HistoryPage } from './Proposals';
 import { dashboard, scope } from './read';
 import { Fact, ProposalRow, useTransaction, type Context } from './Shared';
@@ -40,14 +43,14 @@ function Summary({ ctx, data }: Context) {
             <div>
               <span>{t.power}</span>
               <strong data-testid="gov-power">
-                {votes(community ? data.govTotal : data.power)}
+                <NumberValue value={community ? data.govTotal : data.power} lang={ctx.lang} />
               </strong>
               {!community && <small>{shareOf(data.power, data.govTotal)}</small>}
             </div>
             <div>
               <span>{t.boost}</span>
               <strong data-testid="gov-boost">
-                {votes(community ? data.boostTotal : data.boost)}
+                <NumberValue value={community ? data.boostTotal : data.boost} lang={ctx.lang} />
               </strong>
               {!community && <small>{shareOf(data.boost, data.boostTotal)}</small>}
             </div>
@@ -56,16 +59,16 @@ function Summary({ ctx, data }: Context) {
             <a className="gov-line" href="#/stake?view=community">
               <span>{t.lp}</span>
               <strong>
-                {votes(data.lp)} LP <ChevronRight size={14} />
+                {compactNumber(data.lp)} LP <ChevronRight size={14} />
               </strong>
             </a>
           ) : (
             <>
               <Fact label={t.cast} id="gov-cast">
-                {votes(data.cast)}
+                <NumberValue value={data.cast} lang={ctx.lang} />
               </Fact>
               <Fact label={t.available} id="gov-available">
-                {votes(data.available)}
+                <NumberValue value={data.available} lang={ctx.lang} />
               </Fact>
             </>
           )}
@@ -215,7 +218,7 @@ function Voting({ ctx, data }: Context) {
         </button>
       </div>
       <Fact label={t.reference} id="gov-reference">
-        {t.votes(votes(data.reference))} · {shareOf(data.ratio, 10n ** 18n)}
+        {t.votes(votes(data.reference))} · {percent(data.ratio)}
       </Fact>
       {mode === undefined && tx.status}
       {batch && (

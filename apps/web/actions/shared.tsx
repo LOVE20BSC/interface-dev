@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { formatUnits } from 'viem';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import type { FeatureProps } from '../feature';
+import { NumberValue } from '../ui/NumberValue';
 import { copy } from './copy';
 
 export function useSnapshot<T>(
@@ -76,13 +78,22 @@ export function Fields({ data }: { data: [string[], string[]] }) {
 export function Amount({
   value,
   asset,
+  exact,
+  lang,
 }: {
   value: bigint;
   asset: { decimals: number; symbol: string };
+  exact?: boolean;
+  lang?: FeatureProps['lang'];
 }) {
+  if (lang && !exact)
+    return (
+      <NumberValue value={value} decimals={asset.decimals} symbol={asset.symbol} lang={lang} />
+    );
   return (
     <>
-      {formatUnits(value, asset.decimals)} {asset.symbol}
+      {exact ? formatUnits(value, asset.decimals) : compactNumber(value, asset.decimals)}{' '}
+      {asset.symbol}
     </>
   );
 }

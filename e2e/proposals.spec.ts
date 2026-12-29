@@ -11,6 +11,7 @@ import {
   type Hex,
 } from 'viem';
 import { test, expect } from './evidence';
+import { expectedNumber } from './numbers';
 import {
   abi,
   account,
@@ -159,7 +160,11 @@ async function create(
   expect(owner).toBe(account('governor'));
   expect(await read('Submit', 'currentRound')).toBe(round);
   expect(await read('Submit', 'proposalIdBySubmitterId', token, round, 5n)).toBe(0n);
-  await expect(page.locator('.gov-card').first()).toContainText(formatEther(threshold));
+  const rule = page.locator('.gov-card').first();
+  await expect(rule).toContainText(formatEther(threshold));
+  await expect(rule.locator('.ov-info').filter({ hasText: '治理权' }).locator('strong')).toHaveText(
+    expectedNumber(power),
+  );
   await checkWidth(page);
   await ui(page, 'create-send').click();
   await expect(ui(page, 'success')).toContainText('已创建并推举 #' + id);

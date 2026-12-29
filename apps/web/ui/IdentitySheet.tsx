@@ -6,7 +6,8 @@ import { identities, deployment, chain, client } from '../../../packages/chain/d
 import type { Identity } from '../../../packages/chain/wallet';
 import { copy, roles, type Lang, type Role } from '../copy';
 import { rolesForTesting, getRole } from '../preferences';
-import { AddressCopy, quantity, Sheet } from './Shared';
+import { NumberValue } from './NumberValue';
+import { AddressCopy, Sheet } from './Shared';
 
 export function IdentitySheet({
   current,
@@ -91,8 +92,16 @@ export function IdentitySheet({
           <div className="current-wallet">
             <span>{t.native}</span>
             <b>
-              {quantity(balance.data, chain.nativeCurrency.decimals, lang)}{' '}
-              {chain.nativeCurrency.symbol}
+              {balance.data === undefined ? (
+                '—'
+              ) : (
+                <NumberValue
+                  value={balance.data}
+                  decimals={chain.nativeCurrency.decimals}
+                  symbol={chain.nativeCurrency.symbol}
+                  lang={lang}
+                />
+              )}
             </b>
           </div>
         </>

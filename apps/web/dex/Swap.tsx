@@ -3,10 +3,10 @@ import { ArrowDownUp } from 'lucide-react';
 import { useState } from 'react';
 import { formatUnits, isAddressEqual, zeroAddress, type Address } from 'viem';
 import { parseAmount } from '../../../packages/protocol/action';
-import type { Side } from '../../../packages/protocol/dex';
+import { poolPrice, type Side } from '../../../packages/protocol/dex';
 import type { FeatureProps } from '../feature';
 import { Slippage } from '../stake/Slippage';
-import { AddressCopy, Load, quantity } from '../ui/Shared';
+import { AddressCopy, Load } from '../ui/Shared';
 import { dex } from './copy';
 import { Trade } from './Review';
 import { Exchange, Fact, Field, snapshot } from './Shared';
@@ -136,12 +136,7 @@ function SwapForm({
                 </div>
                 <strong>
                   1 {token.symbol} ≈{' '}
-                  {quantity(
-                    (pool.parent * 10n ** BigInt(token.decimals)) / pool.token,
-                    other.decimals,
-                    lang,
-                    10,
-                  )}{' '}
+                  {poolPrice(pool.token, pool.parent, token.decimals, other.decimals)}{' '}
                   {other.symbol}
                 </strong>
               </>

@@ -1,4 +1,5 @@
 import { maxUint256, type Address } from 'viem';
+import { compactRatio } from './numbers';
 import { directLiquidity, lpAmounts, minimumShares, type Pool } from './stake';
 
 export type Side = 'pay' | 'receive';
@@ -128,9 +129,26 @@ export function cumulativePrice(
   return BigInt.asUintN(256, total + ((output << 112n) / input) * elapsed);
 }
 
-export function meanPrice(start: bigint, end: bigint, seconds: bigint, decimals: number) {
-  const denominator = seconds << 112n;
-  const scaled = BigInt.asUintN(256, end - start) * 10n ** BigInt(decimals);
-  // Round the display price once after removing the UQ112x112 scale.
-  return (scaled + denominator / 2n) / denominator;
+export function poolPrice(
+  input: bigint,
+  output: bigint,
+  inputDecimals: number,
+  outputDecimals: number,
+) {
+  return compactRatio(output * 10n ** BigInt(inputDecimals), input * 10n ** BigInt(outputDecimals));
+}
+
+export function meanPrice(
+  start: bigint,
+  end: bigint,
+  seconds: bigint,
+  inputDecimals: number,
+  outputDecimals: number,
+) {
+  return poolPrice(
+    seconds << 112n,
+    BigInt.asUintN(256, end - start),
+    inputDecimals,
+    outputDecimals,
+  );
 }

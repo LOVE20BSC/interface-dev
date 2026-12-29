@@ -12,6 +12,7 @@ import {
 } from 'viem';
 import { endpoint } from './endpoint';
 import { expect, test } from './evidence';
+import { expectedNumber } from './numbers';
 import { abi, account, address, client, read, rpc, token } from './launchFixture';
 import { createLpAction } from './actionFixture';
 
@@ -206,7 +207,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
     await test.step('只取首屏 6 个群，展开前不读名册，按编号跨两页索引直查', async () => {
       await page.goto(path);
       const summary = ui('history-participation');
-      await expect(summary).toContainText(formatEther(expectedAmount) + ' TestLOVE20');
+      await expect(summary).toContainText(expectedNumber(expectedAmount) + ' TestLOVE20');
       await expect(summary).toContainText('有余额的链群130');
       await expect(summary).toContainText('应验链群129');
       await expect(summary).toContainText('参与人数139');
@@ -243,7 +244,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
       await page.getByText('当前参与成员', { exact: true }).click();
       await page.getByText('激活质押公示', { exact: true }).click();
       await expect(ui('stake-disclosure')).toContainText('激活群数129');
-      await expect(ui('stake-action')).toContainText(formatEther(stake * BigInt(groups.length)));
+      await expect(ui('stake-action')).toContainText(expectedNumber(stake * BigInt(groups.length)));
       await ui('stake-disclosure')
         .getByRole('button', { name: '加载更多' })
         .scrollIntoViewIfNeeded();
@@ -384,7 +385,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
       const items = page.locator('[data-testid^="history-member-"]');
       await expect(items).toHaveCount(8);
       await ui('action-member').fill(String(last));
-      await expect(ui('action-lp-details')).toContainText(formatEther(deduction) + ' LP');
+      await expect(ui('action-lp-details')).toContainText(expectedNumber(deduction) + ' LP');
       await page.getByRole('button', { name: '加载更多' }).scrollIntoViewIfNeeded();
       await expect(items).toHaveCount(9);
       await width();

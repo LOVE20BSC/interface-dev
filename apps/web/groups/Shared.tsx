@@ -42,12 +42,12 @@ export function Approval({
   return (
     <div>
       <Fact label={t.wallet}>
-        <Amount value={asset.balance} asset={asset} />
+        <Amount value={asset.balance} asset={asset} lang={ctx.lang} />
       </Fact>
       {amount > 0n && (
         <>
           <Fact label={t.allowance}>
-            <Amount value={asset.allowance} asset={asset} />
+            <Amount value={asset.allowance} asset={asset} lang={ctx.lang} />
           </Fact>
           {asset.allowance < amount && (
             <>
@@ -145,7 +145,7 @@ export function Receipt({
       <div>
         {result.balance !== undefined && (
           <Fact label={t.afterBalance}>
-            <Amount value={result.balance} asset={asset} />
+            <Amount value={result.balance} asset={asset} exact />
           </Fact>
         )}
         {result.listed !== undefined && (

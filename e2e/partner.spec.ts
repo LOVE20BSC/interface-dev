@@ -120,7 +120,7 @@ test('合伙人核对并铸造两项历史分账，群主更新当前轮分成',
         const row = action.getByTestId('partner-service-' + token.toLowerCase() + '-' + id);
         const mint = action.getByTestId('partner-mint-' + id);
         expect(await reward(id)).toEqual([wei, false]);
-        await expect(row).toContainText(display);
+        await expect(row).toContainText(amount.split('.')[0] + ' TestLOVE20');
         await expect(row).toContainText('可铸造');
         await row.click();
         await expect(ui('proof-match')).toHaveText('复算结果与链上一致', { timeout: 10_000 });

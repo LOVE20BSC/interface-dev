@@ -11,6 +11,7 @@ import {
 } from 'viem';
 import { endpoint } from './endpoint';
 import { expect, test } from './evidence';
+import { expectedNumber } from './numbers';
 import { abi, account, address, client, read, rpc, token } from './launchFixture';
 
 const memberId = 2n;
@@ -150,7 +151,7 @@ test('我的 · 成员 #2 共用参与明细和待处理，链群停用后从提
     expect(count).toBe(2n);
     expect(new Set(ids)).toEqual(new Set([1n, actionId]));
     expect(lp).toEqual([[], 0n]);
-    const money = (amount: bigint) => formatUnits(amount, decimals) + ' ' + symbol;
+    const money = (amount: bigint) => expectedNumber(amount, decimals) + ' ' + symbol;
     const threshold = (votes * ratio + unit - 1n) / unit;
     const pending = page
       .locator('section')
@@ -256,7 +257,7 @@ test('我的 · 成员 #2 共用参与明细和待处理，链群停用后从提
       expect(cause.data).toMatchObject({ errorName: 'GroupNotActive', args: [groupId] });
       await ui('action-exit').click();
       await expect(ui('action-position').locator('fieldset')).toContainText(
-        money(original.ownAmount),
+        formatUnits(original.ownAmount, decimals) + ' ' + symbol,
       );
       const event = await confirm(page, 'action');
       const expected = { tokenAddress: token, round, actionId, memberId, groupId };

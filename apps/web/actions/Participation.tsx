@@ -9,6 +9,7 @@ import {
   validField,
 } from '../../../packages/protocol/action';
 import type { FeatureProps } from '../feature';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { findGroup, groupById, readQuotas, type Action, type Group } from './read';
@@ -198,7 +199,8 @@ export default function Participation({ ctx, action }: Props) {
   const needsFields = editing || (joining && !total);
   const preview = amount ?? 0n;
   const needsApproval = joining && !provider && preview > action.allowance;
-  const money = (value: bigint) => <Amount value={value} asset={action} />;
+  const money = (value: bigint) => <Amount value={value} asset={action} lang={ctx.lang} />;
+  const exactAmount = (value: bigint) => <Amount value={value} asset={action} exact />;
   const loadingSource = joining && !lp && (!group || (!!provider && !grants.data));
   let warning: string | undefined;
   if (joining && !loadingSource) {
@@ -311,16 +313,18 @@ export default function Participation({ ctx, action }: Props) {
           {action.pair && !!action.pair.supply && (
             <div className="act-inset">
               <Fact label={action.pair.first.symbol}>
-                {formatUnits(
-                  (total * action.pair.reserve0) / action.pair.supply,
-                  action.pair.first.decimals,
-                )}
+                <NumberValue
+                  value={(total * action.pair.reserve0) / action.pair.supply}
+                  decimals={action.pair.first.decimals}
+                  lang={ctx.lang}
+                />
               </Fact>
               <Fact label={action.pair.second.symbol}>
-                {formatUnits(
-                  (total * action.pair.reserve1) / action.pair.supply,
-                  action.pair.second.decimals,
-                )}
+                <NumberValue
+                  value={(total * action.pair.reserve1) / action.pair.supply}
+                  decimals={action.pair.second.decimals}
+                  lang={ctx.lang}
+                />
               </Fact>
             </div>
           )}
@@ -449,11 +453,13 @@ export default function Participation({ ctx, action }: Props) {
                 )}
                 {!lp && (
                   <>
-                    <Fact label={t.minimum}>{money(action.minimum)}</Fact>
-                    <Fact label={t.maximum}>{money(action.maximum)}</Fact>
+                    <Fact label={t.minimum}>{exactAmount(action.minimum)}</Fact>
+                    <Fact label={t.maximum}>{exactAmount(action.maximum)}</Fact>
                   </>
                 )}
-                <Fact label={t.available}>{loadingSource ? '—' : money(warning ? 0n : limit)}</Fact>
+                <Fact label={t.available}>
+                  {loadingSource ? '—' : exactAmount(warning ? 0n : limit)}
+                </Fact>
               </div>
             </>
           )}
@@ -487,16 +493,16 @@ export default function Participation({ ctx, action }: Props) {
               </div>
               {(warning || invalid) && <p role="alert">{warning || invalid}</p>}
               {amount && !invalid && !warning && (
-                <Fact label={t.after}>{money(take ? total - amount : total + amount)}</Fact>
+                <Fact label={t.after}>{exactAmount(take ? total - amount : total + amount)}</Fact>
               )}
             </>
           )}
           {needsFields && <PublicFields action={action} values={values} edit={setValues} t={t} />}
           {mode === 'exit' && (
             <div className="act-inset">
-              <Fact label={t.receive}>{money(ownAmount)}</Fact>
-              {!!providerAmount && <Fact label={t.restore}>{money(providerAmount)}</Fact>}
-              <Fact label={t.after}>{money(0n)}</Fact>
+              <Fact label={t.receive}>{exactAmount(ownAmount)}</Fact>
+              {!!providerAmount && <Fact label={t.restore}>{exactAmount(providerAmount)}</Fact>}
+              <Fact label={t.after}>{exactAmount(0n)}</Fact>
             </div>
           )}
           {needsApproval && !invalid && !warning && (

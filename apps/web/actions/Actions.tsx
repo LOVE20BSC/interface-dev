@@ -1,9 +1,10 @@
 import { lazy, useState } from 'react';
 import { ChevronRight, MessageCircle } from 'lucide-react';
-import { formatUnits } from 'viem';
 import { useAlerts } from '../chat/Alerts';
 import { positiveId } from '../../../packages/protocol/action';
+import { compactNumber, exactNumber, sharePercent } from '../../../packages/protocol/numbers';
 import type { FeatureProps } from '../feature';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { reader } from '../overview/read';
 import {
@@ -46,11 +47,11 @@ function Rules({ ctx, data, action }: DetailProps) {
               {service.data.symbol}
               <AddressCopy lang={ctx.lang} value={service.data.token} />
             </Fact>
-            <Fact label={t.verifierRatio}>{formatUnits(service.data.verifier, 16)}%</Fact>
-            <Fact label={t.multiplier}>{formatUnits(service.data.multiplier, 18)}×</Fact>
+            <Fact label={t.verifierRatio}>{sharePercent(service.data.verifier, 10n ** 18n)}</Fact>
+            <Fact label={t.multiplier}>{exactNumber(service.data.multiplier)}×</Fact>
             {service.data.layers.map((n, i) => (
               <Fact key={i} label={t.layer(i)}>
-                {formatUnits(n, 16)}%
+                {sharePercent(n, 10n ** 18n)}
               </Fact>
             ))}
             <a className="act-nav" href={'#/rewards?type=service&id=' + row.head.id}>
@@ -77,10 +78,10 @@ function Rules({ ctx, data, action }: DetailProps) {
           ) : (
             <>
               <Fact label={t.minimum}>
-                <Amount value={action.minimum} asset={action} />
+                <Amount value={action.minimum} asset={action} exact />
               </Fact>
               <Fact label={t.maximum}>
-                <Amount value={action.maximum} asset={action} />
+                <Amount value={action.maximum} asset={action} exact />
               </Fact>
               {!!action.schema[0].length && (
                 <details>
@@ -99,15 +100,15 @@ function Rules({ ctx, data, action }: DetailProps) {
       )}
       <div>
         <Fact label={t.author}>#{String(row.head.author)}</Fact>
-        <Fact label={t.totalVotes}>{formatUnits(stats.totalVotes, 18)}</Fact>
-        <Fact label={t.share}>
-          {stats.totalVotes ? formatUnits((row.votes * 10000n) / stats.totalVotes, 2) + '%' : '—'}
+        <Fact label={t.totalVotes}>
+          <NumberValue value={stats.totalVotes} decimals={18} lang={ctx.lang} />
         </Fact>
+        <Fact label={t.share}>{sharePercent(row.votes, stats.totalVotes)}</Fact>
         <Fact label={t.budget}>
-          {formatUnits(budget, 18)} {ctx.symbol}
+          <NumberValue value={budget} decimals={18} lang={ctx.lang} symbol={ctx.symbol} />
         </Fact>
         {row.myVotes !== undefined && (
-          <Fact label={t.myVotes}>{t.votes(formatUnits(row.myVotes, 18))}</Fact>
+          <Fact label={t.myVotes}>{t.votes(compactNumber(row.myVotes))}</Fact>
         )}
         <Fact label={t.executor}>
           <AddressCopy lang={ctx.lang} value={row.body.executor} />
@@ -228,9 +229,9 @@ function Detail({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
           {row.body.title} <span className="act-id">#{String(id)}</span>
         </h2>
         <div className="act-votes">
-          <span>{t.votes(formatUnits(row.votes, 18))}</span>
+          <span>{t.votes(compactNumber(row.votes))}</span>
           <span>
-            {t.eligibility} {formatUnits(stats.threshold, 18)}
+            {t.eligibility} {exactNumber(stats.threshold)}
           </span>
           {(!row.votes || row.votes < stats.threshold) && (
             <span className="act-warning">{t.noReward}</span>

@@ -1,6 +1,7 @@
 import { decodeFunctionData, formatEther, numberToHex } from 'viem';
 import { test, expect } from './evidence';
 import { abi, account, rpc, token } from './launchFixture';
+import { expectedNumber } from './numbers';
 import {
   checkWidth,
   group,
@@ -21,25 +22,44 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
     const [shares, boost, period] = await read<bigint[]>('Stake', 'memberStake', token, 5n);
     const power = shares * period;
     const balance = power - 100n * unit;
-    const [total, ratio] = await Promise.all([
+    const [total, ratio, [, lp]] = await Promise.all([
       read<bigint>('Stake', 'totalGovPower', ...key),
       read<bigint>('Mint', 'PROPOSAL_REWARD_MIN_VOTE_RATIO'),
+      read<bigint[]>('Stake', 'totalStake', token),
     ]);
     const line = (total * ratio + unit - 1n) / unit;
     const tally = () =>
       read<bigint[]>('Vote', 'voteAmountsByMemberIdByProposalIds', ...key, 5n, [1n, 2n, 3n, 4n]);
     const assignment = (action: bigint) =>
       read<bigint[]>(group, 'voteAmountsByVerifierIds', ...key, action, [1n, 6n]);
+    async function checkAmount(name: string, value: bigint) {
+      const compact = expectedNumber(value);
+      const exact = formatEther(value);
+      await expect(ui(name)).toHaveText(compact);
+      const button = ui(name).getByRole('button');
+      if (compact.replaceAll(',', '') === exact) {
+        await expect(button).toHaveCount(0);
+        return;
+      }
+      await button.click();
+      const full = page.getByRole('dialog', { name: '完整数值' });
+      await expect(full.locator('b')).toHaveText(exact);
+      await full.getByRole('button', { name: '关闭' }).click();
+    }
     await test.step('用质押份额和承诺期复算票数，核对社区参考线与原始票源', async () => {
       await select(page, 'governor');
       expect(await read('Vote', 'maxVoteAmount', token, 5n)).toBe(power);
       expect(await tally()).toEqual([40n, 20n, 25n, 15n].map((n) => n * unit));
-      await expect(ui('power')).toHaveText(formatEther(power));
-      await expect(ui('available')).toHaveText(formatEther(balance));
+      await checkAmount('power', power);
+      await checkAmount('boost', boost);
+      await checkAmount('available', balance);
       await expect(ui('cast')).toHaveText('100');
       await expect(ui('reference')).toContainText(formatEther(line));
       await page.getByRole('button', { name: '社区', exact: true }).click();
-      await expect(ui('power')).toHaveText(formatEther(total));
+      await checkAmount('power', total);
+      await expect(page.getByRole('link', { name: /社区流动性质押/ }).locator('strong')).toHaveText(
+        expectedNumber(lp) + ' LP',
+      );
       await page.getByRole('button', { name: '我的', exact: true }).click();
       await checkWidth(page);
     });
@@ -88,6 +108,8 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       await ui('row-2').getByRole('button', { name: '25%' }).click();
       await expect(ui('amount-2')).toHaveValue(formatEther((balance - 13n * unit) / 4n));
       await ui('row-2').getByRole('button', { name: '100%' }).click();
+      await expect(ui('amount-2')).toHaveValue(formatEther(balance - 13n * unit));
+      await expect(ui('allocated')).toHaveText(formatEther(balance));
       await expect(ui('left')).toHaveText('0');
       await ui('amount-3').fill('15');
       await expect(ui('left')).toHaveText('15');
@@ -163,7 +185,7 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       expect(await tally()).toEqual([53n, 32n, 40n, 15n].map((n) => n * unit));
       expect(await assignment(1n)).toEqual([0n, 53n * unit]);
       expect(await assignment(2n)).toEqual([12n * unit, 20n * unit]);
-      await expect(ui('available')).toHaveText(formatEther(balance - 40n * unit));
+      await checkAmount('available', balance - 40n * unit);
       await expect(ui('reference')).toContainText(formatEther(line));
     });
     await test.step('单项追投只投提案，错误参数返回可解码原因，历史保留三种去向', async () => {
@@ -211,14 +233,14 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
         await page.getByTestId('theme-' + theme).click();
         await page.getByTestId('nav-governance').click();
         await expect(page.locator('html')).toHaveAttribute('data-skin', theme);
-        await expect(ui('power')).toHaveText(formatEther(power));
+        await expect(ui('power')).toHaveText(expectedNumber(power));
         await expect(ui('reference')).toContainText(formatEther(line) + ' votes');
         await expect(ui('row-1')).toContainText('社群内容共创');
         for (const amount of ['power', 'available', 'reference']) {
           expect(
             await ui(amount).evaluate((element) => {
               const range = document.createRange();
-              range.selectNodeContents(element);
+              range.selectNodeContents(element.querySelector('button') ?? element);
               return new Set(Array.from(range.getClientRects(), (rect) => rect.top)).size;
             }),
             amount,
@@ -311,7 +333,7 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
       await expect(ui('person-1')).toContainText('参选轮次第 ' + round + ' 轮');
       await ui('person-6').getByRole('button', { name: '近五轮履约' }).click();
       await expect(ui('person-6')).toContainText('指定票来源');
-      await expect(ui('person-6')).toContainText('#5' + formatEther(leader) + ' 票');
+      await expect(ui('person-6')).toContainText('#5' + expectedNumber(leader) + ' 票');
       for (const id of [6, 1])
         await ui('person-' + id)
           .getByRole('button', { name: '对比' })
@@ -374,7 +396,7 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
         due++;
         if (status === 3) done++;
       }
-      await expect(metrics('指定票')).toHaveText([formatEther(leader), '0']);
+      await expect(metrics('指定票')).toHaveText([expectedNumber(leader), '0']);
       await expect(metrics('近五轮履约')).toHaveText([
         due ? done + ' / ' + due : '暂无到期职责',
         '暂无到期职责',

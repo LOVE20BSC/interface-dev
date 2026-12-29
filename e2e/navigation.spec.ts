@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { recordedFetch, expect, test } from './evidence';
-import { createPublicClient, getAddress, http, parseAbi } from 'viem';
+import { createPublicClient, formatUnits, getAddress, http, parseAbi } from 'viem';
 import { partnerPayout, events } from './chain';
 import { endpoint } from './endpoint';
 
@@ -85,8 +85,38 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   await page.goto('/#/mine', { waitUntil: 'domcontentloaded' });
   await select('partner', 4);
   const pending = control('pending-share');
-  // The card truncates 204664.524972585047357735 to six fractional digits.
-  await expect(pending).toContainText('204,664.524972 TestLOVE20');
+  const task = control('pending-rewards');
+  await expect(task.locator('strong')).toHaveText('204,664 TestLOVE20');
+  await task.getByRole('button', { name: /完整数值/ }).click();
+  const full = page.getByRole('dialog', { name: '完整数值' });
+  const raw = formatUnits(rewards[0] + rewards[1], 18);
+  await expect(full.locator('.full-number b')).toHaveText(raw);
+  await checkWidth();
+  // Substitute only the clipboard to avoid modifying the machine's clipboard in CI.
+  await page.evaluate(() => {
+    let text = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          text = value;
+        },
+        readText: async () => text,
+      },
+    });
+  });
+  await full.getByRole('button', { name: '复制数值' }).click();
+  await expect(full.getByText('已复制')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(raw);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }),
+  );
+  await full.getByRole('button', { name: '已复制' }).click();
+  await expect(full.getByRole('alert')).toContainText('长按');
+  await page.evaluate(() => Reflect.deleteProperty(navigator, 'clipboard'));
+  await full.getByRole('button', { name: '关闭' }).click();
+  await expect(page).toHaveURL(/#\/mine$/);
+  await expect(pending).toContainText('204,664 TestLOVE20');
   await expect(pending).toHaveAttribute('href', '#/partner?round=' + round);
   await checkWidth();
   await pending.click();
@@ -97,7 +127,7 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
 
   await control('nav-mine').click();
   await select('provider', 3);
-  await expect(pending).toContainText('20,745.257012 TestLOVE20');
+  await expect(pending).toContainText('20,745 TestLOVE20');
   await select('member', 2);
   for (const [id, title, amount] of [
     ['1', '社群内容共创', '100'],

@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import { election, totals } from '../../../packages/protocol/verify';
 import { previewLeader, shareOf, votes } from '../../../packages/protocol/voting';
 import { useSnapshot } from '../actions/shared';
+import { NumberValue } from '../ui/NumberValue';
 import { Load, Sheet } from '../ui/Shared';
 import { copy, type Labels } from './copy';
 import { Registration } from './Registration';
@@ -75,12 +77,13 @@ function Details({
       {current && (
         <>
           <Fact label={t.power}>
-            {votes(person.power)} · {shareOf(person.power, data.govTotal)}
+            <NumberValue value={person.power} lang={ctx.lang} /> ·{' '}
+            {shareOf(person.power, data.govTotal)}
           </Fact>
           <Fact label={t.minimum}>{votes(data.submitPower)}</Fact>
           <Fact label={t.reference}>{votes(data.reference)}</Fact>
           <Fact label={t.deposit}>
-            {votes(person.stake)} {ctx.symbol}
+            <NumberValue value={person.stake} lang={ctx.lang} symbol={ctx.symbol} />
           </Fact>
           {!!person.stakeStartRound && (
             <Fact label={t.participationStart}>{t.round(person.stakeStartRound)}</Fact>
@@ -92,7 +95,7 @@ function Details({
         sources.data.length ? (
           sources.data.map((source) => (
             <Fact key={String(source.id)} label={'#' + source.id}>
-              {t.votes(votes(source.amount))}
+              {t.votes(compactNumber(source.amount))}
             </Fact>
           ))
         ) : (
@@ -165,7 +168,7 @@ function Comparison({
           </tr>
         </thead>
         <tbody>
-          {metric(t.comparison, (person) => votes(person.votes))}
+          {metric(t.comparison, (person) => compactNumber(person.votes))}
           {metric(t.condition, (person) => condition(t, person, roster))}
           {metric(t.duties, (_, i) =>
             history[i].due ? history[i].done + ' / ' + history[i].due : t.noDuties,
@@ -173,7 +176,7 @@ function Comparison({
           {metric(t.membersScored, (_, i) => String(history[i].members))}
           {load && metric(t.toVerify, (_, i) => String(load[i].remaining))}
           {load && metric(t.nextWins, (_, i) => String(load[i].wins))}
-          {metric(t.deposit + ' · ' + ctx.symbol, (person) => votes(person.stake))}
+          {metric(t.deposit + ' · ' + ctx.symbol, (person) => compactNumber(person.stake))}
           {metric(t.statement, (person) => person.description || '—')}
         </tbody>
       </table>
@@ -201,7 +204,7 @@ function RosterView(
       {!current && (
         <Fact label={t.election[roster.status]}>
           {roster.leader.id
-            ? '#' + roster.leader.id + ' · ' + t.votes(votes(roster.leader.votes))
+            ? '#' + roster.leader.id + ' · ' + t.votes(compactNumber(roster.leader.votes))
             : '—'}
         </Fact>
       )}
@@ -257,7 +260,7 @@ function RosterView(
                     : t.round(c.failedRounds[0]) + ' ' + t.suspended}
             </p>
             <p>
-              {t.votes(votes(c.votes))}
+              {t.votes(compactNumber(c.votes))}
               {(current || c.id === roster.leader.id) && ' · ' + condition(t, c, roster)}
             </p>
             {expanded && <Details {...props} person={c} duties={duties.data} />}

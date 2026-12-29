@@ -2,14 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { Hex } from 'viem';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import { shareOf, votes } from '../../../packages/protocol/voting';
 import type { FeatureProps } from '../feature';
 import { readElection, type Row } from '../overview/read';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { scope, type Dashboard } from './read';
 import { confirmLogs, request, revertReason, type Operation } from './transactions';
-import { Parameters } from './Parameters';
+import { Parameters, percent } from './Parameters';
 
 export interface Context {
   ctx: FeatureProps;
@@ -114,19 +116,19 @@ export function Election({ ctx, row, round }: { ctx: FeatureProps; row: Row; rou
       {id > 0n && (
         <Fact label={status === 1 ? t.leading : t.elected}>
           {name} #{String(id)}
-          <small>{t.votes(votes(amount))}</small>
+          <small>{t.votes(compactNumber(amount))}</small>
         </Fact>
       )}
       {!!row.myVotes && (
         <Fact label={t.choice}>
           {choices.map((c) => (
             <span className="ov-choice" key={String(c.id)}>
-              {c.name} #{String(c.id)} · {t.votes(votes(c.votes))}
+              {c.name} #{String(c.id)} · {t.votes(compactNumber(c.votes))}
             </span>
           ))}
           {unassigned > 0n && (
             <span className="ov-choice">
-              {t.proposalOnly} · {t.votes(votes(unassigned))}
+              {t.proposalOnly} · {t.votes(compactNumber(unassigned))}
             </span>
           )}
         </Fact>
@@ -169,11 +171,11 @@ export function ProposalRow({
         <span className="ov-meta">
           {row.kind === 'other' && body.executorMode === 1 && <span>{t.external}</span>}
           {showKind && <span>{t.kind[row.kind]}</span>}
-          {!!submitter && <span>{t.votes(votes(row.votes))}</span>}
+          {!!submitter && <span>{t.votes(compactNumber(row.votes))}</span>}
           {!!submitter && myVotes !== undefined && (
             <span className={myVotes ? 'ov-positive' : ''}>
               {myVotes
-                ? t.myVotes + ' ' + votes(myVotes)
+                ? t.myVotes + ' ' + compactNumber(myVotes)
                 : showChoice
                   ? t.myVotes + ' 0'
                   : t.unvoted}
@@ -232,13 +234,15 @@ export function SubmissionRule({ ctx, data }: { ctx: FeatureProps; data: Dashboa
   return (
     <section className="gov-card">
       <Fact label={t.minimum}>
-        {t.votes(votes(data.submitPower))} · {shareOf(data.submitRatio, 10n ** 18n)}
+        {t.votes(votes(data.submitPower))} · {percent(data.submitRatio)}
       </Fact>
       {!ctx.memberId ? (
         <button onClick={ctx.pick}>{t.choose}</button>
       ) : (
         <>
-          <Fact label={t.power}>{votes(data.power)}</Fact>
+          <Fact label={t.power}>
+            <NumberValue value={data.power} lang={ctx.lang} />
+          </Fact>
           {reason && <p className="gov-dim">{reason}</p>}
         </>
       )}

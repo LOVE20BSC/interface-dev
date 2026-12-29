@@ -6,8 +6,8 @@ import { positiveId } from '../../../packages/protocol/action';
 import { totals, serviceRoles, type Kind } from '../../../packages/protocol/reward';
 import { copy, roles } from '../copy';
 import type { FeatureProps } from '../feature';
-import { AddressCopy, Load, quantity } from '../ui/Shared';
-import { money } from '../partner/format';
+import { AddressCopy, Load } from '../ui/Shared';
+import { NumberValue } from '../ui/NumberValue';
 import { rewardsCopy } from './copy';
 import { roundQuery, type Reward, type MemberEntry, type ServiceEntry } from './read';
 import Details, { Line, type Controls } from './Details';
@@ -102,6 +102,7 @@ function Picker({ ctx, kind, max, round }: Props) {
 
 function Roles({ ctx, row, busy, submit }: Controls & { ctx: FeatureProps; row: ServiceEntry }) {
   const t = rewardsCopy[ctx.lang];
+  const amount = (value: bigint) => <NumberValue {...row.currency} value={value} lang={ctx.lang} />;
   return (
     <div className="rw-roles">
       {serviceRoles.map((role) => {
@@ -111,17 +112,15 @@ function Roles({ ctx, row, busy, submit }: Controls & { ctx: FeatureProps; row: 
           <div key={role} data-testid={'rewards-role-' + role}>
             <span>
               <b>{roles[ctx.lang][role]}</b>
-              {!!reward.pendingAmount && (
-                <strong>{money(reward.pendingAmount, row.currency)}</strong>
-              )}
+              {!!reward.pendingAmount && <strong>{amount(reward.pendingAmount)}</strong>}
               {!!reward.mintedAmount && (
                 <small>
-                  {t.paidPortion} · {money(reward.mintedAmount, row.currency)}
+                  {t.paidPortion} · {amount(reward.mintedAmount)}
                 </small>
               )}
               {role === 'owner' && !!row.burn && (
                 <small>
-                  {reward.status === 1 ? t.burn : t.burned} · {money(row.burn, row.currency)}
+                  {reward.status === 1 ? t.burn : t.burned} · {amount(row.burn)}
                 </small>
               )}
             </span>
@@ -154,6 +153,7 @@ function Card({
   const [open, setOpen] = useState(focus);
   const [recipient, setRecipient] = useState<string>(ctx.account ?? '');
   const pending = row.status === 1;
+  const amount = (value: bigint) => <NumberValue {...row.currency} value={value} lang={lang} />;
   const disabled = busy || (row.kind === 'other' && !validRecipient(recipient));
   function claim() {
     if (row.kind === 'gov') submit({ kind: 'gov', row });
@@ -178,17 +178,13 @@ function Card({
         <>
           <div className="rw-amount" data-testid="rewards-amount">
             <small>{pending ? t.expected : t.paid}</small>
-            {money(pending ? row.pending : row.minted, row.currency)}
+            {amount(pending ? row.pending : row.minted)}
           </div>
-          {pending && !!row.minted && (
-            <Line label={t.paidPortion}>{money(row.minted, row.currency)}</Line>
-          )}
+          {pending && !!row.minted && <Line label={t.paidPortion}>{amount(row.minted)}</Line>}
           {row.kind === 'lp' && (
             <>
-              <Line label={t.before}>
-                {money(row.pending + row.minted + row.burn, row.currency)}
-              </Line>
-              <Line label={pending ? t.burn : t.burned}>{money(row.burn, row.currency)}</Line>
+              <Line label={t.before}>{amount(row.pending + row.minted + row.burn)}</Line>
+              <Line label={pending ? t.burn : t.burned}>{amount(row.burn)}</Line>
             </>
           )}
         </>
@@ -330,7 +326,12 @@ export default function Round(props: Props) {
                   <div>
                     {totals(rows).map((asset) => (
                       <strong key={asset.address}>
-                        {quantity(asset.pending, asset.decimals, lang)} {asset.symbol}
+                        <NumberValue
+                          value={asset.pending}
+                          decimals={asset.decimals}
+                          symbol={asset.symbol}
+                          lang={lang}
+                        />
                       </strong>
                     ))}
                   </div>

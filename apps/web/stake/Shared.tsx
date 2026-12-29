@@ -38,14 +38,20 @@ export function Pair({
   amount,
   parentAmount,
   id,
-}: { amount: bigint; parentAmount: bigint; id?: string } & Context) {
+  format = fmt,
+}: {
+  amount: bigint;
+  parentAmount: bigint;
+  id?: string;
+  format?: (value: bigint, decimals: number) => ReactNode;
+} & Context) {
   return (
     <div className="stake-pair" data-testid={id ? 'stake-' + id : undefined}>
       <span>
-        {fmt(amount, data.decimals)} <small>{ctx.symbol}</small>
+        {format(amount, data.decimals)} <small>{ctx.symbol}</small>
       </span>
       <span>
-        {fmt(parentAmount, data.parentDecimals)} <small>{data.parentSymbol}</small>
+        {format(parentAmount, data.parentDecimals)} <small>{data.parentSymbol}</small>
       </span>
     </div>
   );

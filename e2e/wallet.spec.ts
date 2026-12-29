@@ -152,7 +152,7 @@ test('钱包拒签后仍可铸造，切换账户或网络清除身份，社区�
   await expect(ui('community-switch')).toHaveText('TestLOVE20');
   await connect(partner);
   const row = ui('partner-service-' + token.toLowerCase() + '-3');
-  await expect(row).toContainText(display + ' TestLOVE20');
+  await expect(row).toContainText('163,174 TestLOVE20');
   await expect(row).toContainText('可铸造');
   await row.click();
   await expect(ui('partner-proof-match')).toHaveText('复算结果与链上一致');
@@ -178,7 +178,7 @@ test('钱包拒签后仍可铸造，切换账户或网络清除身份，社区�
     .attach('wallet-rejection.json', { contentType: 'application/json', body: rejected! });
   await ui('partner-close').click();
   await expect(row).toContainText('可铸造');
-  await expect(row).toContainText(display + ' TestLOVE20');
+  await expect(row).toContainText('163,174 TestLOVE20');
   await expect(mint).toBeEnabled();
   const head = await client.getBlockNumber();
   expect(await state(head)).toEqual(before);

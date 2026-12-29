@@ -10,7 +10,9 @@ import {
   type Hex,
 } from 'viem';
 import { MemberField } from '../chat/Members';
-import { AddressCopy, Load, quantity } from '../ui/Shared';
+import { exactNumber } from '../../../packages/protocol/numbers';
+import { NumberValue } from '../ui/NumberValue';
+import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from '../copy';
 import type { FeatureProps } from '../feature';
 import { readAt, registries, useCommand } from './shared';
@@ -246,7 +248,7 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
   }
   if (!data)
     return <Load lang={lang} retry={status.isError ? () => void status.refetch() : undefined} />;
-  const amount = (n: bigint) => quantity(n, data.decimals, lang, data.decimals);
+  const amount = (n: bigint) => exactNumber(n, data.decimals);
   if (created && !child)
     return (
       <div className="community-flow card">
@@ -297,7 +299,7 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
         <div>
           <span>{t.credit}</span>
           <b>
-            {amount(data.credit)} {symbol}
+            <NumberValue value={data.credit} decimals={data.decimals} symbol={symbol} lang={lang} />
           </b>
         </div>
         <div>

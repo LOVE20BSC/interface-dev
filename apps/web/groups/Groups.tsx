@@ -24,7 +24,7 @@ function GroupList({ ctx }: { ctx: FeatureProps }) {
           {member.name} #{String(member.id)}
         </h2>
         <Fact label={t.locked} testId="group-locked">
-          <Amount value={locked} asset={asset} />
+          <Amount value={locked} asset={asset} lang={ctx.lang} />
         </Fact>
         <small>{t.ownerRules}</small>
       </section>
@@ -82,7 +82,7 @@ function Roster({ ctx, state }: { ctx: FeatureProps; state: OwnerState }) {
           {query.data.items.length ? (
             query.data.items.map((item) => (
               <Fact key={String(item.id)} label={item.name + ' #' + item.id}>
-                <Amount value={item.amount} asset={query.data.asset} />
+                <Amount value={item.amount} asset={query.data.asset} lang={ctx.lang} />
               </Fact>
             ))
           ) : (
@@ -150,10 +150,10 @@ function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
         </div>
         <div>
           <Fact label={t.stake} testId="group-stake">
-            <Amount value={stake} asset={asset} />
+            <Amount value={stake} asset={asset} lang={ctx.lang} exact={activating} />
           </Fact>
           <Fact label={t.locked} testId="group-locked">
-            <Amount value={state.locked} asset={asset} />
+            <Amount value={state.locked} asset={asset} lang={ctx.lang} />
           </Fact>
           {!!activated && <Fact label={t.activatedPhase}>{t.phase(activated)}</Fact>}
           {!!deactivated && <Fact label={t.deactivatedPhase}>{t.phase(deactivated)}</Fact>}
@@ -188,7 +188,7 @@ function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
           <Receipt ctx={ctx} result={receipt.result} kind={receipt.kind} asset={asset}>
             {receipt.kind === 'deactivateGroup' && (
               <Fact label={t.receive}>
-                <Amount value={stake} asset={asset} />
+                <Amount value={stake} asset={asset} exact />
               </Fact>
             )}
           </Receipt>
@@ -199,7 +199,7 @@ function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
               <>
                 <p>{t.stopTip}</p>
                 <Fact label={t.receive}>
-                  <Amount value={stake} asset={asset} />
+                  <Amount value={stake} asset={asset} exact />
                 </Fact>
               </>
             ) : (

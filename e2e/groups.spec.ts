@@ -17,6 +17,7 @@ import {
 } from 'viem';
 import { recordedFetch, test, expect } from './evidence';
 import { endpoint } from './endpoint';
+import { expectedNumber } from './numbers';
 import { createLpAction } from './actionFixture';
 import GroupJoin from '../networks/abis/GroupJoin.json' with { type: 'json' };
 import GroupManager from '../networks/abis/GroupManager.json' with { type: 'json' };
@@ -883,8 +884,9 @@ test('成员关系和分层历史贡献 · 归属上限、跨行动逐项取整�
     await ui(page, 'quota-offered').click();
     await ui(page, 'quota-contribution').click();
     await expect(ui(page, 'contribution-round')).toHaveValue(String(history));
-    await expect(ui(page, 'contribution-total')).toContainText(fmt(provider[0]));
-    await expect(ui(page, 'contribution-action-1')).toContainText(fmt(provider[0]));
+    const contribution = expectedNumber(provider[0]) + ' TestLOVE20';
+    await expect(ui(page, 'contribution-total')).toContainText(contribution);
+    await expect(ui(page, 'contribution-action-1')).toContainText(contribution);
     await expect(ui(page, 'contribution-action-2')).toHaveCount(0);
     await ui(page, 'contribution-round').fill(String(history - 1n));
     await expect(page.getByRole('main')).toContainText('这轮还没有归属行动激励');
@@ -934,7 +936,19 @@ test('成员关系和分层历史贡献 · 归属上限、跨行动逐项取整�
       ] as const) {
         const rows = ui(page, 'contribution-' + name).locator('.act-fact');
         await expect(rows).toHaveCount(7);
-        await expect(rows.locator('strong')).toHaveText(expected.map(fmt));
+        const amounts = rows.locator('strong');
+        await expect(amounts).toHaveText(
+          expected.map((value) => expectedNumber(value) + ' TestLOVE20'),
+        );
+        for (const [layer, value] of expected.entries()) {
+          const [whole, fraction] = formatUnits(value, 18).split('.');
+          if (!fraction) continue;
+          const exact = BigInt(whole).toLocaleString('en-US') + '.' + fraction;
+          const label = lang === 'zh' ? '完整数值 ' : 'Full precision ';
+          await expect(amounts.nth(layer).getByRole('button')).toHaveAccessibleName(
+            label + exact + ' TestLOVE20',
+          );
+        }
       }
       await width(page);
     }
@@ -1248,7 +1262,7 @@ test('社区 LP 与原参与代币分开归集，按实际参与代币筛选可�
       });
     const pool = await asset(address('GroupJoin'));
     const baseBalance = await wallet(account(2n));
-    const amount = unit / 2n;
+    const amount = 1_234_567_890_123n;
     expect(balance).toBeGreaterThan(amount);
     await waitForHead(page);
     await ui(page, 'open-provider').click();
@@ -1261,8 +1275,8 @@ test('社区 LP 与原参与代币分开归集，按实际参与代币筛选可�
     await ui(page, 'quota-assign').click();
     await page.getByRole('searchbox').fill('4');
     await ui(page, 'chat-add').click();
-    await ui(page, 'quota-amount-4').fill('0.5');
-    await expect(ui(page, 'quota-total')).toContainText('0.5');
+    await ui(page, 'quota-amount-4').fill('0.000001234567890123');
+    await expect(ui(page, 'quota-total')).toContainText('0.000001234567890123');
     const args = { quotaTokenAddress: pair, groupId: 1n, providerId: 2n, memberId: 4n, amount };
     const deposit = await submit(page, 2n, 'quota', 'ProviderQuotaAdded', {
       ...args,
@@ -1291,7 +1305,18 @@ test('社区 LP 与原参与代币分开归集，按实际参与代币筛选可�
     await expect(page.getByRole('main')).toContainText('本群尚无已激活且使用该代币的行动');
     await expect(ui(page, 'invite-copy')).toHaveCount(0);
     await ui(page, 'quota-book').click();
-    await expect(ui(page, 'quota-asset-' + pair)).toContainText('0 / 0.5');
+    const lp = ui(page, 'quota-asset-' + pair);
+    await expect(lp).toContainText('0 / 0.0{5}123456');
+    await lp
+      .getByTestId('quota-sums')
+      .getByRole('button', { name: /完整数值/ })
+      .first()
+      .click();
+    const full = page.getByRole('dialog', { name: '完整数值' });
+    await expect(full.locator('.full-number b')).toHaveText(formatUnits(amount, 18));
+    await expect(full).toContainText('{5} 表示小数点后连续有 5 个零');
+    await width(page);
+    await full.getByRole('button', { name: '关闭' }).click();
     await ui(page, 'quota-new').click();
     await ui(page, 'quota-assign').click();
     await page.getByRole('searchbox').fill('4');
@@ -1324,13 +1349,15 @@ test('社区 LP 与原参与代币分开归集，按实际参与代币筛选可�
       'InsufficientProviderQuota',
       [2n, 4n, unit, amount],
     );
-    await ui(page, 'quota-adjust').fill('0.5');
+    await page.getByRole('button', { name: '全部', exact: true }).click();
+    await expect(ui(page, 'quota-adjust')).toHaveValue('0.000001234567890123');
     const returned = await submit(page, 2n, 'quota', 'ProviderQuotaRemoved', {
       ...args,
       quotaAmount: 0n,
     });
     expect(await asset(account(2n), returned.block)).toBe(balance);
     expect(await asset(address('GroupJoin'), returned.block)).toBe(pool);
+    await expect(ui(page, 'group-receipt')).toContainText('0.000001234567890123');
     await quota(1n, 2n, 4n, 5n * unit, 0n, 0n, returned.block);
     await ui(page, 'quota-book').click();
     await expect(ui(page, 'quota-asset-' + pair)).toHaveCount(0);

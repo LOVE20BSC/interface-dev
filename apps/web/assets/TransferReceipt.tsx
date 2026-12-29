@@ -46,7 +46,7 @@ export function Summary({ ctx, order }: { ctx: FeatureProps; order: Order }) {
             <div className="asset-line">
               {gas !== undefined && <small>{t.lines(String(payment.line))}</small>}
               <strong>
-                <Amount asset={asset} value={payment.amount} />
+                <Amount exact asset={asset} value={payment.amount} />
               </strong>
             </div>
             <Payee ctx={ctx} recipient={payment} />
@@ -56,7 +56,7 @@ export function Summary({ ctx, order }: { ctx: FeatureProps; order: Order }) {
       {gas !== undefined && (
         <>
           <Fact label={t.total(payments.length)}>
-            <Amount asset={asset} value={total} />
+            <Amount exact asset={asset} value={total} />
           </Fact>
           <Fact label={t.gas}>{String(gas)}</Fact>
         </>
@@ -99,7 +99,7 @@ export default function TransferReceipt({ ctx, sent }: { ctx: FeatureProps; sent
       {result ? (
         <>
           <Fact label={t.fee}>
-            <Amount asset={ctx.client.chain!.nativeCurrency} value={result.fee} />
+            <Amount exact asset={ctx.client.chain!.nativeCurrency} value={result.fee} />
           </Fact>
           {!result.verified && <p role="alert">{t.receiptMismatch}</p>}
           {result.values.map((row) => (
@@ -110,19 +110,19 @@ export default function TransferReceipt({ ctx, sent }: { ctx: FeatureProps; sent
             >
               <BalanceAddress ctx={ctx} address={row.address} />
               <Fact label={t.before}>
-                <Amount value={row.before} asset={asset} />
+                <Amount exact value={row.before} asset={asset} />
               </Fact>
               <Fact label={t.after}>
-                <Amount value={row.after} asset={asset} />
+                <Amount exact value={row.after} asset={asset} />
               </Fact>
               <Fact label={t.net}>
-                <Amount value={row.delta} asset={asset} />
+                <Amount exact value={row.delta} asset={asset} />
               </Fact>
               {row.difference === 0n ? (
                 <strong className="act-good">{t.matched}</strong>
               ) : (
                 <strong role="alert">
-                  {t.difference} <Amount value={row.difference} asset={asset} />
+                  {t.difference} <Amount exact value={row.difference} asset={asset} />
                 </strong>
               )}
             </div>

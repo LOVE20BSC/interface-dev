@@ -25,7 +25,7 @@ describe('governance arithmetic and callback ordering', () => {
     expect(threshold(2350n * unit, 3n * 10n ** 16n)).toBe(parseEther('70.5'));
     expect(threshold(0n, unit)).toBe(0n);
     expect(availableVotes(0n, 15n)).toBe(0n);
-    expect(shareOf(90n, 2350n)).toBe('3.83%');
+    expect(shareOf(90n, 2350n)).toBe('3.82%');
     expect(shareOf(20n, 3060n)).toBe('0.65%');
     expect(shareOf(0n, 0n)).toBe('—');
     expect(shareOf(0n, 1n)).toBe('0%');

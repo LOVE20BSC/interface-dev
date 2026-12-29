@@ -15,6 +15,7 @@ import {
   type Hex,
 } from 'viem';
 import { recordedFetch, test, expect } from './evidence';
+import { expectedNumber } from './numbers';
 import { endpoint } from './endpoint';
 
 const client = createPublicClient({
@@ -635,7 +636,7 @@ test('验证质押 · 本人汇总、候选人链接、退出保票及三次失�
       expect(initial.blocker).toBe(2);
       expect(await totalStake(phase - 1n)).toBe(total);
       expect(await read(executor, 'verifierStake', key)).toBe(second);
-      await expect(ui('stake')).toContainText(formatEther(total));
+      await expect(ui('stake')).toContainText(expectedNumber(total));
       await ui('voting-2').click();
       await expect(page).toHaveURL(/governance[?]view=candidates&id=2$/);
       await expect(page.getByRole('dialog')).toContainText('Testdev-verifier #6');
@@ -643,7 +644,7 @@ test('验证质押 · 本人汇总、候选人链接、退出保票及三次失�
       await page.getByRole('button', { name: '关闭', exact: true }).click();
       await page.goBack();
       await ui('stake').click();
-      await expect(page.getByRole('dialog')).toContainText('当前在押 · ' + formatEther(second));
+      await expect(page.getByRole('dialog')).toContainText('当前在押 · ' + expectedNumber(second));
       await page.getByRole('button', { name: '管理参选', exact: true }).last().click();
       await expect(page.getByTestId('gov-exit-2')).toBeVisible();
       await rejected('withdrawVerifierStake', key, 'VerifierCandidateStillListed', [verifier]);
@@ -741,7 +742,7 @@ test('验证质押 · 本人汇总、候选人链接、退出保票及三次失�
       expect(await read('LOVE20Token', 'totalSupply')).toBe(supply - burn);
       expect(await totalStake(phase + 2n)).toBe(first);
       await page.getByRole('button', { name: '关闭', exact: true }).click();
-      await expect(ui('stake')).toContainText(formatEther(first));
+      await expect(ui('stake')).toContainText(expectedNumber(first));
       await width(page);
     });
   });

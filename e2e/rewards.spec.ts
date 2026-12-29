@@ -1,3 +1,4 @@
+import { expectedNumber } from './numbers';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import {
@@ -43,6 +44,7 @@ const abi = (contract: string): Abi =>
     readFileSync(new URL('../networks/abis/' + contract + '.json', import.meta.url), 'utf8'),
   );
 const role = (name: string) => roles.find((item) => item.id === name)!;
+const brief = (n: bigint) => expectedNumber(n) + ' TestLOVE20';
 const amount = (n: bigint) => {
   const [whole, fraction] = formatUnits(n, 18).split('.');
   return BigInt(whole).toLocaleString('en-US') + (fraction ? '.' + fraction : '') + ' TestLOVE20';
@@ -260,7 +262,7 @@ test('治理 · 当轮、切换历史轮、投票与加速池、回执与重复�
       boostReward,
       true,
     ]);
-    await expect(ui('settled')).toContainText(amount(voteReward + boostReward));
+    await expect(ui('settled')).toContainText(brief(voteReward + boostReward));
     await expect(ui('round')).toHaveText('第 9 轮');
     await rejected(
       account,
@@ -301,11 +303,11 @@ test('链群行动 · 退出后仍可补铸，两项得分、合并铸造和余�
     const before = await balance(account, exit);
     await page.goto('/#/mine');
     await choose(page, 'member');
-    await page.getByTestId('pending-rewards').click();
+    await page.getByTestId('pending-rewards').getByRole('link').click();
     const ui = (id: string) => page.getByTestId('rewards-' + id);
     await ui('type-group').click();
     for (const row of rows) {
-      await expect(ui('card-' + row.id)).toContainText(amount(row.reward));
+      await expect(ui('card-' + row.id)).toContainText(brief(row.reward));
       await ui('details-' + row.id).click();
       await expect(ui('card-' + row.id)).toContainText('Testdev-verifier #6');
       await expect(ui('card-' + row.id)).toContainText('复算与合约一致');
@@ -324,7 +326,7 @@ test('链群行动 · 退出后仍可补铸，两项得分、合并铸造和余�
         burnAmount: 0n,
       });
       expect(await read(group, 'memberReward', member, result.block)).toEqual([0n, reward, 2]);
-      await expect(ui('settled')).toContainText(amount(reward));
+      await expect(ui('settled')).toContainText(brief(reward));
     }
     expect(await balance(account, result.block)).toBe(before + rows[0].reward + rows[1].reward);
     await rejected(account, group, 'mintMemberReward', rows[0].member, 'RewardAlreadyMinted', [
@@ -428,16 +430,16 @@ test('链群服务 · 提供者兼合伙人，来源明细、部分已付和结�
     ]);
     await page.goto('/#/mine');
     await choose(page, 'provider');
-    await expect(page.getByTestId('pending-share')).toContainText('20,745.257012 TestLOVE20');
-    await page.getByTestId('pending-rewards').click();
+    await expect(page.getByTestId('pending-share')).toContainText('20,745 TestLOVE20');
+    await page.getByTestId('pending-rewards').getByRole('link').click();
     await page.getByTestId('rewards-type-service').click();
     const card = page.getByTestId('rewards-card-4');
     await expect(card.getByTestId('rewards-amount')).toContainText(
-      amount(second.provider + second.otherPartner),
+      brief(second.provider + second.otherPartner),
     );
-    await expect(card.getByTestId('rewards-role-provider')).toContainText(amount(second.provider));
+    await expect(card.getByTestId('rewards-role-provider')).toContainText(brief(second.provider));
     await expect(card.getByTestId('rewards-role-partner')).toContainText(
-      amount(second.otherPartner),
+      brief(second.otherPartner),
     );
     await card.getByTestId('rewards-details-4').click();
     const provider = card.getByTestId('rewards-source-provider-1-1');
@@ -464,7 +466,7 @@ test('链群服务 · 提供者兼合伙人，来源明细、部分已付和结�
       second.provider,
       1,
     ]);
-    await expect(card.getByTestId('rewards-amount')).toContainText(amount(second.otherPartner));
+    await expect(card.getByTestId('rewards-amount')).toContainText(brief(second.otherPartner));
     await rejected(
       account,
       service,
@@ -495,9 +497,9 @@ test('链群服务 · 提供者兼合伙人，来源明细、部分已付和结�
       2,
     ]);
     await expect(page.getByTestId('rewards-settled')).toContainText(
-      amount(second.provider + second.otherPartner),
+      brief(second.provider + second.otherPartner),
     );
-    await expect(page.getByTestId('rewards-pending')).toContainText(amount(first.provider));
+    await expect(page.getByTestId('rewards-pending')).toContainText(brief(first.provider));
   });
 });
 
@@ -531,7 +533,10 @@ test('链群服务 · 群主封顶与实际销毁，再切公共验证者按贡�
     await expect(card).toContainText('复算与合约一致');
     for (const n of [paid.before, paid.capped, paid.owner, paid.burn])
       await expect(card).toContainText(amount(n));
-    await card.getByTestId('rewards-role-owner').getByRole('button').click();
+    await card
+      .getByTestId('rewards-role-owner')
+      .getByRole('button', { name: '铸造', exact: true })
+      .click();
     const result = await receipt(page, service, owner);
     expect(result.events('ServiceRewardsDistributed')).toMatchObject([
       {
@@ -565,7 +570,10 @@ test('链群服务 · 群主封顶与实际销毁，再切公共验证者按贡�
     await choose(page, 'verifier');
     await expect(card).toContainText('本人验证贡献');
     await expect(card).toContainText(amount(paid.verifier));
-    await card.getByTestId('rewards-role-verifier').getByRole('button').click();
+    await card
+      .getByTestId('rewards-role-verifier')
+      .getByRole('button', { name: '铸造', exact: true })
+      .click();
     const second = await receipt(page, service, verifier);
     expect(second.events('ServiceRewardsDistributed')).toMatchObject([
       {
@@ -582,7 +590,7 @@ test('链群服务 · 群主封顶与实际销毁，再切公共验证者按贡�
       2,
     ]);
     expect(await balance(verifier, second.block)).toBe(verifierBefore + paid.verifier);
-    await expect(page.getByTestId('rewards-settled')).toContainText(amount(paid.verifier));
+    await expect(page.getByTestId('rewards-settled')).toContainText(brief(paid.verifier));
   });
 });
 
@@ -601,7 +609,7 @@ test('链群服务 · 来源行动 #2 入口、按群复算和单笔分账，首
     expect(await read(service, getter, key, block)).toEqual([first, false]);
     await page.goto('/#/mine');
     await choose(page, 'partner');
-    await expect(page.getByTestId('pending-rewards')).toContainText('204,664.524972 TestLOVE20');
+    await expect(page.getByTestId('pending-rewards')).toContainText('204,664 TestLOVE20');
     await expect(page.getByTestId('pending-share')).toHaveAttribute('href', '#/partner?round=9');
     await page.goto('/#/rewards?type=service&id=2');
     await page.getByTestId('rewards-details-3').click();
@@ -634,8 +642,8 @@ test('链群服务 · 来源行动 #2 入口、按群复算和单笔分账，首
       [token, 3n, round, 1n, 1n, 4n],
     );
     await page.getByTestId('nav-mine').click();
-    await expect(page.getByTestId('pending-rewards')).toContainText('41,490.514024 TestLOVE20');
-    await expect(page.getByTestId('pending-share')).toContainText('41,490.514024 TestLOVE20');
+    await expect(page.getByTestId('pending-rewards')).toContainText('41,490 TestLOVE20');
+    await expect(page.getByTestId('pending-share')).toContainText('41,490 TestLOVE20');
     for (const skin of ['dark', 'sun', 'sea', 'jade', 'iris']) {
       await page.goto('/#/appearance');
       await page.getByTestId('language-en').click();
@@ -643,14 +651,14 @@ test('链群服务 · 来源行动 #2 入口、按群复算和单笔分账，首
       await page.getByTestId('nav-mine').click();
       await expect(page.locator('html')).toHaveAttribute('data-skin', skin);
       await expect(page.getByTestId('pending-rewards')).toContainText('Mint this round');
-      await page.getByTestId('pending-rewards').click();
+      await page.getByTestId('pending-rewards').getByRole('link').click();
       await expect(page.getByTestId('rewards-type-service')).toContainText('Round 9');
       await page.getByTestId('rewards-type-service').click();
       await page.getByTestId('rewards-details-4').click();
       await expect(page.getByTestId('rewards-match')).toContainText(
         'Calculation matches the contract',
       );
-      await expect(page.getByTestId('rewards-settled')).toContainText(amount(first));
+      await expect(page.getByTestId('rewards-settled')).toContainText(brief(first));
       expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(320);
       if (skin === 'sea')
         await test.info().attach('service-en-sea.png', {
@@ -850,12 +858,12 @@ test('其他 · 无 NFT 的执行钱包、拒绝签名后保留轮次、更改�
     await page.getByRole('button', { name: '连接钱包', exact: true }).click();
     await expect(page).toHaveURL(/#\/nft/);
     await page.getByTestId('nav-mine').click();
-    await page.getByTestId('pending-rewards').click();
+    await page.getByTestId('pending-rewards').getByRole('link').click();
     await expect(page.getByTestId('rewards-type-gov')).toHaveCount(0);
     await page.getByTestId('rewards-type-other').click();
     const card = page.getByTestId('rewards-card-' + id);
     await expect(card).toContainText(proposal.title);
-    await expect(card).toContainText(amount(reward));
+    await expect(card).toContainText(brief(reward));
     const receiver = page.getByTestId('rewards-recipient');
     const mint = page.getByTestId('rewards-mint-' + id);
     await expect(receiver).toHaveValue(executor);
@@ -874,7 +882,7 @@ test('其他 · 无 NFT 的执行钱包、拒绝签名后保留轮次、更改�
     ]);
     expect(await balance(recipient, result.block)).toBe(before + reward);
     expect(await read('Mint', 'proposalRewardSettlement', key, result.block)).toEqual([reward, 1]);
-    await expect(page.getByTestId('rewards-settled')).toContainText(amount(reward));
+    await expect(page.getByTestId('rewards-settled')).toContainText(brief(reward));
     await page.getByTestId('rewards-details-' + id).click();
     await expect(card.locator('[title="' + recipient + '"]')).toBeVisible();
     await rejected(

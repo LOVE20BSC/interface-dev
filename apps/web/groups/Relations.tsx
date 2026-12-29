@@ -220,7 +220,7 @@ function Layers({ ctx, layers, asset }: { ctx: FeatureProps; layers: bigint[]; a
     <div className="gf-facts">
       {layers.map((value, i) => (
         <Fact key={i} label={copy[ctx.lang].level(i)}>
-          <Amount value={value} asset={asset} />
+          <Amount value={value} asset={asset} lang={ctx.lang} />
         </Fact>
       ))}
     </div>

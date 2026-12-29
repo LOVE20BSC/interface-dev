@@ -19,6 +19,7 @@ import {
 } from 'viem';
 import { recordedFetch, expect, test } from './evidence';
 import { endpoint } from './endpoint';
+import { expectedNumber } from './numbers';
 import GroupJoin from '../networks/abis/GroupJoin.json' with { type: 'json' };
 import GroupManager from '../networks/abis/GroupManager.json' with { type: 'json' };
 import GroupActionExecutor from '../networks/abis/GroupActionExecutor.json' with { type: 'json' };
@@ -46,7 +47,7 @@ const client = createPublicClient({
   transport: http(endpoint.href, { fetchFn: recordedFetch, retryCount: 0, timeout: 5000 }),
 });
 const unit = 10n ** 18n;
-const display = (amount: bigint) => formatUnits(amount, 18) + ' TestLOVE20';
+const display = (amount: bigint) => expectedNumber(amount) + ' TestLOVE20';
 const read = <T>(functionName: string, args: unknown[] = [], blockNumber?: bigint) =>
   client.readContract({ address, abi, functionName, args, blockNumber }) as Promise<T>;
 function rpc<T>(method: string, ...params: unknown[]) {
@@ -182,11 +183,17 @@ function controls(page: Page, id: bigint, joining: bigint) {
 
 test('另一执行器共用 GroupJoin · 从邀请进入、按该提案上限参与和退回', async ({ page }) => {
   await scenario(page, async () => {
+    // Exclude time spent paused before this snapshot. Otherwise Phase.sync() in
+    // submitNewProposal can shorten the next round to just a few blocks.
+    const head = await client.getBlock();
+    await rpc('evm_setNextBlockTimestamp', toHex(head.timestamp + 1n));
     const executor = await deployExtraExecutor();
     async function advance() {
       const phase = await onChain('Phase', 'currentPhase');
       const [next] = await onChain<bigint[]>('Phase', 'phaseInfo', [phase + 1n]);
-      await rpc('anvil_mine', toHex(next - (await client.getBlockNumber())), '0x1');
+      const block = await client.getBlock();
+      await rpc('evm_setNextBlockTimestamp', toHex(block.timestamp + 1n));
+      await rpc('anvil_mine', toHex(next - block.number), '0x1');
       return phase + 1n;
     }
     async function prepare(
@@ -222,6 +229,7 @@ test('另一执行器共用 GroupJoin · 从邀请进入、按该提案上限参
       details: '每日读书',
       creationData,
     };
+    await rpc('evm_setNextBlockTimestamp', toHex((await client.getBlock()).timestamp + 1n));
     const events = await prepare('Submit', group.address, 'submitNewProposal', [
       token,
       groupId,
@@ -263,7 +271,7 @@ test('另一执行器共用 GroupJoin · 从邀请进入、按该提案上限参
     await page.goto(link);
     await page.reload();
     await expect(page.getByText(/评分及激励规则由外部执行器决定/)).toBeVisible();
-    await expect(ui('position')).toContainText(display(limit));
+    await expect(ui('position')).toContainText(formatUnits(limit, 18) + ' TestLOVE20');
     await rejected('join', [token, id, memberId, memberId, unit, 0n, ['A']], 'GroupNotActive', [
       memberId,
     ]);
@@ -360,7 +368,7 @@ test('行动 #2 · 自有资金加入、修改资料、追加、部分取回和�
       await expect(ui('submit')).toBeDisabled();
       await ui('amount').fill('6');
       await expect(ui('position')).toContainText('GroupJoin');
-      await expect(ui('position')).toContainText(display(maximum));
+      await expect(ui('position')).toContainText(formatUnits(maximum, 18) + ' TestLOVE20');
       await checkWidth();
       const { block } = await submit('GroupActionJoined', {
         groupId,
@@ -399,21 +407,31 @@ test('行动 #2 · 自有资金加入、修改资料、追加、部分取回和�
       );
       await check(deposit, block);
     });
-    const extra = unit / 2n;
+    const extra = 512_349_876_543_210_122n;
     await test.step('同一资金来源可小额追加，沿用验证资料', async () => {
       await ui('append').click();
       await expect(ui('field-0')).toHaveCount(0);
-      await ui('amount').fill('0.5');
+      await ui('amount').fill('0.512349876543210122');
+      await expect(ui('position').locator('fieldset')).toContainText(
+        '6.512349876543210122 TestLOVE20',
+      );
       const { block } = await submit('GroupActionJoined', {
         amount: extra,
         providerId: 0n,
         verificationValues: [],
       });
       await check(deposit + extra, block);
+      await expect(ui('total')).toContainText('6.51234 TestLOVE20');
+      await ui('total').getByRole('button').click();
+      const full = page.getByRole('dialog', { name: '完整数值' });
+      await expect(full).toContainText('6.512349876543210122');
+      await full.getByRole('button', { name: '关闭' }).click();
     });
     const half = (deposit + extra) / 2n;
     await test.step('拦截低于最低余量的取回，按 50% 取回后退出', async () => {
       await ui('withdraw').click();
+      await page.getByRole('button', { name: '全部', exact: true }).click();
+      await expect(ui('amount')).toHaveValue('6.512349876543210122');
       await ui('amount').fill('6');
       await expect(ui('submit')).toBeDisabled();
       await rejected('withdraw', [token, id, memberId, deposit], 'WithdrawBelowMinJoinAmount', [
@@ -421,10 +439,13 @@ test('行动 #2 · 自有资金加入、修改资料、追加、部分取回和�
         unit,
       ]);
       await page.getByRole('button', { name: '50%' }).click();
-      await expect(ui('amount')).toHaveValue('3.25');
+      await expect(ui('amount')).toHaveValue('3.256174938271605061');
       const partial = await submit('GroupActionWithdrawn', { amount: half, providerId: 0n });
       await check(half, partial.block);
       await ui('exit').click();
+      await expect(ui('position').locator('fieldset')).toContainText(
+        '3.256174938271605061 TestLOVE20',
+      );
       const exit = await submit('GroupActionExited', { groupId });
       await check(0n, exit.block);
       await page.getByTestId('nav-mine').click();
@@ -581,7 +602,7 @@ test('LP 行动 · 真实池授权、追加、时间扣减、部分取回与退�
         deduction,
       );
       expect(await lpRead('deductionByRound', [token, round, id], blockNumber)).toBe(deduction);
-      if (amount) await expect(ui('total')).toContainText(formatUnits(amount, 18) + ' ');
+      if (amount) await expect(ui('total')).toContainText(expectedNumber(amount) + ' ');
       else await expect(ui('join')).toBeVisible();
       await checkWidth();
     };

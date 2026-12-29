@@ -8,7 +8,8 @@ import { actionReader } from '../actions/read';
 import { allowance } from '../governance/read';
 import { ChatMentions } from '../chat/Alerts';
 import { Catalog } from './Catalog';
-import { Load, quantity } from './Shared';
+import { compactNumber } from '../../../packages/protocol/numbers';
+import { Load } from './Shared';
 
 const VerificationTasks = lazy(() =>
   import('../verify/Verify').then((m) => ({ default: m.VerificationTasks })),
@@ -82,7 +83,7 @@ function Reminders(ctx: FeatureProps) {
           <div>
             <span>{copy[lang].round(phase)}</span>
             <strong>
-              {zh ? '剩余票数' : 'Votes left'} · {quantity(vote.available, 18, lang)}
+              {zh ? '剩余票数' : 'Votes left'} · {compactNumber(vote.available)}
             </strong>
           </div>
           <ChevronRight size={17} />

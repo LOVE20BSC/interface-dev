@@ -218,7 +218,7 @@ function TransferForm({ ctx, assets }: { ctx: FeatureProps; assets: WalletAsset[
               }}
             />
             <Fact label={t.balance} testId="transfer-balance">
-              <Amount asset={asset} value={balance} />
+              <Amount exact asset={asset} value={balance} />
             </Fact>
             {asset.native && <small>{t.feeHint}</small>}
           </div>
@@ -304,14 +304,18 @@ function TransferForm({ ctx, assets }: { ctx: FeatureProps; assets: WalletAsset[
                           <div className="asset-line">
                             <small>{t.lines(String(rows[i].line))}</small>
                             <strong>
-                              <Amount asset={asset} value={rows[i].amount!} />
+                              <Amount exact asset={asset} value={rows[i].amount!} />
                             </strong>
                           </div>
                         )}
                         <Payee ctx={ctx} recipient={recipient} />
                         {batch && (
                           <Fact label={t.before}>
-                            <Amount asset={asset} value={data.byAddress.get(recipient.address)!} />
+                            <Amount
+                              exact
+                              asset={asset}
+                              value={data.byAddress.get(recipient.address)!}
+                            />
                           </Fact>
                         )}
                       </div>
@@ -323,7 +327,7 @@ function TransferForm({ ctx, assets }: { ctx: FeatureProps; assets: WalletAsset[
             <>
               {total !== undefined && (
                 <Fact label={t.total(payments.length)} testId="transfer-total">
-                  <Amount asset={asset} value={total} />
+                  <Amount exact asset={asset} value={total} />
                 </Fact>
               )}
               <details>

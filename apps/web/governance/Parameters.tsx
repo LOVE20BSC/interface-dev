@@ -13,11 +13,12 @@ import {
 import { votes } from '../../../packages/protocol/voting';
 import type { FeatureProps } from '../feature';
 import type { Row } from '../overview/read';
+import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { checkServiceTarget, commonAssets, scope, tokenInfo } from './read';
 
-const percent = (x: bigint) => formatUnits(x, 16) + '%';
+export const percent = (x: bigint) => formatUnits(x, 16) + '%';
 function decoded(row: Row) {
   try {
     if (row.kind !== 'other' && row.body.creationData)
@@ -326,7 +327,12 @@ export function ActionFields({
       {metadata.data ? (
         <p className="gov-dim" data-testid="gov-metadata">
           {metadata.data.name} · {metadata.data.symbol} · {t.decimals} {metadata.data.decimals} ·{' '}
-          {t.supply} {formatUnits(metadata.data.supply, metadata.data.decimals)}
+          {t.supply}{' '}
+          <NumberValue
+            value={metadata.data.supply}
+            decimals={metadata.data.decimals}
+            lang={ctx.lang}
+          />
         </p>
       ) : (
         values.asset && (

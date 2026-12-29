@@ -2,10 +2,12 @@ import { useRef, useState } from 'react';
 import { encodeFunctionData, isAddressEqual, parseEventLogs, type Abi, type Hex } from 'viem';
 import GroupActionExecutor from '../../../networks/abis/GroupActionExecutor.json';
 import { ensureAllowance } from '../../../packages/chain/allowance';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import { byteLength } from '../../../packages/protocol/voteProposal';
 import { votes } from '../../../packages/protocol/voting';
 import { useSnapshot } from '../actions/shared';
 import type { FeatureProps } from '../feature';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { reader } from './read';
@@ -251,7 +253,7 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
       {depositing && (
         <>
           <Fact label={m.balance}>
-            {votes(balance)} {ctx.symbol}
+            <NumberValue value={balance} lang={ctx.lang} symbol={ctx.symbol} />
           </Fact>
           {balance < required && <p role="alert">{m.insufficient}</p>}
         </>
@@ -277,7 +279,7 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
         <>
           <p className="gov-dim">{m.resumeNote}</p>
           <Fact label={m.intro}>{current.description || '—'}</Fact>
-          <Fact label={t.comparison}>{t.votes(votes(current.amount))}</Fact>
+          <Fact label={t.comparison}>{t.votes(compactNumber(current.amount))}</Fact>
         </>
       )}
       {(action === 'join' || canUpdate) && (

@@ -6,7 +6,9 @@ import { ensureAllowance } from '../../../packages/chain/allowance';
 import { identities, owner } from '../../../packages/chain/deployment';
 import { copy } from '../copy';
 import type { FeatureProps } from '../feature';
-import { AddressCopy, Load, quantity } from '../ui/Shared';
+import { exactNumber } from '../../../packages/protocol/numbers';
+import { NumberValue } from '../ui/NumberValue';
+import { AddressCopy, Load } from '../ui/Shared';
 import './identity.css';
 
 const abi = parseAbi([
@@ -197,8 +199,6 @@ function Creation(ctx: Props) {
   }
   if (!stats)
     return <Load lang={lang} retry={summary.isError ? () => void summary.refetch() : undefined} />;
-  const amount = (v: bigint) =>
-    quantity(v, stats.decimals, lang, stats.decimals) + ' ' + stats.symbol;
   return (
     <div className="nft-page">
       <h2>{t.title}</h2>
@@ -247,13 +247,20 @@ function Creation(ctx: Props) {
           <div>
             <span>{t.balance}</span>
             <strong>
-              {quantity(stats.balance, stats.decimals, lang)} {stats.symbol}
+              <NumberValue
+                value={stats.balance}
+                decimals={stats.decimals}
+                symbol={stats.symbol}
+                lang={lang}
+              />
             </strong>
           </div>
           <div>
             <span>{t.price}</span>
             <strong data-testid="nft-cost">
-              {cost === undefined || invalid ? '—' : amount(cost)}
+              {cost === undefined || invalid
+                ? '—'
+                : exactNumber(cost, stats.decimals) + ' ' + stats.symbol}
             </strong>
           </div>
           {error && (
@@ -275,11 +282,18 @@ function Creation(ctx: Props) {
       <div className="card data-card" data-testid="nft-stats">
         <div>
           <span>{t.count}</span>
-          <b>{String(stats.total)}</b>
+          <b>{exactNumber(stats.total, 0)}</b>
         </div>
         <div>
           <span>{t.total}</span>
-          <b>{amount(stats.burned)}</b>
+          <b>
+            <NumberValue
+              value={stats.burned}
+              decimals={stats.decimals}
+              symbol={stats.symbol}
+              lang={lang}
+            />
+          </b>
         </div>
       </div>
     </div>

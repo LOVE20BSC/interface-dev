@@ -22,13 +22,13 @@ export function GrantAmounts({
   return (
     <div data-testid="quota-amounts">
       <Fact label={t.unused}>
-        <Amount asset={asset} value={grant.unusedAmount} />
+        <Amount asset={asset} value={grant.unusedAmount} lang={ctx.lang} />
       </Fact>
       <Fact label={t.used}>
-        <Amount asset={asset} value={grant.usedAmount} />
+        <Amount asset={asset} value={grant.usedAmount} lang={ctx.lang} />
       </Fact>
       <Fact label={t.granted}>
-        <Amount asset={asset} value={grant.quotaAmount} />
+        <Amount asset={asset} value={grant.quotaAmount} lang={ctx.lang} />
       </Fact>
       {binding && (
         <Fact label={t.actionBound}>
@@ -58,10 +58,10 @@ function ChoiceSummary({
   return (
     <div>
       <Fact label={t.available}>
-        <Amount value={limit} asset={asset} />
+        <Amount value={limit} asset={asset} exact />
       </Fact>
       <Fact label={t.minimum}>
-        <Amount value={choice.minimum} asset={asset} />
+        <Amount value={choice.minimum} asset={asset} exact />
       </Fact>
       {reason && <small>{t[reason]}</small>}
     </div>

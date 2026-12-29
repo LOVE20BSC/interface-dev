@@ -198,5 +198,11 @@ export async function average(ctx: FeatureProps, data: Market) {
   }
   const [from, to] = await Promise.all([observation(start), observation(data.blockNumber)]);
   if (!from || !to || to.timestamp <= from.timestamp) return null;
-  return meanPrice(from.total, to.total, to.timestamp - from.timestamp, data.token.decimals);
+  return meanPrice(
+    from.total,
+    to.total,
+    to.timestamp - from.timestamp,
+    data.token.decimals,
+    data.other.decimals,
+  );
 }

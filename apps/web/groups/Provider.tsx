@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
-import { formatUnits, isAddressEqual, type Address } from 'viem';
+import { isAddressEqual, type Address } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
+import { compactNumber, sharePercent } from '../../../packages/protocol/numbers';
 import type { FeatureProps } from '../feature';
 import { Amount, Fact, useSnapshot } from '../actions/shared';
 import { More } from '../chat/Alerts';
@@ -92,15 +93,15 @@ function Offered({ ctx, bucket, fund, select }: OfferedProps) {
       </div>
       <div data-testid="quota-sums">
         <Fact label={t.used}>
-          <Amount value={sums.used} asset={asset} />
+          <Amount value={sums.used} asset={asset} lang={ctx.lang} />
         </Fact>
         <Fact label={t.granted}>
-          <Amount value={sums.total} asset={asset} />
+          <Amount value={sums.total} asset={asset} lang={ctx.lang} />
         </Fact>
         <Fact label={t.idle}>
-          <Amount value={sums.unused} asset={asset} />
+          <Amount value={sums.unused} asset={asset} lang={ctx.lang} />
         </Fact>
-        <Fact label={t.ratio}>{formatUnits(sums.percent, 2)}%</Fact>
+        <Fact label={t.ratio}>{sharePercent(sums.used, sums.total)}</Fact>
         <progress value={Number(sums.percent)} max={10000} aria-label={t.ratio} />
       </div>
       {expanded && (
@@ -147,8 +148,8 @@ function Offered({ ctx, bucket, fund, select }: OfferedProps) {
                 )}
               </span>
               <span>
-                {formatUnits(usedAmount, asset.decimals)} /{' '}
-                {formatUnits(quotaAmount, asset.decimals)}
+                {compactNumber(usedAmount, asset.decimals)} /{' '}
+                {compactNumber(quotaAmount, asset.decimals)}
                 <small className={color}>{label}</small>
               </span>
               <ChevronRight size={16} />
@@ -210,7 +211,7 @@ function Summary({
           />
         ) : (
           <Fact label={kind === 'addProviderQuotas' ? t.people(rows.length) : t.receive}>
-            <Amount value={total} asset={asset} />
+            <Amount value={total} asset={asset} exact />
           </Fact>
         )}
       </Receipt>

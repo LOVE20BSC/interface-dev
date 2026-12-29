@@ -15,6 +15,7 @@ import {
 } from 'viem';
 import { recordedFetch, test, expect } from './evidence';
 import { endpoint } from './endpoint';
+import { expectedNumber } from './numbers';
 
 const client = createPublicClient({
   cacheTime: 0,
@@ -582,6 +583,9 @@ async function activateManaged(page: Page, manager: string, payer: bigint, actio
   expect(await read('MemberNFT', 'calculateMintCost', ['x'.repeat(Number(size))])).toBe(fee);
   await control(page, 'room-' + manager + '-' + (action ?? 0n)).click();
   await expect(dialog(page)).toContainText(formatUnits(fee, 18) + ' TestLOVE20');
+  await expect(dialog(page).getByText('钱包余额').locator('..').locator('b')).toHaveText(
+    expectedNumber(balance) + ' TestLOVE20',
+  );
   await expect(control(page, 'activate')).toHaveText('授权并激活');
   await width(page);
   await control(page, 'activate').click();
@@ -670,6 +674,12 @@ test('社区共治群费用、禁言表决的支持和反对门槛、撤回与�
       await select(page, 'governor');
       await control(page, 'message-1').locator('.chat-portrait').click();
       await expect(control(page, 'vote-status')).toHaveText('未禁言');
+      await expect(dialog(page).getByText('总治理权', { exact: true }).locator('..')).toHaveText(
+        '总治理权' + expectedNumber(total),
+      );
+      await expect(dialog(page).getByText('我的当前权重').locator('..')).toHaveText(
+        '我的当前权重' + expectedNumber(powers[4]),
+      );
       await button(page, '支持禁言').click();
       const expected = banned(powers[4], 0n);
       expect(expected).toBe(true);

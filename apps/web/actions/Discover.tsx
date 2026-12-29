@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ChevronRight, CircleHelp, MessageCircle } from 'lucide-react';
-import { formatUnits, type Address } from 'viem';
+import type { Address } from 'viem';
 import { annualRate, proposalBudget } from '../../../packages/protocol/action';
+import { exactNumber } from '../../../packages/protocol/numbers';
 import type { FeatureProps } from '../feature';
 import { categories, pages, readList, type Row } from '../overview/read';
 import { Load } from '../ui/Shared';
@@ -78,7 +79,7 @@ export function Discover({ ctx }: { ctx: FeatureProps }) {
   const seconds = ctx.secondsPerBlock
     ? ctx.secondsPerBlock * Number(blocks)
     : Number(targetSeconds);
-  const units = (amount: bigint) => formatUnits(amount, 18) + ' ' + ctx.symbol;
+  const units = (amount: bigint) => exactNumber(amount) + ' ' + ctx.symbol;
   return (
     <>
       <Round ctx={ctx} />
@@ -107,8 +108,8 @@ export function Discover({ ctx }: { ctx: FeatureProps }) {
                 <p>{kind === 'lp' ? t.lpRate : t.groupRate}</p>
                 <small>{t.formula}</small>
                 <div>
-                  <Fact label={t.totalVotes}>{formatUnits(stats.totalVotes, 18)}</Fact>
-                  <Fact label={t.eligibility}>{formatUnits(stats.threshold, 18)}</Fact>
+                  <Fact label={t.totalVotes}>{exactNumber(stats.totalVotes)}</Fact>
+                  <Fact label={t.eligibility}>{exactNumber(stats.threshold)}</Fact>
                   <Fact label={t.totalPool}>{units(stats.pool)}</Fact>
                   <Fact label={ctx.secondsPerBlock ? t.duration : t.targetDuration}>
                     {seconds ? Number(seconds.toFixed(2)) + ' ' + t.seconds : '—'}
@@ -119,7 +120,7 @@ export function Discover({ ctx }: { ctx: FeatureProps }) {
                     <strong>
                       {row.body.title} #{String(row.head.id)}
                     </strong>
-                    <Fact label={t.votesReceived}>{formatUnits(row.votes, 18)}</Fact>
+                    <Fact label={t.votesReceived}>{exactNumber(row.votes)}</Fact>
                     <Fact label={t.budget}>{units(budget)}</Fact>
                     <Fact label={t.participating}>{value === undefined ? '—' : units(value)}</Fact>
                   </div>

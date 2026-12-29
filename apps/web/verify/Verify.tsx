@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ChevronRight, ClipboardCheck, ShieldCheck } from 'lucide-react';
 import { positiveId } from '../../../packages/protocol/action';
-import { votes } from '../../../packages/protocol/voting';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import { election } from '../../../packages/protocol/verify';
 import type { FeatureProps } from '../feature';
 import { copy as shared } from '../copy';
+import { NumberValue } from '../ui/NumberValue';
 import { Load, Sheet } from '../ui/Shared';
 import { useSnapshot } from '../actions/shared';
 import { Registration } from '../governance/Registration';
@@ -82,10 +83,16 @@ function Personal({ ctx }: { ctx: FeatureProps }) {
             </p>
           )}
           <p>
-            {t.held} · {votes(me?.stake ?? 0n)} {ctx.symbol}
+            {t.held} ·{' '}
+            <NumberValue
+              value={me?.stake ?? 0n}
+              decimals={18}
+              lang={ctx.lang}
+              symbol={ctx.symbol}
+            />
           </p>
           <p>
-            {t.mineVotes} · {t.votes(votes(me?.votes ?? 0n))}
+            {t.mineVotes} · {t.votes(compactNumber(me?.votes ?? 0n))}
           </p>
           <button
             aria-expanded={opened === id}
@@ -143,11 +150,13 @@ function Board({ ctx }: { ctx: FeatureProps }) {
                         : me.stakeStartRound
                           ? t.settling
                           : t.exited}{' '}
-                    · {t.votes(votes(me.votes))}
+                    · {t.votes(compactNumber(me.votes))}
                   </b>
                 )}
                 <small>
-                  {leader ? t.leading + ' #' + leader + ' · ' + t.votes(votes(top)) : t.noVotes}
+                  {leader
+                    ? t.leading + ' #' + leader + ' · ' + t.votes(compactNumber(top))
+                    : t.noVotes}
                 </small>
                 <span className="link">
                   {t.candidateLink}
@@ -213,7 +222,7 @@ function Board({ ctx }: { ctx: FeatureProps }) {
             {ctx.memberId
               ? ballots.data?.stake === undefined
                 ? '—'
-                : votes(ballots.data.stake) + ' ' + ctx.symbol
+                : compactNumber(ballots.data.stake) + ' ' + ctx.symbol
               : t.choose}
           </strong>
         </span>

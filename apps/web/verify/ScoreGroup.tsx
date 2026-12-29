@@ -63,7 +63,7 @@ function MemberRow({
       </div>
       <Fields data={fields} />
       <small className="verify-muted">
-        {t.amount} · <Amount value={amount} asset={data.asset} />
+        {t.amount} · <Amount value={amount} asset={data.asset} exact />
       </small>
       {verified ? (
         <div className="verify-result">

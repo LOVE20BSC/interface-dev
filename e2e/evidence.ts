@@ -124,13 +124,14 @@ const include = new Set([
   'eth_getBalance',
   'eth_getTransactionCount',
   'eth_blockNumber',
-  'anvil_mine',
   'evm_snapshot',
   'evm_revert',
 ]);
 function relevant(item: Call, response: RpcResult) {
   return (
     !!response.error ||
+    item.method === 'evm_setNextBlockTimestamp' ||
+    item.method === 'anvil_mine' ||
     item.method.startsWith('anvil_set') ||
     (include.has(item.method) && response.result != null)
   );

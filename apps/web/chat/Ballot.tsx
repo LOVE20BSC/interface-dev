@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { formatUnits } from 'viem';
 import { banThreshold, type Member } from '../../../packages/protocol/chat';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import type { FeatureProps } from '../feature';
-import { Load, quantity } from '../ui/Shared';
+import { NumberValue } from '../ui/NumberValue';
+import { Load } from '../ui/Shared';
 import { More } from './Alerts';
 import { copy } from './copy';
 import { reader, namesFor, useChatQuery, type RoomState } from './read';
@@ -88,7 +90,6 @@ export function Ballot({
     );
     if (sent) setSelected([]);
   };
-  const display = (value: bigint) => quantity(value, 18, ctx.lang, 18);
   return (
     <section className="chat-section">
       <h3>
@@ -100,19 +101,19 @@ export function Ballot({
       <div className="card data-card">
         <div>
           <span>{t.support}</span>
-          {display(data.support)}
+          <NumberValue value={data.support} lang={ctx.lang} />
         </div>
         <div>
           <span>{t.against}</span>
-          {display(data.oppose)}
+          <NumberValue value={data.oppose} lang={ctx.lang} />
         </div>
         <div>
           <span>{t.totalPower}</span>
-          {display(data.total)}
+          <NumberValue value={data.total} lang={ctx.lang} />
         </div>
         <div>
           <span>{t.votePower}</span>
-          {display(data.weight)}
+          <NumberValue value={data.weight} lang={ctx.lang} />
         </div>
       </div>
       <small>
@@ -162,7 +163,7 @@ export function Ballot({
                   {data.names.get(id)} #{String(id)}
                   <small>
                     {data.yes[index] ? t.support : t.against}{' '}
-                    {display(data.yes[index] || data.no[index])}
+                    {compactNumber(data.yes[index] || data.no[index])}
                   </small>
                 </span>
                 {!!ctx.memberId && (

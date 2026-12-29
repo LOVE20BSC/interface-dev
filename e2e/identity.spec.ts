@@ -1,4 +1,5 @@
 import { recordedFetch, test, expect } from './evidence';
+import { expectedNumber } from './numbers';
 import { endpoint } from './endpoint';
 import {
   BaseError,
@@ -134,7 +135,14 @@ test('成员 #2 按字节报价、检查重复名、铸造新身份、切换及�
         normalizedName: name.toLowerCase(),
       },
     ]);
-    await expect(button('nft-stats')).toContainText(display(after.burned));
+    const stats = button('nft-stats');
+    await expect(stats).toContainText(expectedNumber(after.burned));
+    if (expectedNumber(after.burned) !== display(after.burned)) {
+      await stats.getByRole('button', { name: /完整数值/ }).click();
+      const value = page.getByRole('dialog', { name: '完整数值' });
+      await expect(value.locator('.full-number b')).toHaveText(formatUnits(after.burned, 18));
+      await value.getByRole('button', { name: '关闭' }).click();
+    }
     await page.getByRole('button', { name: '设为当前身份' }).click();
     await expect(button('identity-switch')).toContainText('#' + id);
     await page.reload();

@@ -446,6 +446,37 @@ main > .section-title:first-child,
 .current-wallet > span {
   color: var(--muted);
 }
+button.number-value {
+  font: inherit;
+  text-align: inherit;
+  color: inherit;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  min-height: 28px;
+}
+.full-number {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0 6px;
+}
+.full-number small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.full-number b {
+  font-size: clamp(16px, 5vw, 20px);
+  line-height: 1.4;
+  font-weight: 600;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.full-number button {
+  gap: 8px;
+  margin-top: 12px;
+}
 .address-copy {
   display: inline-flex;
   align-items: center;

@@ -23,6 +23,7 @@
   align-items: center;
 }
 .rw-task-link {
+  position: relative;
   padding-block: 13px;
   flex-wrap: wrap;
 }
@@ -50,7 +51,7 @@
   line-height: 1.35;
   letter-spacing: -0.02em;
 }
-.rw-task-link b {
+.rw-task-link > a {
   margin-left: auto;
   padding: 9px 7px;
   background: var(--brand);
@@ -60,6 +61,15 @@
   max-width: 42%;
   text-align: center;
   text-wrap: balance;
+}
+.rw-task-link > a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.rw-task-link .number-value {
+  position: relative;
+  z-index: 1;
 }
 .rw-share {
   padding-block: 10px;
@@ -282,11 +292,16 @@
 .rw-receipt strong {
   color: var(--good);
 }
+@media (max-width: 349px) {
+  .rw-task-link > svg {
+    display: none;
+  }
+}
 @media (max-width: 374px) {
   .rw-task-link {
     gap: 6px;
   }
-  .rw-task-link b {
+  .rw-task-link > a {
     padding-inline: 8px;
     font-size: 12px;
     max-width: 33%;

@@ -86,7 +86,7 @@ function AssetPicker({
       ) : query.data ? (
         <>
           <Fact label={t.wallet}>
-            <Amount asset={query.data} value={query.data.balance} />
+            <Amount asset={query.data} value={query.data.balance} lang={ctx.lang} />
           </Fact>
           <button
             className="cta gf-confirm"
@@ -232,7 +232,7 @@ function Recipients({
                 );
               return batch ? (
                 <Fact key={row.line} label={member.name + ' #' + member.id}>
-                  <Amount asset={asset} value={row.amount} />
+                  <Amount asset={asset} value={row.amount} exact />
                 </Fact>
               ) : null;
             })}
@@ -242,7 +242,7 @@ function Recipients({
         ))}
       <div className="act-inset">
         <Fact label={t.total} testId="quota-total">
-          <Amount asset={asset} value={total} />
+          <Amount asset={asset} value={total} exact />
         </Fact>
         {wallet.data ? (
           <Approval ctx={ctx} amount={total} asset={wallet.data} contract="GroupJoin" />

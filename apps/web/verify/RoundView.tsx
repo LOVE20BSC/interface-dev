@@ -3,7 +3,7 @@ import { ArrowRight, ChevronRight } from 'lucide-react';
 import { formatUnits } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
 import type { Member } from '../../../packages/protocol/chat';
-import { votes } from '../../../packages/protocol/voting';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import { election } from '../../../packages/protocol/verify';
 import type { FeatureProps } from '../feature';
 import { useSnapshot } from '../actions/shared';
@@ -127,7 +127,7 @@ function RoundCandidates({ ctx, data }: ViewProps) {
                 <strong>
                   {person.name} #{String(person.id)}
                 </strong>
-                <span>{t.votes(votes(person.votes))}</span>
+                <span>{t.votes(compactNumber(person.votes))}</span>
               </div>
               <small>
                 {person.id === data.election?.id && t.elected + ' · '}
@@ -175,7 +175,7 @@ function Summary({ ctx, data }: ViewProps) {
             </strong>
             {!!result.id && (
               <span className="verify-muted">
-                {result.name} #{String(result.id)} · {t.votes(votes(result.votes))}
+                {result.name} #{String(result.id)} · {t.votes(compactNumber(result.votes))}
               </span>
             )}
           </div>

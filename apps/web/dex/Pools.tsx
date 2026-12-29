@@ -2,16 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatUnits, isAddressEqual, zeroAddress, type Address } from 'viem';
 import { parseAmount } from '../../../packages/protocol/action';
-import { removeOrder } from '../../../packages/protocol/dex';
+import { poolPrice, removeOrder } from '../../../packages/protocol/dex';
 import { lpAmounts, optionalAmount } from '../../../packages/protocol/stake';
 import { shareOf } from '../../../packages/protocol/voting';
+import type { WalletAsset } from '../assets/read';
 import { copy } from '../copy';
 import type { FeatureProps } from '../feature';
 import { Slippage } from '../stake/Slippage';
-import { AddressCopy, Load, quantity } from '../ui/Shared';
+import { NumberValue } from '../ui/NumberValue';
+import { AddressCopy, Load } from '../ui/Shared';
 import { dex } from './copy';
 import { Trade } from './Review';
-import { amountText, Choice, Exchange, Fact, Field, snapshot, underlying } from './Shared';
+import { Choice, Exchange, Fact, Field, snapshot, underlying } from './Shared';
 import { average, depositQuote, type Market } from './read';
 
 export default function Pools(ctx: FeatureProps) {
@@ -86,7 +88,9 @@ function Position({ ctx, data }: Props) {
     queryFn: () => average(ctx, data),
     retry: false,
   });
-  const price = (value: bigint) => quantity(value, other.decimals, lang, 10) + ' ' + other.symbol;
+  const holding = (value: bigint, asset: WalletAsset) => (
+    <NumberValue value={value} decimals={asset.decimals} symbol={asset.symbol} lang={lang} />
+  );
   return (
     <section className="card dex-position">
       <div className="dex-row">
@@ -96,20 +100,15 @@ function Position({ ctx, data }: Props) {
         <AddressCopy value={lp.address} lang={lang} />
       </div>
       <Fact label={t.reserves} id="reserves">
-        {amountText(pool.token, token)}
+        {holding(pool.token, token)}
         <br />
-        {amountText(pool.parent, other)}
+        {holding(pool.parent, other)}
       </Fact>
       <Fact label={t.rate} id="prices">
-        1 {token.symbol} ≈ {price((pool.parent * 10n ** BigInt(token.decimals)) / pool.token)}
+        1 {token.symbol} ≈ {poolPrice(pool.token, pool.parent, token.decimals, other.decimals)}{' '}
+        {other.symbol}
         <br />1 {other.symbol} ≈{' '}
-        {quantity(
-          (pool.token * 10n ** BigInt(other.decimals)) / pool.parent,
-          token.decimals,
-          lang,
-          10,
-        )}{' '}
-        {token.symbol}
+        {poolPrice(pool.parent, pool.token, other.decimals, token.decimals)} {token.symbol}
       </Fact>
       <Fact label={t.average} id="average">
         {mean.isError ? (
@@ -121,7 +120,7 @@ function Position({ ctx, data }: Props) {
         ) : mean.data === null ? (
           t.noObservation
         ) : (
-          price(mean.data)
+          mean.data + ' ' + other.symbol
         )}
       </Fact>
       {account && (
@@ -133,12 +132,12 @@ function Position({ ctx, data }: Props) {
             </span>
           </div>
           <Fact label={t.available} id="position">
-            {amountText(lp.balance, lp)}
+            {holding(lp.balance, lp)}
           </Fact>
           <Fact label={t.underlying} id="underlying">
-            {amountText(amount, token)}
+            {holding(amount, token)}
             <br />
-            {amountText(parentAmount, other)}
+            {holding(parentAmount, other)}
           </Fact>
         </div>
       )}

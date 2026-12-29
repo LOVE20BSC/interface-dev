@@ -198,13 +198,13 @@ function StakeDisclosure({
         />
       </label>
       <Fact label={t.communityStake} testId="stake-community">
-        <Amount value={data.total} asset={data.asset} />
+        <Amount value={data.total} asset={data.asset} lang={ctx.lang} />
       </Fact>
       {data.details ? (
         <>
           <Fact label={t.actionCount}>{String(data.details.actions)}</Fact>
           <Fact label={t.actionStake} testId="stake-action">
-            <Amount value={data.details.stake} asset={data.asset} />
+            <Amount value={data.details.stake} asset={data.asset} lang={ctx.lang} />
           </Fact>
           <Fact label={t.activatedCount}>{String(data.details.count)}</Fact>
           {!!data.details.count && (
@@ -238,7 +238,7 @@ function StakeDisclosure({
               {record.name} #{String(group)}
             </h3>
             <Fact label={t.groupStake}>
-              <Amount value={record.amount} asset={data.asset} />
+              <Amount value={record.amount} asset={data.asset} lang={ctx.lang} />
             </Fact>
             {activation &&
               (activation[3] === zeroAddress ? (
@@ -514,7 +514,7 @@ function ParticipationSummary({
   return (
     <div data-testid="history-participation">
       <Fact label={t.enrolled}>
-        <Amount value={total} asset={asset} />
+        <Amount value={total} asset={asset} lang={ctx.lang} />
       </Fact>
       <Fact label={t.availableGroups}>{included.length + outside.length}</Fact>
       <Fact label={t.verificationGroups}>{listed}</Fact>

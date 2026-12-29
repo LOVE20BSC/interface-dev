@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatUnits, type Hex } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
+import { compactNumber, exactNumber, sharePercent } from '../../../packages/protocol/numbers';
 import type { FeatureProps } from '../feature';
 import { reader } from '../overview/read';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { More } from '../chat/Alerts';
 import type { Action, ProposalData } from './read';
@@ -28,9 +30,9 @@ import GroupDisclosure from '../groups/Disclosure';
 
 type Props = { ctx: FeatureProps; round: bigint; id: bigint };
 type PositionProps = Props & { action: Action };
-const money = (amount: bigint, ctx: FeatureProps) => formatUnits(amount, 18) + ' ' + ctx.symbol;
-const fraction = (numerator: bigint, denominator: bigint) =>
-  denominator ? formatUnits((numerator * 10000n) / denominator, 2) + '%' : '—';
+const money = (amount: bigint, ctx: FeatureProps) => (
+  <NumberValue value={amount} decimals={18} lang={ctx.lang} symbol={ctx.symbol} />
+);
 
 function Receipt({ ctx, id, round }: Props) {
   const t = historyCopy[ctx.lang];
@@ -180,7 +182,7 @@ function RosterPage(props: RosterProps) {
           </button>
         ) : (
           <Fact key={String(member)} label={label}>
-            {t.votes(formatUnits(amount, 18))}
+            {t.votes(compactNumber(amount))}
           </Fact>
         );
       })}
@@ -229,11 +231,11 @@ function SharedParticipation({ ctx, id, round, action }: PositionProps) {
   return (
     <section className="card">
       <Fact label={ctx.lang === 'zh' ? '总参与量' : 'Total participation'}>
-        <Amount value={totals.data.total} asset={action} />
+        <Amount value={totals.data.total} asset={action} lang={ctx.lang} />
       </Fact>
       {totals.data.member !== undefined && (
         <Fact label={ctx.lang === 'zh' ? '我的参与量' : 'My contribution'}>
-          <Amount value={totals.data.member} asset={action} />
+          <Amount value={totals.data.member} asset={action} lang={ctx.lang} />
         </Fact>
       )}
       <small>
@@ -295,7 +297,7 @@ function HistoryGroup({
         {!!count && (open ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
       </button>
       <Fact label={t.total}>
-        <Amount value={total} asset={action} />
+        <Amount value={total} asset={action} lang={ctx.lang} />
       </Fact>
       <Fact label={listed && !done && round + 2n <= ctx.phase ? t.ongoing : t.memberCount}>
         {(!listed || done || round + 2n > ctx.phase) && String(count) + ' · '}
@@ -430,7 +432,7 @@ function GroupDetails({
     <div className="act-stack">
       <div>
         <Fact label={t.verifier}>
-          {winner ? '#' + winner + ' · ' + t.votes(formatUnits(votes, 18)) : t.election[status]}
+          {winner ? '#' + winner + ' · ' + t.votes(compactNumber(votes)) : t.election[status]}
         </Fact>
         <VotesList ctx={ctx} id={id} round={round} roster="candidates" />
         {!!winner && !!required.size && started && !verified && results && (
@@ -481,12 +483,12 @@ function GroupDetails({
               </strong>
               <Fact label={t.group}>#{String(data.position.groupId)}</Fact>
               <Fact label={t.own}>
-                <Amount value={data.position.ownAmount} asset={action} />
+                <Amount value={data.position.ownAmount} asset={action} lang={ctx.lang} />
               </Fact>
               {!!data.position.providerId && (
                 <Fact label={t.funded}>
                   #{String(data.position.providerId)} ·{' '}
-                  <Amount value={data.position.providerAmount} asset={action} />
+                  <Amount value={data.position.providerAmount} asset={action} lang={ctx.lang} />
                 </Fact>
               )}
               {!listed ? (
@@ -534,7 +536,9 @@ function LpResults({ ctx, id, round, action }: PositionProps) {
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
   const { total, deduction, count } = query.data;
   const data = detail.data;
-  const show = (amount: bigint) => formatUnits(amount, action.decimals) + ' LP';
+  const show = (amount: bigint) => (
+    <NumberValue value={amount} decimals={action.decimals} lang={ctx.lang} symbol="LP" />
+  );
   return (
     <div className="act-stack">
       <div>
@@ -566,7 +570,7 @@ function LpResults({ ctx, id, round, action }: PositionProps) {
               <Fact label={t.deduction}>{show(data.deduction)}</Fact>
               <Fact label={t.effective}>{show(data.amount - data.deduction)}</Fact>
               <Fact label={t.fraction}>
-                {fraction(data.amount - data.deduction, total - deduction)}
+                {sharePercent(data.amount - data.deduction, total - deduction)}
               </Fact>
               {data.status !== 0 && (
                 <>
@@ -631,7 +635,7 @@ function ServiceResults({ ctx, id, round }: Props) {
       {!sources.length && <small>{t.empty}</small>}
       {sources.map((source) => (
         <Fact label={source.title + ' #' + source.sourceId} key={String(source.sourceId)}>
-          <Amount asset={asset} value={source.amount} />
+          <Amount asset={asset} value={source.amount} lang={ctx.lang} />
         </Fact>
       ))}
       <a className="act-nav" href={'#/rewards?type=service&id=' + id + '&round=' + round}>
@@ -672,10 +676,12 @@ function RecordView({
       {reward && <Reward ctx={ctx} reward={reward} />}
       <div>
         <Fact label={t.submitter}>{submitter ? '#' + submitter : t.notSubmitted}</Fact>
-        <Fact label={t.votesReceived}>{t.votes(formatUnits(row.votes, 18))}</Fact>
-        <Fact label={t.totalVotes}>{formatUnits(stats.totalVotes, 18)}</Fact>
-        <Fact label={t.share}>{fraction(row.votes, stats.totalVotes)}</Fact>
-        <Fact label={t.eligibility}>{formatUnits(stats.threshold, 18)}</Fact>
+        <Fact label={t.votesReceived}>{t.votes(compactNumber(row.votes))}</Fact>
+        <Fact label={t.totalVotes}>
+          <NumberValue value={stats.totalVotes} decimals={18} lang={ctx.lang} />
+        </Fact>
+        <Fact label={t.share}>{sharePercent(row.votes, stats.totalVotes)}</Fact>
+        <Fact label={t.eligibility}>{exactNumber(stats.threshold)}</Fact>
         <VotesList {...props} roster="voters" count={voters} />
         <Fact label={t.executor}>
           <AddressCopy lang={ctx.lang} value={row.body.executor} />

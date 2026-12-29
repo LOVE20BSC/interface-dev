@@ -11,6 +11,7 @@ import {
 import { callbackData, shareOf, threshold, votes } from '../../../packages/protocol/voting';
 import { useSnapshot } from '../actions/shared';
 import type { Category, Row } from '../overview/read';
+import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { ActionFields, useAsset } from './Parameters';
@@ -453,15 +454,23 @@ function HistoryRecord({ ctx, data, round }: Context & { round: bigint }) {
         ).map(([label, amount, total]) => (
           <section key={label}>
             <h3>{label}</h3>
-            <Fact label={t.mine}>{votes(amount)}</Fact>
-            <Fact label={t.community}>{votes(total)}</Fact>
+            <Fact label={t.mine}>
+              <NumberValue value={amount} lang={ctx.lang} />
+            </Fact>
+            <Fact label={t.community}>
+              <NumberValue value={total} lang={ctx.lang} />
+            </Fact>
             <Fact label={t.ratio}>{shareOf(amount, total)}</Fact>
           </section>
         ))}
         {current && (
           <>
-            <Fact label={t.limit}>{votes(data.limit)}</Fact>
-            <Fact label={t.available}>{votes(data.available)}</Fact>
+            <Fact label={t.limit}>
+              <NumberValue value={data.limit} lang={ctx.lang} />
+            </Fact>
+            <Fact label={t.available}>
+              <NumberValue value={data.available} lang={ctx.lang} />
+            </Fact>
             {data.boost > h.boost && <p className="gov-dim">{t.increase}</p>}
           </>
         )}

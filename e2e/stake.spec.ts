@@ -18,6 +18,7 @@ import {
 import { recordedFetch, test, expect } from './evidence';
 import { endpoint } from './endpoint';
 import { earnLaunchRight } from './launchFixture';
+import { expectedNumber } from './numbers';
 
 const client = createPublicClient({
   transport: http(endpoint.href, { fetchFn: recordedFetch, retryCount: 0 }),
@@ -159,7 +160,10 @@ async function send(
   const parentBlock = await client.getBlock({ blockNumber: receipt.blockNumber - 1n });
   const deadline = parentBlock.timestamp + 1200n;
   const [shares] = await read<bigint[]>('Stake', 'memberStake', community, id);
-  await expect(ui(page, 'shares')).toHaveText(fmt(shares));
+  await expect(ui(page, 'shares')).toHaveText(expectedNumber(shares));
+  if (eventName === 'LiquidityStaked') {
+    await expect(panel).toContainText('实际新增份额' + fmt(args.liquiditySharesAdded));
+  }
   await width(page);
   return { tx, args, logs, call, deadline, receipt };
 }
@@ -214,17 +218,17 @@ async function checkCommunity(page: Page) {
     (withdrawable * p.token) / p.supply,
     (withdrawable * p.parent) / p.supply,
   ]);
-  await expect(ui(page, 'shares')).toHaveText(fmt(shares));
-  await expect(ui(page, 'total-lp')).toHaveText(fmt(total));
-  await expect(ui(page, 'withdrawable')).toHaveText(fmt(withdrawable));
-  await expect(ui(page, 'fee')).toHaveText(fmt(fee));
+  await expect(ui(page, 'shares')).toHaveText(expectedNumber(shares));
+  await expect(ui(page, 'total-lp')).toHaveText(expectedNumber(total));
+  await expect(ui(page, 'withdrawable')).toHaveText(expectedNumber(withdrawable));
+  await expect(ui(page, 'fee')).toHaveText(expectedNumber(fee));
   for (const [name, lp] of [
     ['assets', withdrawable],
     ['fees', fee],
   ] as const) {
     await expect(ui(page, name).locator('span')).toHaveText([
-      fmt((lp * p.token) / p.supply) + ' TestLOVE20',
-      fmt((lp * p.parent) / p.supply) + ' TestWETH',
+      expectedNumber((lp * p.token) / p.supply) + ' TestLOVE20',
+      expectedNumber((lp * p.parent) / p.supply) + ' TestWETH',
     ]);
   }
   await width(page);
@@ -348,7 +352,11 @@ test('行动者 #2 首次质押 ETH 与单边社区币追加，逐笔核对 Hub 
       const member = await position(id);
       expect(member.slice(0, 4)).toEqual([q.actual, 0n, 3n, 0n]);
       expect(member[6]).toBe(phase);
-      await expect(ui(page, 'gov')).toHaveText(fmt(q.actual * 3n));
+      await expect(ui(page, 'gov')).toHaveText(expectedNumber(q.actual * 3n));
+      await ui(page, 'shares').getByRole('button').click();
+      const full = page.getByRole('dialog', { name: '完整数值' });
+      await expect(full.getByText(fmt(q.actual), { exact: true })).toBeVisible();
+      await full.getByRole('button', { name: '关闭' }).click();
       await link(page, '质押总览').click();
       await page.getByRole('button', { name: '社区', exact: true }).click();
       await checkCommunity(page);
@@ -445,7 +453,7 @@ async function boost(page: Page, id: bigint, amount: bigint, phase: bigint) {
   });
   expect(await balance(id)).toBe(before - amount);
   expect(await stake('boostPower', token, phase, id)).toBe(used + amount);
-  await expect(ui(page, 'power')).toHaveText(fmt(used + amount));
+  await expect(ui(page, 'power')).toHaveText(expectedNumber(used + amount));
 }
 
 test('治理者 #5 上调承诺期、追加加速、申请解锁、按到期阶段取回并直连 Stake 重新质押', async ({
@@ -464,7 +472,7 @@ test('治理者 #5 上调承诺期、追加加速、申请解锁、按到期阶�
     ]);
     await test.step('从个人票权扣除本轮已投，按部署上限校验新期限及两级增量', async () => {
       await select(page, id);
-      await expect(ui(page, 'available')).toHaveText(fmt(shares * period - cast));
+      await expect(ui(page, 'available')).toHaveText(expectedNumber(shares * period - cast));
       await test
         .info()
         .attach('stake-320.png', { body: await page.screenshot(), contentType: 'image/png' });
@@ -489,7 +497,7 @@ test('治理者 #5 上调承诺期、追加加速、申请解锁、按到期阶�
       });
       expect(await stake('totalGovPower', token, phase)).toBe(totalGov + extra);
       expect((await position(id))[2]).toBe(next);
-      await expect(ui(page, 'gov')).toHaveText(fmt(shares * next));
+      await expect(ui(page, 'gov')).toHaveText(expectedNumber(shares * next));
     });
     await test.step('独立复算上限、最大值，逐笔读出加速质押扣款和权重', () =>
       boost(page, id, amount, phase));
@@ -526,8 +534,8 @@ test('治理者 #5 上调承诺期、追加加速、申请解锁、按到期阶�
       await expect(ui(page, 'available')).toHaveText('0');
       await expect(ui(page, 'power')).toHaveText('0');
       await expect(ui(page, 'assets').locator('span')).toHaveText([
-        fmt(tokenAmount) + ' TestLOVE20',
-        fmt(parentAmount) + ' TestWETH',
+        expectedNumber(tokenAmount) + ' TestLOVE20',
+        expectedNumber(parentAmount) + ' TestWETH',
       ]);
       await expect(link(page, '放弃记录')).toBeVisible();
       await expect(link(page, '放弃质押')).toHaveCount(0);
@@ -656,8 +664,8 @@ test('提供者 #3 核对融合限制并转给空仓成员 #2，合计份额与�
       expect((await position(target))[6]).toBe(phase + 1n);
       await link(page, '质押总览').click();
       await select(page, target);
-      await expect(ui(page, 'gov')).toHaveText(fmt(shares * period));
-      await expect(ui(page, 'shares')).toHaveText(fmt(shares));
+      await expect(ui(page, 'gov')).toHaveText(expectedNumber(shares * period));
+      await expect(ui(page, 'shares')).toHaveText(expectedNumber(shares));
     });
   });
 });
@@ -861,8 +869,8 @@ test('五种主题下从英文应用入口浏览社区，断开身份后仍能�
       ).toBeVisible();
       await page.getByRole('button', { name: 'Community', exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('data-skin', skin);
-      await expect(ui(page, 'gov')).toHaveText(fmt(totalGov));
-      await expect(ui(page, 'power')).toHaveText(fmt(totalPower));
+      await expect(ui(page, 'gov')).toHaveText(expectedNumber(totalGov));
+      await expect(ui(page, 'power')).toHaveText(expectedNumber(totalPower));
       await checkCommunity(page);
     }
     await link(page, 'Abandonment history').click();
@@ -960,8 +968,8 @@ test('治理者 #5 在新发子社区首次双币质押，父币为社区代币�
         setup.round,
       ]);
       await expect(ui(page, 'assets').locator('span')).toHaveText([
-        fmt(amounts[0]) + ' TestSTAKE1',
-        fmt(amounts[1]) + ' TestLOVE20',
+        expectedNumber(amounts[0]) + ' TestSTAKE1',
+        expectedNumber(amounts[1]) + ' TestLOVE20',
       ]);
     });
   });

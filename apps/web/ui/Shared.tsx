@@ -1,17 +1,7 @@
 import { Check, Copy, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { formatUnits } from 'viem';
 import { copy, type Lang } from '../copy';
 
-export function quantity(value: bigint | undefined, decimals: number, lang: Lang, places = 6) {
-  if (value === undefined) return '—';
-  const [whole, fraction] = formatUnits(value, decimals).split('.');
-  const digits = fraction?.slice(0, places).replace(/0+$/, '');
-  if (value > 0n && whole === '0' && !digits) return '<0.' + '0'.repeat(places - 1) + '1';
-  return (
-    BigInt(whole).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US') + (digits ? '.' + digits : '')
-  );
-}
 export const short = (address: string) =>
   address.length > 17 ? address.slice(0, 7) + '…' + address.slice(-5) : address;
 export function AddressCopy({ value, lang }: { value: string; lang: Lang }) {

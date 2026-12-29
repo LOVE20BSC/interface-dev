@@ -14,7 +14,9 @@ import { kinds, latestRound, totals, type Kind } from '../../../packages/protoco
 import { positiveId } from '../../../packages/protocol/action';
 import { copy, type Lang } from '../copy';
 import type { FeatureProps } from '../feature';
-import { Load, quantity } from '../ui/Shared';
+import { compactNumber } from '../../../packages/protocol/numbers';
+import { NumberValue } from '../ui/NumberValue';
+import { Load } from '../ui/Shared';
 import { rewardsCopy } from './copy';
 import { roundQuery, type Reward } from './read';
 import './rewards.css';
@@ -73,12 +75,12 @@ function useLatest(ctx: FeatureProps) {
   });
 }
 
-function Values({ amounts, lang }: { amounts: ReturnType<typeof totals>; lang: Lang }) {
+function Values({ amounts }: { amounts: ReturnType<typeof totals> }) {
   return (
     <>
       {amounts.map((asset) => (
         <strong key={asset.address} title={asset.address}>
-          {quantity(asset.pending, asset.decimals, lang)} <small>{asset.symbol}</small>
+          {compactNumber(asset.pending, asset.decimals)} <small>{asset.symbol}</small>
         </strong>
       ))}
     </>
@@ -121,14 +123,23 @@ export function RewardTasks(ctx: FeatureProps) {
     );
   return (
     <div className="card rw-task">
-      <a href="#/rewards" data-testid="pending-rewards" className="rw-task-link">
+      <div data-testid="pending-rewards" className="rw-task-link">
         <CircleDollarSign size={22} />
         <div>
           <span>{t.net}</span>
-          <Values lang={lang} amounts={amounts} />
+          {amounts.map((asset) => (
+            <strong key={asset.address}>
+              <NumberValue
+                value={asset.pending}
+                decimals={asset.decimals}
+                symbol={asset.symbol}
+                lang={lang}
+              />
+            </strong>
+          ))}
         </div>
-        <b>{t.mintNow}</b>
-      </a>
+        <a href="#/rewards">{t.mintNow}</a>
+      </div>
       {!!shares.length && (
         <a
           data-testid="pending-share"
@@ -139,7 +150,7 @@ export function RewardTasks(ctx: FeatureProps) {
             {t.share} · {copy[lang].round(serviceRound)}
           </span>
           <div>
-            <Values lang={lang} amounts={shares} />
+            <Values amounts={shares} />
           </div>
           <ChevronRight size={15} />
         </a>
@@ -171,13 +182,7 @@ function Types({ rows, lang, available }: { rows: Latest; lang: Lang; available:
                 <small>{copy[lang].round(round)}</small>
               </div>
               <div>
-                {amounts.length ? (
-                  <Values lang={lang} amounts={amounts} />
-                ) : available ? (
-                  t.burnOnly
-                ) : (
-                  t.older
-                )}
+                {amounts.length ? <Values amounts={amounts} /> : available ? t.burnOnly : t.older}
               </div>
               <ChevronRight size={16} />
             </a>

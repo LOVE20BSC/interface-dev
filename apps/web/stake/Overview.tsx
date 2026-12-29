@@ -1,7 +1,8 @@
 import { ChevronRight, Clock3, Plus } from 'lucide-react';
 import { shareOf } from '../../../packages/protocol/voting';
+import { NumberValue } from '../ui/NumberValue';
 import { copy } from './copy';
-import { Fact, Pair, fmt, type Context } from './Shared';
+import { Fact, Pair, type Context } from './Shared';
 
 export function Overview({ ctx, data, community = false }: { community?: boolean } & Context) {
   const t = copy[ctx.lang];
@@ -17,6 +18,9 @@ export function Overview({ ctx, data, community = false }: { community?: boolean
   const staked = active && !!member?.shares;
   const gov = community ? data.totalGov : data.gov;
   const boost = community ? data.totalPower : data.power;
+  const display = (value: bigint, decimals = 18) => (
+    <NumberValue value={value} decimals={decimals} lang={ctx.lang} />
+  );
   return (
     <>
       <section className="card stake-section">
@@ -29,20 +33,20 @@ export function Overview({ ctx, data, community = false }: { community?: boolean
         <div className="stake-power">
           <div>
             <small>{t.governance}</small>
-            <strong data-testid="stake-gov">{fmt(gov)}</strong>
+            <strong data-testid="stake-gov">{display(gov)}</strong>
             {!community && <small>{shareOf(gov, data.totalGov)}</small>}
           </div>
           <div>
             <small>{t.power}</small>
-            <strong data-testid="stake-power">{fmt(boost, data.decimals)}</strong>
+            <strong data-testid="stake-power">{display(boost, data.decimals)}</strong>
             {!community && <small>{shareOf(boost, data.totalPower)}</small>}
           </div>
         </div>
         {!community && (
           <>
-            <Fact label={t.voted}>{fmt(data.voted)}</Fact>
+            <Fact label={t.voted}>{display(data.voted)}</Fact>
             <Fact label={t.available} id="available">
-              {fmt(data.available)}
+              {display(data.available)}
             </Fact>
           </>
         )}
@@ -59,21 +63,21 @@ export function Overview({ ctx, data, community = false }: { community?: boolean
           )}
         </div>
         <strong className="stake-amount" data-testid="stake-shares">
-          {fmt(position.shares)}
+          {display(position.shares)}
         </strong>
         {community && (
           <Fact label={t.totalLp} id="total-lp">
-            {fmt(total.totalLp)}
+            {display(total.totalLp)}
           </Fact>
         )}
         <Fact label={t.withdrawable} id="withdrawable">
-          {fmt(community ? total.withdrawable : data.memberLp)}
+          {display(community ? total.withdrawable : data.memberLp)}
         </Fact>
-        <Pair ctx={ctx} data={data} {...position} id="assets" />
+        <Pair ctx={ctx} data={data} {...position} id="assets" format={display} />
         {community && (
           <>
             <Fact label={t.fee} id="fee">
-              {fmt(total.fee)}
+              {display(total.fee)}
             </Fact>
             <Pair
               ctx={ctx}
@@ -81,6 +85,7 @@ export function Overview({ ctx, data, community = false }: { community?: boolean
               amount={fees?.amount ?? 0n}
               parentAmount={fees?.parentAmount ?? 0n}
               id="fees"
+              format={display}
             />
           </>
         )}
@@ -96,7 +101,7 @@ export function Overview({ ctx, data, community = false }: { community?: boolean
           )}
         </div>
         <strong className="stake-amount" data-testid="stake-boost">
-          {fmt(position.boost, data.decimals)} <small>{ctx.symbol}</small>
+          {display(position.boost, data.decimals)} <small>{ctx.symbol}</small>
         </strong>
       </section>
       {!community && member && !!member.shares && (
