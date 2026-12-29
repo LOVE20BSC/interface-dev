@@ -42,7 +42,7 @@
 }
 .ps-dialog .ps-fields {
   display: grid;
-  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) 32px;
+  grid-template-columns: auto minmax(0, 1.4fr) minmax(82px, 1fr) 36px;
   gap: 6px;
   align-items: center;
 }
@@ -58,10 +58,14 @@
   font-size: 16px;
 }
 .ps-dialog .ps-fields label input {
-  min-height: 0;
+  min-height: 40px;
   padding: 0;
   width: 100%;
   border: 0;
+}
+.ps-dialog .ps-fields label {
+  padding: 0 6px;
+  gap: 3px;
 }
 .ps-dialog .ps-fields select {
   font-size: 13px;

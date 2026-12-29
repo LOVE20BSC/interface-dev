@@ -1,0 +1,401 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { formatUnits, type Address } from 'viem';
+import { readChildren } from '../../../packages/chain/community';
+import {
+  byteLength,
+  decodeConfig,
+  providerShares,
+  validAddress,
+  type ActionConfig,
+  type ActionType,
+} from '../../../packages/protocol/voteProposal';
+import { votes } from '../../../packages/protocol/voting';
+import type { FeatureProps } from '../feature';
+import type { Row } from '../overview/read';
+import { Load } from '../ui/Shared';
+import { copy } from './copy';
+import { checkServiceTarget, commonAssets, scope, tokenInfo } from './read';
+
+const percent = (x: bigint) => formatUnits(x, 16) + '%';
+function decoded(row: Row) {
+  try {
+    if (row.kind !== 'other' && row.body.creationData)
+      return decodeConfig(row.kind, row.body.creationData);
+  } catch {
+    return undefined;
+  }
+}
+export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
+  const t = copy[ctx.lang];
+  const p = decoded(row);
+  const asset = p && 'minJoinAmount' in p ? p.joinTokenAddress : undefined;
+  const metadata = useQuery({
+    queryKey: [...scope(ctx), 'asset', asset],
+    queryFn: () => tokenInfo(ctx, asset!, false),
+    enabled: !!asset,
+    staleTime: Infinity,
+  });
+  if (!p)
+    return row.body.creationData && row.body.creationData !== '0x' ? (
+      <details>
+        <summary>creationData</summary>
+        {row.body.creationData}
+      </details>
+    ) : null;
+  const params: [string, string][] = [];
+  if ('joinTokenAddress' in p)
+    params.push([row.kind === 'lp' ? t.pair : t.asset, p.joinTokenAddress]);
+  if ('govRatioMultiplier' in p) params.push([t.multiplier, votes(p.govRatioMultiplier)]);
+  if ('actionTokenAddress' in p) {
+    params.push(
+      [t.actionToken, p.actionTokenAddress],
+      [t.verifierRatio, percent(p.publicVerifierRatio)],
+    );
+    p.providerIncentiveRatios.forEach((share, i) => params.push([t.layer(i), percent(share)]));
+    if (!p.providerIncentiveRatios.length) params.push([t.providers, '—']);
+  }
+  if ('minJoinAmount' in p) {
+    const currency = metadata.data;
+    params.push(
+      [
+        t.minAmount,
+        currency
+          ? formatUnits(p.minJoinAmount, currency.decimals) + ' ' + currency.symbol
+          : metadata.isError
+            ? t.failed
+            : t.loading,
+      ],
+      [t.maxRatio, percent(p.maxJoinAmountRatio)],
+      [t.activation, votes(p.activationStakeAmount) + ' ' + ctx.symbol],
+      [t.deposit, votes(p.verifierStakeAmount) + ' ' + ctx.symbol],
+      [t.punishment, percent(p.verifierPunishmentRatio)],
+      [t.layers, String(p.providerTraceDepth)],
+    );
+    p.verificationKeys.forEach((name, i) =>
+      params.push([name, p.verificationDescriptions[i] || '—']),
+    );
+  }
+  return (
+    <>
+      {params.map(([name, value], i) => (
+        <div className="ov-info" key={i}>
+          <span>{name}</span>
+          <strong>{value}</strong>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Field({
+  label,
+  help,
+  value,
+  update,
+}: {
+  label: string;
+  help: string;
+  value: string;
+  update: (s: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <div className="gov-label">
+        {label}
+        <button
+          type="button"
+          aria-label={label + ' ?'}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          ?
+        </button>
+      </div>
+      {open && <p className="gov-dim">{help}</p>}
+      <input
+        aria-label={label}
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => update(e.target.value)}
+      />
+    </div>
+  );
+}
+
+export function useAsset(
+  ctx: FeatureProps,
+  asset: string,
+  kind: ActionType | 'other' | 'external',
+) {
+  return useQuery({
+    queryKey: [...scope(ctx), 'newAsset', asset, kind],
+    queryFn: async () => {
+      if (kind === 'service') await checkServiceTarget(ctx, asset as Address);
+      return tokenInfo(ctx, asset as Address, kind === 'lp');
+    },
+    enabled: kind !== 'other' && kind !== 'external' && validAddress(asset),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+interface AssetProps {
+  ctx: FeatureProps;
+  value: string;
+  select: (value: string) => void;
+}
+
+function ServiceTarget({ ctx, value, select }: AssetProps) {
+  const t = copy[ctx.lang];
+  const [offset, setOffset] = useState(0n);
+  const children = useQuery({
+    queryKey: [...scope(ctx), 'children', String(offset)],
+    queryFn: () => readChildren(ctx.token, ctx.blockNumber, offset),
+    staleTime: Infinity,
+  });
+  const page = children.data;
+  return (
+    <div>
+      <label>
+        {t.actionToken}
+        <select
+          data-testid="gov-target"
+          value={value}
+          onChange={(event) => select(event.target.value)}
+        >
+          <option value={ctx.token}>
+            {ctx.symbol} · {t.selectToken}
+          </option>
+          {page?.items.map((item) => (
+            <option key={item.address} value={item.address}>
+              {item.symbol} · {t.child}
+            </option>
+          ))}
+          {value !== ctx.token && !page?.items.some((item) => item.address === value) && (
+            <option value={value}>{value}</option>
+          )}
+        </select>
+      </label>
+      <small>{value}</small>
+      {!page && (
+        <Load
+          lang={ctx.lang}
+          retry={children.isError ? () => void children.refetch() : undefined}
+        />
+      )}
+      {page && (offset > 0n || page.next !== undefined) && (
+        <div className="gov-line">
+          <button disabled={offset === 0n} onClick={() => setOffset(offset - 12n)}>
+            {t.previous}
+          </button>
+          <button disabled={page.next === undefined} onClick={() => setOffset(page.next!)}>
+            {t.next}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ParticipationAsset({ ctx, value, select, lp }: AssetProps & { lp: boolean }) {
+  const t = copy[ctx.lang];
+  const query = useQuery({
+    queryKey: [...scope(ctx), 'commonAssets'],
+    queryFn: () => commonAssets(ctx),
+    staleTime: Infinity,
+  });
+  const assets = query.data;
+  function option(label: string, address?: string) {
+    if (!address || !validAddress(address)) return null;
+    return (
+      <button
+        type="button"
+        aria-pressed={value.toLowerCase() === address.toLowerCase()}
+        onClick={() => select(address)}
+      >
+        {label}
+      </button>
+    );
+  }
+  return (
+    <div>
+      <label>
+        {lp ? t.pair : t.asset}
+        <input
+          value={value}
+          data-testid="gov-asset"
+          placeholder="0x…"
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={(event) => select(event.target.value.trim())}
+        />
+      </label>
+      <div className="gov-options">
+        {!lp && option(t.selectToken, ctx.token)}
+        {option(t.selectPair, assets?.pair)}
+        {!lp && assets?.wrappedSymbol && option(assets.wrappedSymbol, assets.wrapped)}
+        {!lp && assets?.stableSymbol && option(assets.stableSymbol, assets.stable)}
+        {assets?.stablePair &&
+          option(assets.wrappedSymbol + '/' + assets.stableSymbol + ' LP', assets.stablePair)}
+      </div>
+      {query.isError && <Load lang={ctx.lang} retry={() => void query.refetch()} />}
+    </div>
+  );
+}
+
+function ProviderLayers({
+  ctx,
+  values,
+  change,
+}: {
+  ctx: FeatureProps;
+  values: string[];
+  change: (values: string[]) => void;
+}) {
+  const t = copy[ctx.lang];
+  const shares = providerShares(values);
+  return (
+    <section className="gov-fields">
+      <h3>{t.providers}</h3>
+      <p className="gov-dim">{t.helpLayers}</p>
+      {values.map((value, index) => (
+        <div className="gov-line" key={index}>
+          <label>
+            {t.layer(index)}
+            <input
+              data-testid={'gov-provider-' + index}
+              inputMode="decimal"
+              value={value}
+              onChange={(event) =>
+                change(values.map((item, i) => (i === index ? event.target.value : item)))
+              }
+            />
+          </label>
+          <button
+            type="button"
+            aria-label={t.remove + ' · ' + t.layer(index)}
+            onClick={() => change(values.filter((_, i) => i !== index))}
+          >
+            {t.remove}
+          </button>
+        </div>
+      ))}
+      <div className="gov-line">
+        {values.length < 7 && (
+          <button type="button" onClick={() => change([...values, ''])}>
+            + {t.addLayer}
+          </button>
+        )}
+        {shares && <strong data-testid="gov-layers-total">{percent(shares.total)} / 100%</strong>}
+      </div>
+      {(!shares || shares.total > 10n ** 18n) && <p role="alert">{t.invalidLayers}</p>}
+    </section>
+  );
+}
+
+export function ActionFields({
+  ctx,
+  kind,
+  values,
+  change,
+  metadata,
+}: {
+  ctx: FeatureProps;
+  kind: ActionType;
+  values: ActionConfig;
+  change: (patch: Partial<ActionConfig>) => void;
+  metadata: ReturnType<typeof useAsset>;
+}) {
+  const t = copy[ctx.lang];
+  const assetProps = { ctx, value: values.asset, select: (asset: string) => change({ asset }) };
+  const fields = values.fields;
+  function field(key: Exclude<keyof ActionConfig, 'asset' | 'fields' | 'providers'>, help: string) {
+    return (
+      <Field label={t[key]} value={values[key]} help={help} update={(s) => change({ [key]: s })} />
+    );
+  }
+  return (
+    <>
+      {kind === 'service' ? (
+        <ServiceTarget {...assetProps} />
+      ) : (
+        <ParticipationAsset {...assetProps} lp={kind === 'lp'} />
+      )}
+      {metadata.data ? (
+        <p className="gov-dim" data-testid="gov-metadata">
+          {metadata.data.name} · {metadata.data.symbol} · {t.decimals} {metadata.data.decimals} ·{' '}
+          {t.supply} {formatUnits(metadata.data.supply, metadata.data.decimals)}
+        </p>
+      ) : (
+        values.asset && (
+          <p className="gov-dim">
+            {metadata.isFetching
+              ? t.loading
+              : kind === 'service'
+                ? t.invalidTarget
+                : t.invalidAsset}
+          </p>
+        )
+      )}
+      {kind !== 'group' && field('multiplier', t.helpMultiplier)}
+      {kind === 'service' && (
+        <>
+          {field('verifierRatio', t.helpRatio)}
+          <ProviderLayers
+            ctx={ctx}
+            values={values.providers}
+            change={(providers) => change({ providers })}
+          />
+        </>
+      )}
+      {kind === 'group' && (
+        <>
+          {field('activation', t.helpActivation)}
+          {field('minAmount', t.helpAmount)}
+          {field('maxRatio', t.helpCap)}
+          {/^0+(?:\.0+)?$/.test(values.maxRatio) && <p className="gov-dim">{t.zeroCap}</p>}
+          {field('deposit', t.helpDeposit)}
+          {field('punishment', t.helpPunishment)}
+          {field('layers', t.helpDepth)}
+          <h3>
+            {t.fields} · {fields.length}/16
+          </h3>
+          {fields.map((item, i) => (
+            <section key={i} className="gov-fields">
+              {(['name', 'description'] as const).map((key) => (
+                <label key={key}>
+                  {key === 'name' ? t.field : t.description}
+                  <input
+                    data-testid={'gov-' + key + '-' + i}
+                    placeholder={key === 'description' ? t.optional : undefined}
+                    value={item[key]}
+                    onChange={(event) =>
+                      change({
+                        fields: fields.map((f, index) =>
+                          index === i ? { ...f, [key]: event.target.value } : f,
+                        ),
+                      })
+                    }
+                  />
+                  <small>
+                    {byteLength(item[key])} / 1,024 {t.bytes}
+                  </small>
+                </label>
+              ))}
+              <button onClick={() => change({ fields: fields.filter((_, index) => i !== index) })}>
+                {t.remove}
+              </button>
+            </section>
+          ))}
+          {fields.length < 16 && (
+            <button onClick={() => change({ fields: [...fields, { name: '', description: '' }] })}>
+              + {t.add}
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
+}

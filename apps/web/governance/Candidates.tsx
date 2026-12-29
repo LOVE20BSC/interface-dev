@@ -1,0 +1,422 @@
+import { useQuery } from '@tanstack/react-query';
+import { BadgeCheck, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { election, totals } from '../../../packages/protocol/verify';
+import { previewLeader, shareOf, votes } from '../../../packages/protocol/voting';
+import { useSnapshot } from '../actions/shared';
+import { Load, Sheet } from '../ui/Shared';
+import { copy, type Labels } from './copy';
+import { Registration } from './Registration';
+import {
+  joinedRound,
+  readCandidates,
+  recentDuties,
+  scope,
+  voteSources,
+  workload,
+  type Candidate,
+} from './read';
+import { Fact, type Context } from './Shared';
+
+interface Props extends Context {
+  id: bigint;
+  amount: bigint;
+  selected?: bigint;
+  choose?: (id: bigint) => void;
+  warn?: boolean;
+}
+type Roster = Awaited<ReturnType<typeof readCandidates>>;
+type Duties = Awaited<ReturnType<typeof recentDuties>>;
+
+function record(duties: Duties, member: bigint) {
+  const actions = duties.filter((r) => r.id === member);
+  const due = actions.filter(
+    (r) => r.status === election.completed || r.status === election.failed,
+  );
+  const done = due.filter((r) => r.status === election.completed).length;
+  const members = actions.reduce((sum, entry) => sum + totals(entry.progress).scored, 0n);
+  return { actions, due: due.length, done, members };
+}
+
+function condition(t: Labels, person: Candidate, roster: Roster) {
+  if (!roster.leader.id) return t.noVotes;
+  if (person.id === roster.leader.id) return roster.status === 1 ? t.leading : t.elected;
+  const gap = roster.leader.votes - person.votes;
+  return gap ? t.toLead + ' ' + votes(gap) : t.tie;
+}
+
+function Details({
+  ctx,
+  data,
+  id,
+  person,
+  round,
+  duties,
+}: Props & { person: Candidate; round: bigint; duties?: Duties }) {
+  const t = copy[ctx.lang];
+  const sources = useQuery({
+    queryKey: [...scope(ctx), 'sources', String(id), String(round), String(person.id)],
+    queryFn: () => voteSources(ctx, round, id, person.id),
+    staleTime: Infinity,
+  });
+  const joined = useQuery({
+    queryKey: [...scope(ctx), 'joined', String(id), String(round), String(person.id)],
+    queryFn: ({ signal }) => joinedRound(ctx, id, person.id, round, signal),
+    staleTime: Infinity,
+  });
+  const current = round === data.round;
+  const history = duties && record(duties, person.id);
+  return (
+    <div className="gov-profile">
+      <p className="ov-prose">{person.description || '—'}</p>
+      <Fact label={t.joinedRound}>
+        {joined.data ? t.round(joined.data) : joined.isError ? t.failed : t.loading}
+      </Fact>
+      {current && (
+        <>
+          <Fact label={t.power}>
+            {votes(person.power)} · {shareOf(person.power, data.govTotal)}
+          </Fact>
+          <Fact label={t.minimum}>{votes(data.submitPower)}</Fact>
+          <Fact label={t.reference}>{votes(data.reference)}</Fact>
+          <Fact label={t.deposit}>
+            {votes(person.stake)} {ctx.symbol}
+          </Fact>
+          {!!person.stakeStartRound && (
+            <Fact label={t.participationStart}>{t.round(person.stakeStartRound)}</Fact>
+          )}
+        </>
+      )}
+      <h3>{t.source}</h3>
+      {sources.data ? (
+        sources.data.length ? (
+          sources.data.map((source) => (
+            <Fact key={String(source.id)} label={'#' + source.id}>
+              {t.votes(votes(source.amount))}
+            </Fact>
+          ))
+        ) : (
+          t.noVotes
+        )
+      ) : (
+        <Load lang={ctx.lang} retry={sources.isError ? () => void sources.refetch() : undefined} />
+      )}
+      {history && (
+        <>
+          <h3>{t.duties}</h3>
+          {!history.due && <p className="gov-dim">{t.noDuties}</p>}
+          {history.actions.map((r) => (
+            <div key={String(r.round)}>
+              <Fact label={t.round(r.round)}>{t.election[r.status]}</Fact>
+              {r.progress.map((group) => (
+                <Fact key={String(group.group)} label={'#' + group.group + ' ' + t.verified}>
+                  {String(group.verified)} / {String(group.count)} {group.done ? '✓' : ''}
+                </Fact>
+              ))}
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Comparison({
+  ctx,
+  data,
+  people,
+  roster,
+  duties,
+}: Context & { people: Candidate[]; roster: Roster; duties: Duties }) {
+  const t = copy[ctx.lang];
+  const ids = people.map((person) => person.id);
+  const query = useQuery({
+    queryKey: [...scope(ctx), 'workload', ...ids.map(String)],
+    queryFn: () => workload(ctx, data.round, ids),
+    staleTime: Infinity,
+  });
+  const load = query.data;
+  const history = ids.map((id) => record(duties, id));
+  function metric(label: string, value: (person: Candidate, index: number) => string) {
+    return (
+      <tr>
+        <th scope="row">{label}</th>
+        {people.map((person, index) => (
+          <td key={String(person.id)}>{value(person, index)}</td>
+        ))}
+      </tr>
+    );
+  }
+  return (
+    <section data-testid="gov-comparison">
+      <h3>{t.compareTwo}</h3>
+      {!load && (
+        <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />
+      )}
+      <table className="gov-compare">
+        <thead>
+          <tr>
+            <th></th>
+            {people.map((person) => (
+              <th key={String(person.id)} scope="col">
+                {person.name} #{String(person.id)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {metric(t.comparison, (person) => votes(person.votes))}
+          {metric(t.condition, (person) => condition(t, person, roster))}
+          {metric(t.duties, (_, i) =>
+            history[i].due ? history[i].done + ' / ' + history[i].due : t.noDuties,
+          )}
+          {metric(t.membersScored, (_, i) => String(history[i].members))}
+          {load && metric(t.toVerify, (_, i) => String(load[i].remaining))}
+          {load && metric(t.nextWins, (_, i) => String(load[i].wins))}
+          {metric(t.deposit + ' · ' + ctx.symbol, (person) => votes(person.stake))}
+          {metric(t.statement, (person) => person.description || '—')}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function RosterView(
+  props: Props & { round: bigint; roster: Roster; select: (id: bigint) => void },
+) {
+  const { ctx, data, id, round, choose, selected, roster, select } = props;
+  const t = copy[ctx.lang];
+  const current = round === data.round;
+  const [compare, setCompare] = useState<bigint[]>([]);
+  const [profile, setProfile] = useState<bigint>();
+  const compared = roster.candidates.filter((c) => compare.includes(c.id));
+  const duties = useQuery({
+    queryKey: [...scope(ctx), 'duties', String(id), String(round)],
+    queryFn: () => recentDuties(ctx, round, id),
+    enabled: current && !!roster.candidates.length,
+    staleTime: Infinity,
+  });
+  return (
+    <>
+      {!current && (
+        <Fact label={t.election[roster.status]}>
+          {roster.leader.id
+            ? '#' + roster.leader.id + ' · ' + t.votes(votes(roster.leader.votes))
+            : '—'}
+        </Fact>
+      )}
+      {!roster.candidates.length && <p>{t.noCandidates}</p>}
+      {duties.isError && <Load lang={ctx.lang} retry={() => void duties.refetch()} />}
+      {roster.candidates.map((c) => {
+        const active = compare.includes(c.id);
+        const tier = !c.power
+          ? 0
+          : c.power >= data.reference
+            ? 3
+            : c.power >= data.submitPower
+              ? 2
+              : 1;
+        const history = duties.data && record(duties.data, c.id);
+        const failed = history && history.done < history.due;
+        const expanded = profile === c.id;
+        const toggle = () => setProfile(expanded ? undefined : c.id);
+        return (
+          <section className="gov-candidate" key={String(c.id)} data-testid={'gov-person-' + c.id}>
+            <button type="button" className="gov-name" aria-expanded={expanded} onClick={toggle}>
+              {c.name} #{String(c.id)}
+            </button>
+            {current && (
+              <div className="gov-badges">
+                <button type="button" aria-expanded={expanded} onClick={toggle}>
+                  <BadgeCheck size={16} />
+                  {t.powerTier[tier]}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t.duties}
+                  aria-expanded={expanded}
+                  onClick={toggle}
+                  className={failed ? 'gov-danger' : history?.due ? 'gov-complete' : 'gov-dim'}
+                >
+                  {failed ? <ShieldAlert size={16} /> : <ShieldCheck size={16} />}
+                  {history ? (history.due ? history.done + ' / ' + history.due : '—') : '…'}
+                </button>
+              </div>
+            )}
+            <p
+              className={
+                !current || !c.listed ? 'gov-dim' : c.accepts ? 'ov-positive' : 'gov-danger'
+              }
+            >
+              {!c.listed
+                ? t.exited
+                : !current
+                  ? t.pastListed
+                  : c.accepts
+                    ? t.accepting
+                    : t.round(c.failedRounds[0]) + ' ' + t.suspended}
+            </p>
+            <p>
+              {t.votes(votes(c.votes))}
+              {(current || c.id === roster.leader.id) && ' · ' + condition(t, c, roster)}
+            </p>
+            {expanded && <Details {...props} person={c} duties={duties.data} />}
+            {current && (
+              <div className="gov-line">
+                {roster.candidates.length > 1 && (
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    disabled={!active && compared.length === 2}
+                    onClick={() =>
+                      setCompare(
+                        active
+                          ? compare.filter((person) => person !== c.id)
+                          : [...compared.map((person) => person.id), c.id],
+                      )
+                    }
+                  >
+                    {active ? '✓ ' : ''}
+                    {t.compare}
+                  </button>
+                )}
+                {choose && (
+                  <button
+                    type="button"
+                    disabled={!c.accepts}
+                    data-testid={'gov-assign-' + id + '-' + c.id}
+                    className="gov-action"
+                    onClick={() => select(c.id)}
+                  >
+                    {selected === c.id ? t.selected : t.assign} #{String(c.id)}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })}
+      {current && compared.length === 2 && duties.data && (
+        <Comparison ctx={ctx} data={data} roster={roster} people={compared} duties={duties.data} />
+      )}
+    </>
+  );
+}
+
+export function Candidates(props: Props) {
+  const { ctx, data, id, amount, selected, choose, warn } = props;
+  const t = copy[ctx.lang];
+  const [open, setOpen] = useState(
+    !choose && ctx.params.get('view') === 'candidates' && ctx.params.get('id') === String(id),
+  );
+  const [round, setRound] = useState(data.round);
+  const current = round === data.round;
+  const query = useSnapshot(
+    ctx,
+    ['gov-candidates', round, id],
+    async () => ({
+      roster: await readCandidates(ctx, round, id),
+      data,
+      blockHash: ctx.blockHash,
+    }),
+    open || !!choose,
+  );
+  const snapshot = query.data;
+  const roster = snapshot?.roster;
+  const person = roster?.candidates.find((c) => c.id === selected);
+  const projection =
+    roster && person && amount > 0n ? previewLeader(roster.leader, person, amount) : undefined;
+  function close() {
+    setRound(data.round);
+    setOpen(false);
+  }
+  function select(member: bigint) {
+    choose?.(member);
+    close();
+  }
+  const rounds = new Set([data.round]);
+  const end = round + 12n < data.round ? round + 12n : data.round;
+  for (let i = end; i > 0n && i > end - 48n; i--) rounds.add(i);
+  return (
+    <div className="gov-election" id={'gov-choice-' + id}>
+      <button
+        type="button"
+        data-testid={'gov-candidates-' + id}
+        className="gov-pick"
+        onClick={() => setOpen(true)}
+      >
+        <span>{choose ? t.verifier : t.candidate}</span>
+        <strong>
+          {person
+            ? person.name + ' #' + person.id
+            : selected === 0n
+              ? t.proposalOnly
+              : choose
+                ? t.select
+                : '›'}
+        </strong>
+      </button>
+      {roster && !roster.candidates.length && <p className="gov-dim">{t.noCandidates}</p>}
+      {warn && <p role="alert">{t.missing}</p>}
+      {roster && !!selected && !person?.accepts && <p role="alert">{t.unavailable}</p>}
+      {projection && (
+        <Fact label={t.votesAfter}>
+          {votes(projection.after)}
+          <small>
+            {projection.leads
+              ? t.leading
+              : projection.difference
+                ? t.behind + ' ' + votes(projection.difference)
+                : t.tie}
+          </small>
+        </Fact>
+      )}
+      {open && (
+        <Sheet title={t.candidate + ' · #' + id} close={close} lang={ctx.lang}>
+          <label>
+            {t.roundNumber}
+            <select
+              data-testid="gov-candidate-round"
+              value={String(round)}
+              onChange={(event) => setRound(BigInt(event.target.value))}
+            >
+              {[...rounds].map((n) => (
+                <option key={String(n)} value={String(n)}>
+                  {t.round(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {snapshot ? (
+            <RosterView
+              key={String(round)}
+              {...props}
+              ctx={{
+                ...ctx,
+                blockNumber: snapshot.data.blockNumber,
+                blockHash: snapshot.blockHash,
+              }}
+              data={snapshot.data}
+              round={round}
+              roster={snapshot.roster}
+              select={select}
+            />
+          ) : (
+            <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />
+          )}
+          {current && choose && (
+            <button
+              type="button"
+              className="gov-outline"
+              data-testid={'gov-only-' + id}
+              onClick={() => select(0n)}
+            >
+              {t.proposalOnly}
+            </button>
+          )}
+          {current && !choose && <Registration ctx={ctx} id={id} />}
+        </Sheet>
+      )}
+    </div>
+  );
+}

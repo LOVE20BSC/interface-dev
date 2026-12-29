@@ -29,6 +29,25 @@ const required = [
   'LpExecutor',
   'GroupServiceExecutor',
   'GroupChat',
+  'AirdropDistributor',
+  'GroupMemberRelation',
+  'GroupActionGovManager',
+  'GroupActionMainManager',
+  'GroupAdmin',
+  'GroupMember',
+  'GroupChatBanList',
+  'AdminBanSource',
+  'GovVotedBanSource',
+  'GroupMemberScopeSource',
+  'GroupJoinScopeSource',
+  'TokenMainManager',
+  'TokenGovManager',
+  'BatchTransfer',
+  'LOVE20Hub',
+  'UniswapV2Factory',
+  'UniswapV2Pair',
+  'UniswapV2Router02',
+  'WETH9',
 ];
 const roleIds = new Set(['partner', 'member', 'owner', 'provider', 'governor', 'verifier']);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -179,7 +198,35 @@ export function catalog({ target = process.env.LOVE20_TARGET ?? 'dev', root = '.
     abis.set(file, abi);
   }
   let scenarios = { round: '0', roles: [] };
+  const snapshotPath = join(directory, 'airdrop.json');
+  const snapshotSource = sync ? join(input, 'airdrop', network + '.json') : snapshotPath;
+  let snapshot = null;
   if (local) {
+    if (existsSync(snapshotSource)) {
+      const dataFile = JSON.parse(read(snapshotSource, target));
+      if (dataFile) {
+        assert.equal(
+          dataFile.merkleRoot,
+          data.airdropDistributor.merkleRoot,
+          'Airdrop root differs from deployment',
+        );
+        assert.equal(
+          dataFile.entries.length,
+          Number(data.airdropDistributor.accountCount),
+          'Incomplete airdrop',
+        );
+        const entries = dataFile.entries.map(({ account, share, proof }) => {
+          assert(typeof share === 'string' && /^[1-9][0-9]*$/.test(share), 'Invalid airdrop share');
+          assert(
+            Array.isArray(proof) &&
+              proof.every((node) => typeof node === 'string' && /^0x[0-9a-fA-F]{64}$/.test(node)),
+            'Invalid proof bytes',
+          );
+          return { account: getAddress(account), share, proof };
+        });
+        snapshot = { merkleRoot: dataFile.merkleRoot, entries };
+      }
+    }
     const source = join(sync ? input : directory, 'scenarios.json');
     if (!sync || existsSync(source)) {
       scenarios = publicScenarios(JSON.parse(read(source, target)), sync ? data : undefined);
@@ -189,6 +236,7 @@ export function catalog({ target = process.env.LOVE20_TARGET ?? 'dev', root = '.
     const files = new Map();
     for (const [file, abi] of abis) files.set(join(abiDirectory, file), abi);
     files.set(manifest, bytes);
+    files.set(snapshotPath, formatted(snapshot));
     files.set(join(directory, 'scenarios.json'), formatted(scenarios));
     files.set(lock, formatted({ profile: network, manifestSha256: digest }));
     publish(networks, files);

@@ -4,7 +4,12 @@ import { sendWrite, type WriteRequest } from './wallet';
 const { client, owner, verifyDeployment } = vi.hoisted(() => {
   vi.stubGlobal('__LOCAL__', false);
   return {
-    client: { getBlock: vi.fn(), call: vi.fn(), waitForTransactionReceipt: vi.fn() },
+    client: {
+      getBlock: vi.fn(),
+      call: vi.fn(),
+      getTransaction: vi.fn(),
+      waitForTransactionReceipt: vi.fn(),
+    },
     owner: vi.fn(),
     verifyDeployment: vi.fn(),
   };
@@ -22,6 +27,21 @@ const call = {
   data: '0x12345678',
 } as const;
 const hash = '0x01';
+const minedHash = '0x02';
+const original = {
+  hash,
+  nonce: 12,
+  from: identity.account,
+  to: call.address,
+  input: call.data,
+  value: 0n,
+};
+const receipt = {
+  status: 'success',
+  transactionHash: hash,
+  from: identity.account,
+  to: call.address,
+};
 const provider = vi.fn();
 const broadcast = vi.fn();
 const send = (request: WriteRequest) => sendWrite(identity, request, () => true, broadcast);
@@ -39,12 +59,8 @@ beforeEach(() => {
     if (method === 'eth_sendTransaction') return hash;
     throw Error(method);
   });
-  client.waitForTransactionReceipt.mockResolvedValue({
-    status: 'success',
-    transactionHash: hash,
-    from: identity.account,
-    to: call.address,
-  });
+  client.getTransaction.mockResolvedValue(original);
+  client.waitForTransactionReceipt.mockResolvedValue(receipt);
 });
 
 afterEach(() => {
@@ -68,6 +84,60 @@ it('checks the exact payload before simulation and broadcasting', async () => {
     params: [{ from: identity.account, to: call.address, data: call.data }],
   });
   expect(broadcast).toHaveBeenCalledWith(hash);
+  expect(client.getTransaction).toHaveBeenCalledWith({ hash });
+});
+
+function replace(reason: string, changes = {}, status = 'success') {
+  const transaction = { ...original, hash: minedHash, ...changes };
+  const transactionReceipt = { ...receipt, transactionHash: minedHash, to: transaction.to, status };
+  client.waitForTransactionReceipt.mockImplementationOnce(async ({ onReplaced }) => {
+    onReplaced({ reason, replacedTransaction: original, transaction, transactionReceipt });
+    return transactionReceipt;
+  });
+}
+
+it('returns and records the mined hash when only the gas price changes', async () => {
+  replace('repriced');
+  await expect(send({ ...call, check: vi.fn() })).resolves.toBe(minedHash);
+  expect(broadcast.mock.calls).toEqual([[hash], [minedHash, hash]]);
+  expect(client.getTransaction).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['cancelled', { to: identity.account, input: '0x' }, 'success', 'cancelled'],
+  ['replaced', { input: '0x12345679' }, 'success', 'failed'],
+  ['repriced', { input: '0x12345679' }, 'success', 'failed'],
+  ['repriced', { value: 1n }, 'success', 'failed'],
+  ['repriced', {}, 'reverted', 'failed'],
+] as const)('records but rejects %s %o (%s)', async (reason, changes, status, error) => {
+  replace(reason, changes, status);
+  await expect(send({ ...call, check: vi.fn() })).rejects.toThrow(error);
+  expect(broadcast.mock.calls).toEqual([[hash], [minedHash, hash]]);
+});
+
+it('rejects a different nonce or an unannounced change of hash', async () => {
+  replace('repriced', { nonce: 13 });
+  await expect(send({ ...call, check: vi.fn() })).rejects.toThrow('failed');
+  client.waitForTransactionReceipt.mockResolvedValueOnce({
+    ...receipt,
+    transactionHash: minedHash,
+  });
+  await expect(send({ ...call, check: vi.fn() })).rejects.toThrow('failed');
+  expect(broadcast.mock.calls).toEqual([[hash], [hash]]);
+});
+
+it('checks the actual input and payment even when a wallet returns the mined hash directly', async () => {
+  client.getTransaction.mockResolvedValueOnce({ ...original, input: '0x12345679' });
+  await expect(send({ ...call, check: vi.fn() })).rejects.toThrow('failed');
+  await expect(send({ ...call, value: 2n, check: vi.fn() })).rejects.toThrow('failed');
+  client.getTransaction.mockResolvedValueOnce({ ...original, value: 2n });
+  await expect(send({ ...call, value: 2n, check: vi.fn() })).resolves.toBe(hash);
+});
+
+it('keeps the broadcast hash pending when the receipt times out', async () => {
+  client.waitForTransactionReceipt.mockRejectedValueOnce(Error('timeout'));
+  await expect(send({ ...call, check: vi.fn() })).rejects.toThrow('pending');
+  expect(broadcast.mock.calls).toEqual([[hash]]);
 });
 
 it('propagates adapter rejections and releases the account for a corrected request', async () => {

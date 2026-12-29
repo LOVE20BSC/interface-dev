@@ -79,10 +79,12 @@ describe('registered token communities', () => {
     expect(await readChildren(first, 80n, 0n)).toEqual({
       items: [{ address: child, symbol: 'TestREAD20' }],
       next: 1n,
+      total: 2n,
     });
     expect(await readChildren(first, 80n, 1n)).toEqual({
       items: [{ address: second, symbol: 'Test书友' }],
       next: undefined,
+      total: 2n,
     });
     expect(readContract.mock.calls.every(([call]) => call.blockNumber === 80n)).toBe(true);
     readContract.mockResolvedValueOnce([[], 4n]);

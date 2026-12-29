@@ -102,5 +102,5 @@ export async function readChildren(current: Address, blockNumber: bigint, offset
   const items = await Promise.all(
     uniqueAddresses(addresses).map((address) => readCommunity(address, blockNumber)),
   );
-  return { items, next: next < count ? next : undefined };
+  return { items, total: count, next: next < count ? next : undefined };
 }

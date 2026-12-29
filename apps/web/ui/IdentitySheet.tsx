@@ -68,6 +68,11 @@ export function IdentitySheet({
         !isAddressEqual(latest[0], account)
       )
         throw Error();
+      if (!nfts.length) {
+        select({ account, id: 0n, name: t.none });
+        location.hash = '/nft?view=mint';
+        return;
+      }
       setEntries(nfts.map((nft) => ({ ...nft, account })));
     } catch {
       setError(t.walletError);
@@ -101,7 +106,7 @@ export function IdentitySheet({
                 key={item.id}
                 data-testid={'identity-' + item.id}
                 className="sheet-row"
-                aria-pressed={current?.role === item.id}
+                aria-pressed={current?.role === item.id && current.id === BigInt(item.memberId)}
                 onClick={() => select(getRole(item.id))}
               >
                 <span className="member-tag">#{item.memberId}</span>
@@ -109,7 +114,11 @@ export function IdentitySheet({
                   <strong>{roles[lang][item.id as Role]}</strong>
                   <small>{item.name}</small>
                 </span>
-                {current?.role === item.id ? <Check size={18} /> : <ChevronRight size={16} />}
+                {current?.role === item.id && current.id === BigInt(item.memberId) ? (
+                  <Check size={18} />
+                ) : (
+                  <ChevronRight size={16} />
+                )}
               </button>
             ))}
           </div>

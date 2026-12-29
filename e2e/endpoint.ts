@@ -1,4 +1,4 @@
-export const endpoint = new URL(process.env.LOVE20_RPC ?? 'http://127.0.0.1:8571');
+export const endpoint = new URL(process.env.LOVE20_RPC ?? 'http://127.0.0.1:8614');
 if (
   !['http:', 'https:'].includes(endpoint.protocol) ||
   !['127.0.0.1', 'localhost'].includes(endpoint.hostname) ||

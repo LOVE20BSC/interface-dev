@@ -1,4 +1,4 @@
-import { isAddressEqual, type Abi, type Address, type PublicClient } from 'viem';
+import { isAddressEqual, type Abi, type Address, type PublicClient, type Hex } from 'viem';
 import GroupActionExecutor from '../../../networks/abis/GroupActionExecutor.json';
 import GroupChat from '../../../networks/abis/GroupChat.json';
 import GroupJoin from '../../../networks/abis/GroupJoin.json';
@@ -31,9 +31,15 @@ export interface Snapshot {
 export type Section = 'actions' | 'governance' | 'joined' | 'chats';
 type Page<T> = readonly [readonly T[], bigint];
 type Submission = { proposalId: bigint; submitterId: bigint };
-interface Proposal {
-  head: { id: bigint; author: bigint };
-  body: { title: string; details: string; executor: Address; executorMode: number };
+export interface Proposal {
+  head: { id: bigint; author: bigint; createAtBlock?: bigint };
+  body: {
+    title: string;
+    details: string;
+    executor: Address;
+    executorMode: number;
+    creationData?: Hex;
+  };
 }
 export const categories = ['lp', 'group', 'service', 'other'] as const;
 export type Category = (typeof categories)[number];
@@ -45,23 +51,27 @@ export interface Row extends Proposal {
   submitter?: bigint;
 }
 
-function reader({ client, addresses, blockNumber }: Snapshot) {
+export function reader<Extra extends Record<string, unknown> = Record<never, never>>(
+  { client, addresses, blockNumber }: Snapshot,
+  extra?: Extra,
+) {
+  const available: Record<string, unknown> = { ...abis, ...extra };
   return <T>(
-    contract: keyof typeof abis,
+    contract: keyof typeof abis | (keyof Extra & string),
     functionName: string,
     args: readonly unknown[] = [],
     address = addresses[contract],
   ) =>
     client.readContract({
       address,
-      abi: abis[contract] as Abi,
+      abi: available[contract] as Abi,
       functionName,
       args,
       blockNumber,
     }) as Promise<T>;
 }
 
-async function pages<T>(fetch: (offset: bigint) => Promise<Page<T>>) {
+export async function pages<T>(fetch: (offset: bigint) => Promise<Page<T>>) {
   const result: T[] = [];
   for (;;) {
     const [items, count] = await fetch(BigInt(result.length));
@@ -71,7 +81,7 @@ async function pages<T>(fetch: (offset: bigint) => Promise<Page<T>>) {
   }
 }
 
-function category(
+export function category(
   { executor, executorMode }: Proposal['body'],
   addresses: Snapshot['addresses'],
 ): Category {
@@ -190,7 +200,12 @@ type Join = {
   providerAmount: bigint;
 };
 
-export async function readParticipation(ctx: Snapshot, row: Row, joinRound: bigint) {
+export async function readParticipation(
+  ctx: Snapshot,
+  row: Row,
+  joinRound: bigint,
+  includeFields = true,
+) {
   const read = reader(ctx);
   const { memberId, token } = ctx;
   const id = row.head.id;
@@ -200,7 +215,9 @@ export async function readParticipation(ctx: Snapshot, row: Row, joinRound: bigi
     read<Address>(lp ? 'LpExecutor' : 'GroupJoin', 'joinTokenAddress', [token, id]),
     lp ? undefined : read<Join>('GroupJoin', 'joinInfo', key),
     lp ? read<bigint>('LpExecutor', 'joinedAmountByMemberId', key) : undefined,
-    lp ? undefined : read<[string[], string[]]>('GroupJoin', 'verificationInfosByRound', key),
+    lp || !includeFields
+      ? undefined
+      : read<[string[], string[]]>('GroupJoin', 'verificationInfosByRound', key),
   ]);
   const [symbol, decimals] = await Promise.all([
     read<string>('LOVE20Token', 'symbol', [], address),
@@ -208,7 +225,7 @@ export async function readParticipation(ctx: Snapshot, row: Row, joinRound: bigi
   ]);
   const total = group ? group.ownAmount + group.providerAmount : amount;
   if (!total) throw Error('Participation index does not match balance');
-  return { symbol, decimals, group, total, fields };
+  return { address, symbol, decimals, group, total, fields };
 }
 
 export async function readElection(ctx: Snapshot, row: Row, round: bigint) {
@@ -259,6 +276,12 @@ interface Chat {
   postingAllowed: boolean;
 }
 interface Message {
+  groupId: bigint;
+  senderAddress: Address;
+  blockNumber: bigint;
+  mentionedSenderIds: bigint[];
+  mentionAll: boolean;
+  quotedMessageId: bigint;
   messageId: bigint;
   senderId: bigint;
   content: string;

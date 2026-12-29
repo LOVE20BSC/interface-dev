@@ -1,0 +1,264 @@
+.act-root {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.act-root * {
+  min-width: 0;
+}
+.act-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.act-root fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.act-root small,
+.act-id,
+.act-root .act-clock > div,
+.act-votes {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.act-root small {
+  display: block;
+}
+.act-root button,
+.act-root summary,
+.act-nav {
+  min-height: 44px;
+}
+.act-root summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 12px 0;
+}
+.act-row,
+.act-heading button,
+.act-clock,
+.act-buttons,
+.act-fact,
+.act-votes,
+.act-nav,
+.act-receipt,
+.act-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.act-root .act-clock {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  line-height: 1.35;
+  gap: 4px 8px;
+}
+.act-clock > strong {
+  font-size: 16px;
+}
+.act-clock > div strong {
+  font-size: 19px;
+  color: var(--accent);
+}
+.act-clock small {
+  flex-basis: 100%;
+  text-align: right;
+}
+.act-row,
+.act-nav,
+.act-fact {
+  justify-content: space-between;
+}
+.act-row button,
+.act-nav,
+.act-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.act-heading button {
+  font-size: 13px;
+  gap: 5px;
+}
+.act-heading {
+  min-height: 44px;
+  padding: 0 4px;
+}
+.act-root .act-list {
+  padding: 0;
+  overflow: hidden;
+}
+.act-list-item {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.act-list-item + .act-list-item,
+.act-nav + .act-nav,
+.act-fields-block {
+  border-top: 1px solid var(--line);
+}
+.act-discover {
+  padding: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(52%) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.act-discover strong {
+  font-size: 15px;
+}
+.act-discover small {
+  margin-top: 4px;
+}
+.act-discover svg,
+.act-rate {
+  color: var(--muted);
+}
+.act-rate {
+  text-align: right;
+  font-size: 13px;
+}
+@media (max-width: 374px) {
+  .act-rate {
+    font-size: 12px;
+  }
+  .act-list-item:has(.act-chat-icon) .act-discover {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .act-list-item:has(.act-chat-icon) .act-rate {
+    grid-area: 2 / 1;
+    text-align: left;
+  }
+  .act-list-item:has(.act-chat-icon) .act-discover > svg {
+    grid-area: 1 / 2 / 3;
+  }
+}
+.act-discover:active,
+.act-secondary,
+.act-inset,
+.act-tabs {
+  background: var(--soft);
+}
+.act-chat-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: var(--accent);
+}
+.act-good,
+.act-receipt {
+  color: var(--good);
+}
+.act-root [role='alert'],
+.act-warning {
+  color: var(--bad);
+}
+.act-votes,
+.act-receipt {
+  flex-wrap: wrap;
+}
+.act-votes {
+  gap: 5px 14px;
+}
+.act-fact {
+  align-items: baseline;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  margin: 4px 0;
+  font-size: 13px;
+}
+.act-fact > span {
+  color: var(--muted);
+}
+.act-fact strong {
+  margin-left: auto;
+  text-align: right;
+  font-weight: 550;
+}
+.act-fact a.link {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+}
+.act-root .act-inset {
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.act-root input,
+.act-root select,
+.act-root textarea {
+  font-size: 16px;
+  width: 100%;
+  min-height: 46px;
+  background: var(--soft);
+  color: var(--text);
+  border-radius: 11px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  display: block;
+  margin: 5px 0;
+}
+.act-root textarea {
+  resize: vertical;
+}
+.act-root label {
+  display: block;
+  font-weight: 550;
+}
+.act-fields {
+  display: grid;
+  gap: 10px;
+}
+.act-prose {
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.act-buttons,
+.act-tabs {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.act-buttons button {
+  border-radius: 12px;
+  flex: 1 1 auto;
+  padding: 6px 10px;
+}
+.act-tabs {
+  border-radius: 13px;
+  padding: 3px;
+  gap: 2px;
+}
+.act-tabs button {
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 5px 6px;
+  flex: 1 1 auto;
+  color: var(--muted);
+}
+.act-tabs button[aria-pressed='true'] {
+  background: var(--panel);
+  font-weight: 650;
+}
+.act-nav {
+  padding: 6px 0;
+}
+.act-nav span {
+  flex: 1;
+}
+.act-buttons button[aria-pressed='true'] {
+  color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.act-chat-icon strong {
+  font-size: 11px;
+  color: var(--bad);
+}
+.act-inset .act-secondary {
+  background: var(--panel);
+}

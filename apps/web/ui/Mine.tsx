@@ -1,136 +1,133 @@
-import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, CircleDollarSign } from 'lucide-react';
-import { addresses, client, type Clock } from '../../../packages/chain/deployment';
-import { loadProfile, partnerTotals } from '../../../packages/chain/profile';
-import type { Identity } from '../../../packages/chain/wallet';
-import type { Community } from '../../../packages/chain/community';
-import { copy, type Lang } from '../copy';
-import Overview from '../overview/Overview';
+import { lazy } from 'react';
+import { useSnapshot } from '../actions/shared';
+import { ChevronRight, CircleAlert, Vote } from 'lucide-react';
+import type { FeatureProps } from '../feature';
+import { copy } from '../copy';
+import { Joined, useJoined } from '../actions/Joined';
+import { actionReader } from '../actions/read';
+import { allowance } from '../governance/read';
+import { ChatMentions } from '../chat/Alerts';
 import { Catalog } from './Catalog';
 import { Load, quantity } from './Shared';
 
-interface Props {
-  community: Community;
-  lang: Lang;
-  clock: Clock;
-  identity?: Identity;
-  pick: () => void;
-}
-function Member({
-  lang,
-  clock,
-  identity,
-  community,
-}: Omit<Props, 'pick' | 'identity'> & { identity: Identity }) {
-  const t = copy[lang];
-  const { id, account } = identity;
-  const { blockNumber, phase } = clock;
-  const { address: token, symbol } = community;
-  const round = phase > 3n ? phase - 3n : 0n;
-  const scope = [addresses.Launch, token, account, String(id), String(phase), clock.hash];
-  const balances = useQuery({
-    queryKey: ['balances', ...scope],
-    queryFn: () => loadProfile(token, account, id, phase, blockNumber),
-    placeholderData: (previous) => previous,
-  });
-  const shares = useQuery({
-    queryKey: ['shares', ...scope],
-    queryFn: () => partnerTotals(token, id, round, blockNumber),
-    placeholderData: (previous) => previous,
-  });
-  const profile = balances.data;
-  const pending = shares.data?.filter(([, x]) => x.pending > 0n);
+const VerificationTasks = lazy(() =>
+  import('../verify/Verify').then((m) => ({ default: m.VerificationTasks })),
+);
+const RewardTasks = lazy(() =>
+  import('../rewards/Rewards').then((m) => ({ default: m.RewardTasks })),
+);
+
+function Reminders(ctx: FeatureProps) {
+  const { lang, token, phase } = ctx;
+  const zh = lang === 'zh';
+  const joined = useJoined(ctx);
+  const votes = useSnapshot(ctx, ['unused-votes'], () => allowance(ctx, phase));
+  const alerts = useSnapshot(
+    ctx,
+    ['participation-tasks'],
+    async () => {
+      const read = actionReader(ctx);
+      const { joinRound, positions } = joined.data!;
+      const actions = await Promise.all(
+        positions.map(async ({ row, position }) => {
+          const id = row.head.id;
+          const [eligible, active] = await Promise.all([
+            read<boolean>('Mint', 'isProposalIdWithReward', [token, joinRound, id]),
+            position.group
+              ? read<boolean>('GroupManager', 'isGroupActive', [token, id, position.group.groupId])
+              : true,
+          ]);
+          return { id, title: row.body.title, eligible, inactive: !active };
+        }),
+      );
+      return { round: joinRound, actions: actions.filter((a) => a.inactive || !a.eligible) };
+    },
+    !!joined.data && !joined.isPlaceholderData,
+  );
+  const vote = votes.data;
   return (
     <>
-      <section>
-        <h2 className="section-title">
-          {t.pending}
-          {round > 0n && <small>{t.round(round)}</small>}
-        </h2>
-        {!pending ? (
-          <Load lang={lang} retry={shares.isError ? () => void shares.refetch() : undefined} />
-        ) : pending.length ? (
-          pending.map(([address, entry]) => (
-            <a
-              key={address}
-              className="card pending-share"
-              href={'#/partner?round=' + round}
-              data-testid="pending-share"
-            >
-              <CircleDollarSign size={23} />
-              <div>
-                <span>{t.pendingShare}</span>
-                <strong>
-                  {quantity(entry.pending, entry.decimals, lang)} <small>{entry.symbol}</small>
-                </strong>
-              </div>
-              <ChevronRight size={19} />
-            </a>
-          ))
-        ) : (
-          <a className="card empty-task" href="#/partner">
-            {t.emptyTask}
-            <ChevronRight size={16} />
-          </a>
-        )}
-      </section>
-      <section>
-        <h2 className="section-title">
-          {t.accountBalance}
-          <small>{phase > 0n ? t.phaseLabel(phase) : t.before}</small>
-        </h2>
-        {profile ? (
-          <div className="card profile">
-            <div className="asset-amount">
-              {quantity(profile.balance, profile.decimals, lang)} <small>{symbol}</small>
-            </div>
-            <div className="powers">
-              <div>
-                {t.power}
-                <b>{quantity(profile.gov, 18, lang)}</b>
-              </div>
-              <div>
-                {t.boost}
-                <b>{quantity(profile.boost, 18, lang)}</b>
-              </div>
-            </div>
+      {alerts.isError && <Load lang={lang} retry={() => void alerts.refetch()} />}
+      {alerts.data?.actions.map((item) => (
+        <a
+          key={item.id}
+          className="card pending-share task-warning"
+          href={'#/actions?id=' + item.id}
+        >
+          <CircleAlert size={22} />
+          <div>
+            <strong>
+              {item.title} #{String(item.id)}
+            </strong>
+            <span>
+              {zh ? '参与第 ' + alerts.data.round + ' 轮' : 'Joined · Round ' + alerts.data.round} ·{' '}
+              <em>
+                {item.inactive
+                  ? zh
+                    ? '链群已停用'
+                    : 'Group inactive'
+                  : zh
+                    ? '无激励'
+                    : 'No rewards'}
+              </em>
+            </span>
           </div>
-        ) : (
-          <Load lang={lang} retry={balances.isError ? () => void balances.refetch() : undefined} />
-        )}
-      </section>
-      <section>
-        <h2 className="section-title">{t.joined}</h2>
-        <Overview
-          section="joined"
-          client={client}
-          addresses={addresses}
-          memberId={id}
-          token={token}
-          lang={lang}
-          blockNumber={blockNumber}
-          remaining={clock.remaining}
-        />
-      </section>
+          <ChevronRight size={17} />
+        </a>
+      ))}
+      {votes.isError && <Load lang={lang} retry={() => void votes.refetch()} />}
+      {!!vote?.available && (
+        <a className="card pending-share" href="#/governance" data-testid="pending-votes">
+          <Vote size={22} />
+          <div>
+            <span>{copy[lang].round(phase)}</span>
+            <strong>
+              {zh ? '剩余票数' : 'Votes left'} · {quantity(vote.available, 18, lang)}
+            </strong>
+          </div>
+          <ChevronRight size={17} />
+        </a>
+      )}
     </>
   );
 }
-export function Mine({ lang, clock, identity, pick, community }: Props) {
+export function Mine(ctx: FeatureProps) {
+  const { lang, account, memberId } = ctx;
+  const t = copy[lang];
   return (
     <>
-      <Catalog compact lang={lang} />
-      {identity ? (
-        <Member
-          key={[identity.account, identity.id, community.address, clock.phase].join(':')}
-          lang={lang}
-          clock={clock}
-          identity={identity}
-          community={community}
-        />
-      ) : (
-        <button className="cta" onClick={pick}>
-          {copy[lang].viewRoles}
+      <Catalog compact lang={lang} member={memberId} />
+      {!account ? (
+        <button className="cta" onClick={ctx.pick}>
+          {t.viewRoles}
         </button>
+      ) : (
+        <>
+          <section className="my-tasks">
+            <h2 className="section-title">{t.pending}</h2>
+            {!memberId && (
+              <a className="cta" href="#/nft?view=mint">
+                {lang === 'zh' ? '铸造新的 NFT' : 'Mint new NFT'}
+              </a>
+            )}
+            <RewardTasks {...ctx} />
+            {!!memberId && (
+              <>
+                <VerificationTasks {...ctx} />
+                <Reminders {...ctx} />
+              </>
+            )}
+          </section>
+          {!!memberId && (
+            <>
+              <ChatMentions {...ctx} />
+              <section>
+                <h2 className="section-title">{t.joined}</h2>
+                <Joined {...ctx} />
+              </section>
+            </>
+          )}
+        </>
       )}
     </>
   );

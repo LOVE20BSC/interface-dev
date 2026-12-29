@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
-import { createPublicClient, getAddress, http, parseAbi, type Address, type Hash } from 'viem';
+import { recordedFetch, expect, test } from './evidence';
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  createPublicClient,
+  getAddress,
+  http,
+  parseAbi,
+  type Address,
+  type Hash,
+} from 'viem';
 import { endpoint } from './endpoint';
 
 const manifest = JSON.parse(
@@ -8,6 +17,8 @@ const manifest = JSON.parse(
 );
 const address = getAddress(manifest.contracts.Phase.address);
 const abi = parseAbi([
+  'error ZeroPhaseNumber()',
+  'event PhaseSynchronized(uint256 indexed phase,uint256 currentPhaseBlocks,uint256 nextPhaseBlocks)',
   'function currentPhase() view returns (uint256)',
   'function phaseInfo(uint256) view returns (uint256, uint256)',
   'function lastSyncPhase() view returns (uint256)',
@@ -17,7 +28,7 @@ const abi = parseAbi([
 ]);
 const client = createPublicClient({
   cacheTime: 0,
-  transport: http(endpoint.href, { retryCount: 0, timeout: 4000 }),
+  transport: http(endpoint.href, { fetchFn: recordedFetch, retryCount: 0, timeout: 4000 }),
 });
 function rpc<T>(method: string, ...params: unknown[]) {
   return client.request<{ Parameters: unknown[]; ReturnType: T }>({ method, params });
@@ -88,6 +99,22 @@ test('阶段控制以真实出块、交易和同步观测核对下阶段长度',
     expect(await mining()).toEqual({ interval: null, auto: false });
     const paused = await inspect();
     await checkPanel(paused);
+    const invalid = await client
+      .readContract({
+        address,
+        abi,
+        functionName: 'phaseInfo',
+        args: [0n],
+        blockNumber: paused.blockNumber,
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof BaseError)) throw error;
+        const reverted = error.walk((cause) => cause instanceof ContractFunctionRevertedError);
+        if (!(reverted instanceof ContractFunctionRevertedError)) throw error;
+        return reverted.data?.errorName;
+      });
+    expect(invalid).toBe('ZeroPhaseNumber');
+    expect(await height()).toBe(paused.blockNumber);
     await click('mine', '挖一块');
     expect(await height()).toBe(paused.blockNumber + 1n);
 
@@ -122,6 +149,8 @@ test('阶段控制以真实出块、交易和同步观测核对下阶段长度',
 
     const target = await client.readContract({ abi, address, functionName: 'TARGET_SECONDS' });
     const threshold = await client.readContract({ abi, address, functionName: 'ADJUST_THRESHOLD' });
+    const initialProjection = baseline.nextLength;
+    await checkPanel(baseline);
     const projections = [];
     for (const seconds of [2n, 1n]) {
       await control('seconds').fill(String(seconds));
@@ -147,6 +176,33 @@ test('阶段控制以真实出块、交易和同步观测核对下阶段长度',
     expect(applied.start).toBe(baseline.next);
     expect(applied.length).toBe(baseline.nextLength);
     await checkPanel(applied);
+    const events = await client.getContractEvents({
+      address,
+      abi,
+      eventName: 'PhaseSynchronized',
+      fromBlock: first.start,
+      toBlock: applied.blockNumber,
+      strict: true,
+    });
+    expect(events.map((e) => e.args.nextPhaseBlocks)).toEqual([initialProjection, ...projections]);
+    for (const e of events) {
+      const state = await client.readContract({
+        address,
+        abi,
+        functionName: 'phaseInfo',
+        args: [e.args.phase],
+        blockNumber: e.blockNumber,
+      });
+      expect(state[1]).toBe(e.args.currentPhaseBlocks);
+      const next = await client.readContract({
+        address,
+        abi,
+        functionName: 'phaseInfo',
+        args: [e.args.phase + 1n],
+        blockNumber: e.blockNumber,
+      });
+      expect(next[1]).toBe(e.args.nextPhaseBlocks);
+    }
   } finally {
     try {
       await rpc('anvil_setIntervalMining', 0);

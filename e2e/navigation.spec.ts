@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { recordedFetch, expect, test } from './evidence';
 import { createPublicClient, getAddress, http, parseAbi } from 'viem';
+import { partnerPayout, events } from './chain';
 import { endpoint } from './endpoint';
 
 const { round } = JSON.parse(
@@ -16,7 +17,7 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   await page.setViewportSize({ width: 320, height: 720 });
 
   const client = createPublicClient({
-    transport: http(endpoint.href, { retryCount: 0, timeout: 4000 }),
+    transport: http(endpoint.href, { fetchFn: recordedFetch, retryCount: 0, timeout: 4000 }),
   });
   const metadata = await client.request<{
     Parameters: [];
@@ -32,10 +33,21 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   });
   expect(executor).toBe(getAddress(contracts.GroupActionExecutor.address));
 
+  const head = await client.getBlockNumber();
+  const rewards = await Promise.all([3n, 4n].map((id) => partnerPayout(BigInt(round), id, head)));
+  expect(rewards[0] + rewards[1]).toBe(204664524972585047357735n);
+  const posted = await events(
+    'GroupChat',
+    'MessagePosted(uint256 indexed groupId,uint256 indexed messageId,uint256 indexed senderId,address sender,uint256 phase,uint256 quotedMessageId,bool hasQuote,bool mentionAll,uint256 mentionedSenderCount,string content)',
+    0n,
+    head,
+  );
+  expect(posted).toHaveLength(3);
   // A mismatched deployment or a write attempt should fail this read-only regression.
   const blocked: string[] = [];
   const reads = new Set([
     'eth_call',
+    'anvil_getIntervalMining',
     'eth_getCode',
     'eth_getBalance',
     'eth_getBlockByNumber',
@@ -87,18 +99,17 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   await select('provider', 3);
   await expect(pending).toContainText('20,745.257012 TestLOVE20');
   await select('member', 2);
-  for (const [title, amount] of [
-    ['社群内容共创', '100'],
-    ['新成员答疑', '80'],
+  for (const [id, title, amount] of [
+    ['1', '社群内容共创', '100'],
+    ['2', '新成员答疑', '80'],
   ]) {
-    const row = proposal(title);
-    await row.getByRole('button', { name: new RegExp(title) }).click();
-    await expect(row.locator('.ov-info').filter({ hasText: '我的参与量' })).toContainText(
-      amount + ' TestLOVE20',
-    );
+    const row = control('joined-action-' + id);
+    await expect(row).toContainText(title);
+    await row.click();
+    await expect(control('action-total')).toContainText(amount + ' TestLOVE20');
     await checkWidth();
+    await page.goBack();
   }
-
   await select('governor', 5);
   await control('nav-governance').click();
   const vote = proposal('社群内容共创');
@@ -113,8 +124,12 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   await expect(vote).toContainText('尚未投票');
   await select('owner', 1);
   await control('nav-chats').click();
-  await page.getByRole('button', { name: /Testdev-member-0.*#1/ }).click();
-  await expect(page.locator('.ov-message')).toHaveCount(3);
+  await control('chat-room-1').first().click();
+  await expect(page.locator('.chat-text')).toHaveCount(3);
+  for (const event of posted) {
+    const message = event.args as { messageId: bigint; content: string };
+    await expect(control('chat-message-' + message.messageId)).toContainText(message.content);
+  }
   for (const text of [
     '本轮一起整理社群指南，欢迎补充新成员常问的问题。',
     '我已整理行动参与流程，补充了体验额度的使用方法。',
@@ -142,7 +157,7 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   await expect(page.getByRole('button', { name: 'Select identity' })).toBeVisible();
   await control('nav-actions').click();
   const action = proposal('社群内容共创');
-  await action.getByRole('button', { name: /社群内容共创/ }).click();
+  await control('action-row-1').click();
   await expect(action).toContainText('撰写和校对社群指南，提交本轮贡献记录。');
   await expect(action).toContainText('40 votes');
   await expect(action).not.toContainText('My position');

@@ -79,6 +79,8 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
+  scroll-padding-block: calc(68px + env(safe-area-inset-top))
+    calc(68px + env(safe-area-inset-bottom));
 }
 * {
   box-sizing: border-box;
@@ -172,14 +174,12 @@ h3 {
   display: flex;
   min-width: 0;
   margin-left: auto;
-  align-items: center;
-  height: 40px;
+  min-height: 44px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 22px;
 }
 .session button {
-  height: 100%;
   display: flex;
   gap: 5px;
   align-items: center;
@@ -189,19 +189,24 @@ h3 {
   white-space: nowrap;
   padding: 0 10px;
 }
-.session span {
+.session .token-switch span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .session .token-switch {
   max-width: 116px;
-  flex-shrink: 1;
+  flex-shrink: 0;
 }
 .session .identity-switch {
   position: relative;
   max-width: 130px;
-  flex-shrink: 1.1;
   padding-right: 8px;
+}
+.session .identity-switch span {
+  white-space: normal;
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .session .identity-switch:before {
   position: absolute;
@@ -231,7 +236,7 @@ h3 {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-html:lang(en) .app-header:has(.back) .identity-switch span {
+html:lang(en) .app-header:has(.back) .identity-switch:has(b) span {
   display: none;
 }
 html:lang(en) .app-header:has(.back) .identity-switch b {
@@ -258,7 +263,7 @@ main {
   gap: 4px;
   color: var(--muted);
   flex: 1;
-  min-width: 0;
+  min-width: min-content;
   min-height: 49px;
   font-size: 12px;
   font-weight: 500;
@@ -324,7 +329,7 @@ main > .section-title:first-child,
   gap: 10px 4px;
   margin: 0 -6px;
 }
-.app-grid a {
+.app-grid .app-tile {
   display: flex;
   align-items: center;
   flex-direction: column;
@@ -334,7 +339,7 @@ main > .section-title:first-child,
   line-height: 1.35;
   text-wrap: balance;
 }
-.app-grid a span {
+.app-grid .app-tile span {
   display: grid;
   place-items: center;
   color: var(--accent);
@@ -361,8 +366,16 @@ main > .section-title:first-child,
   border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
   background: color-mix(in srgb, var(--brand) 7%, var(--panel));
 }
+.my-tasks > .card + .card,
 .pending-share + .pending-share {
   margin-top: 10px;
+}
+.my-tasks .pending-share strong {
+  font-size: 15px;
+}
+.task-warning em {
+  color: var(--bad);
+  font-style: normal;
 }
 .pending-share > svg {
   color: var(--accent);
@@ -661,9 +674,6 @@ body:has(dialog[open]) {
     gap: 4px;
     font-size: 11px;
   }
-  .session .identity-switch {
-    max-width: 102px;
-  }
   .session .token-switch {
     max-width: 98px;
   }
@@ -673,7 +683,7 @@ body:has(dialog[open]) {
   .app-grid {
     margin: 0 -4px;
   }
-  .app-grid a {
+  .app-grid .app-tile {
     font-size: 11px;
   }
   .card {

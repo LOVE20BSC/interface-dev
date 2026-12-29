@@ -1,0 +1,371 @@
+.gov .gov-card,
+.gov-candidate,
+.gov-notice {
+  padding: 12px 14px;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 16px;
+  min-width: 0;
+}
+.gov a,
+.gov summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  min-height: 44px;
+  cursor: pointer;
+}
+.gov .gov-switch,
+.gov-actions,
+.gov-columns,
+.gov-links,
+.gov-percent {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.gov .gov-switch {
+  border-radius: 12px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--soft);
+}
+.gov-switch button {
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.gov-switch button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--panel);
+}
+.gov-columns {
+  margin: 14px 0;
+  gap: 18px;
+}
+.gov-columns > div > span,
+.gov-columns > div > small,
+.gov-dim,
+.gov-form small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.gov-columns > div > strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.3;
+  margin: 3px 0;
+}
+.gov-links {
+  border-top: 1px solid var(--line);
+  margin: 9px 0 -6px;
+}
+.gov-links a,
+.gov-links button {
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+}
+.gov .gov-line,
+.gov .gov-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  min-width: 0;
+}
+.gov .gov-line > input {
+  flex: 1;
+}
+.gov-line > button {
+  flex: none;
+  min-width: 44px;
+}
+.gov .gov-action,
+.gov .gov-outline {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  text-align: center;
+  width: 100%;
+}
+.gov .gov-action {
+  background: var(--brand);
+  color: #181b21;
+  border-color: var(--brand);
+}
+.gov .gov-action:disabled {
+  opacity: 0.55;
+}
+.gov .gov-line .gov-action {
+  width: auto;
+  margin-inline-start: auto;
+}
+.gov-actions {
+  margin: 12px 0 8px;
+}
+.gov-list {
+  margin: 15px 0 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.gov-entry {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+}
+.gov .ov-detail > .gov-action,
+.gov .ov-detail > .gov-outline {
+  margin-bottom: 10px;
+}
+.gov input,
+.gov select,
+.gov textarea {
+  display: block;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  background: var(--soft);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 5px 0;
+  padding: 8px 10px;
+}
+.gov-entry label,
+.gov-form label,
+.gov-label {
+  color: var(--muted);
+  font-size: 13px;
+  display: block;
+}
+.gov-entry input {
+  font-variant-numeric: tabular-nums;
+}
+.gov-election {
+  scroll-margin: 100px 0;
+}
+.gov .gov-pick {
+  width: 100%;
+  padding: 8px 0;
+  text-align: left;
+}
+.gov-pick span {
+  color: var(--muted);
+  max-width: 43%;
+  flex: none;
+}
+.gov-pick strong {
+  text-align: right;
+  font-weight: 600;
+}
+.gov-profile {
+  padding: 4px 0;
+}
+.gov .gov-name {
+  text-align: left;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 16px;
+}
+.gov .gov-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.gov .gov-badges .gov-dim {
+  color: var(--muted);
+}
+.gov .gov-badges .gov-complete {
+  color: var(--good);
+}
+.gov .gov-badges .gov-danger {
+  color: var(--bad);
+}
+.gov .gov-badges svg {
+  flex: none;
+}
+.gov .gov-compare {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 8px 0 14px;
+}
+.gov .gov-compare :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 5px;
+}
+.gov .gov-compare th[scope='row'] {
+  color: var(--muted);
+  font-weight: 500;
+}
+.gov-candidate p {
+  font-size: 13px;
+}
+.gov .gov-candidate .gov-line {
+  margin-top: 8px;
+}
+.gov-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  color: var(--good);
+}
+.gov [role='alert'],
+.gov-danger {
+  color: var(--bad);
+}
+.gov .gov-submit {
+  position: sticky;
+  bottom: calc(65px + env(safe-area-inset-bottom));
+  padding: 10px;
+  z-index: 2;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 8px -4px 0;
+  box-shadow: 0 -5px 18px rgb(0 0 0 / 0.08);
+}
+.gov-submit .gov-notice {
+  padding: 0;
+  margin: 0 0 6px;
+  border: 0;
+}
+.gov-submit strong {
+  display: block;
+}
+.gov .gov-percent button {
+  font-size: 13px;
+  background: var(--soft);
+  border-radius: 9px;
+}
+.gov label {
+  min-width: 0;
+}
+.gov .gov-history-vote {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 14px;
+  min-height: 44px;
+}
+.gov-form > label,
+.gov-form > div {
+  margin-bottom: 10px;
+}
+.gov-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.gov .gov-form button {
+  margin-bottom: 4px;
+}
+.gov .gov-card h3 {
+  margin: 12px 0 5px;
+}
+.gov .gov-card section:first-child h3 {
+  margin-top: 0;
+}
+.gov .gov-line > a {
+  min-width: 0;
+}
+.gov .gov-line > span {
+  min-width: 0;
+}
+.gov .gov-line > span + strong {
+  text-align: right;
+}
+.gov a.gov-line {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.gov a.gov-line > strong {
+  max-width: 100%;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.gov .gov-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gov .gov-options button {
+  border-radius: 10px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+}
+.gov .gov-options button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--text);
+  border-color: var(--accent);
+}
+.gov .gov-fields {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.gov .gov-fields label {
+  flex: 1;
+}
+.gov .gov-label button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin: 0;
+  line-height: 1;
+  background: radial-gradient(circle, var(--soft) 36%, transparent 38%);
+}
+.gov .gov-power {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.gov .gov-power > div {
+  flex: 1 1 max-content;
+  max-width: 100%;
+  min-width: 0;
+}
+.gov .ov-info {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.gov .ov-info > strong {
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+.gov .ov-info > span {
+  max-width: 100%;
+}
+.gov .gov-submit .gov-line {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.gov .gov-submit .gov-line > span {
+  flex: 1 1 max-content;
+}
+.gov .gov-entry > details,
+.gov .ov-detail > details {
+  margin-bottom: 6px;
+}

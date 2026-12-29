@@ -1,0 +1,522 @@
+import { useQuery } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+import { isAddressEqual, maxUint256 } from 'viem';
+import {
+  byteLength,
+  encodeConfig,
+  validAddress,
+  type ActionConfig,
+} from '../../../packages/protocol/voteProposal';
+import { callbackData, shareOf, threshold, votes } from '../../../packages/protocol/voting';
+import { useSnapshot } from '../actions/shared';
+import type { Category, Row } from '../overview/read';
+import { Load } from '../ui/Shared';
+import { copy } from './copy';
+import { ActionFields, useAsset } from './Parameters';
+import { browse, pageSize, reader, readHistory, scope, type Filter } from './read';
+import { Fact, ProposalRow, SubmissionRule, useTransaction, type Context } from './Shared';
+
+export function Endorse({ ctx, data }: Context) {
+  const t = copy[ctx.lang];
+  const [filter, setFilter] = useState<Filter>(
+    ctx.params.get('filter') === 'authored' ? 'authored' : 'waiting',
+  );
+  const [search, setSearch] = useState('');
+  const [id, setId] = useState<bigint>();
+  const [offset, setOffset] = useState(0n);
+  const [invalid, setInvalid] = useState(false);
+  const [callbacks, setCallbacks] = useState<Record<string, string>>({});
+  const tx = useTransaction(ctx);
+  const query = useSnapshot(ctx, ['gov-browse', filter, String(id), offset], async () => ({
+    ...(await browse(ctx, data, filter, offset, id)),
+    blockNumber: ctx.blockNumber,
+    blockHash: ctx.blockHash,
+    totalVotes: data.totalVotes,
+  }));
+  const result = query.data;
+  function reset(next: Filter) {
+    setFilter(next);
+    setSearch('');
+    setId(undefined);
+    setOffset(0n);
+    setInvalid(false);
+  }
+  function controls(row: Row) {
+    const key = String(row.head.id);
+    const callback = row.kind === 'other' && row.body.executorMode === 1;
+    const bytes = callbackData(callback ? callbacks[key] : undefined);
+    if (row.submitter)
+      return (
+        <a className="gov-outline" href={'#/governance?id=' + key}>
+          {t.submitted} · {t.vote}
+        </a>
+      );
+    if (!ctx.memberId) return <button onClick={ctx.pick}>{t.choose}</button>;
+    return (
+      <>
+        {callback && (
+          <details>
+            <summary>{t.callback}</summary>
+            <label>
+              submitData
+              <input
+                data-testid={'gov-submit-data-' + key}
+                spellCheck={false}
+                value={callbacks[key] ?? '0x'}
+                onChange={(e) => setCallbacks({ ...callbacks, [key]: e.target.value })}
+              />
+            </label>
+          </details>
+        )}
+        {!bytes && <p role="alert">{t.hex}</p>}
+        <button
+          className="gov-action"
+          data-testid={'gov-submit-' + key}
+          disabled={!bytes || !data.canSubmit || !!data.submitted || data.full || tx.busy}
+          onClick={async () => {
+            if (
+              bytes &&
+              (await tx.send({ type: 'submit', id: row.head.id, data: bytes }, data.round))
+            )
+              window.scrollTo({ top: 0 });
+          }}
+        >
+          {t.submit} #{key}
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="gov-line">
+        <a href="#/governance">{t.back}</a>
+        <a href="#/governance?view=create" data-testid="gov-create">
+          <Plus size={16} />
+          {t.create}
+        </a>
+      </div>
+      <SubmissionRule ctx={ctx} data={data} />
+      {tx.status}
+      <div className="gov-switch">
+        {(['waiting', 'submitted', 'authored'] as const).map((key) => {
+          const tab = key === 'submitted' ? 'endorsed' : key;
+          return (
+            <button key={key} aria-pressed={filter === tab} onClick={() => reset(tab)}>
+              {t[key]}
+            </button>
+          );
+        })}
+      </div>
+      <form
+        className="gov-line"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const value = search.trim().replace(/^#/, '');
+          const valid = /^[1-9][0-9]{0,77}$/.test(value) && BigInt(value) <= maxUint256;
+          setInvalid(!valid);
+          setId(valid ? BigInt(value) : undefined);
+          setOffset(0n);
+        }}
+      >
+        <input
+          aria-label={t.search}
+          placeholder={t.search + ' #'}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <button>{t.find}</button>
+        {(!!id || invalid) && (
+          <button type="button" onClick={() => reset(filter)}>
+            {t.reset}
+          </button>
+        )}
+      </form>
+      {invalid ? (
+        <p role="alert">{t.invalidId}</p>
+      ) : filter === 'authored' && !ctx.memberId && !id ? (
+        <button onClick={ctx.pick}>{t.choose}</button>
+      ) : !result ? (
+        <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />
+      ) : (
+        <>
+          {!result.rows.length && (
+            <p className="ov-notice">
+              {!id && result.count > pageSize ? t.emptyPage : t.noneFound}
+            </p>
+          )}
+          <div className="ov-list">
+            {result.rows.map((row) => (
+              <ProposalRow
+                key={String(row.head.id)}
+                ctx={{ ...ctx, blockNumber: result.blockNumber, blockHash: result.blockHash }}
+                row={row}
+                round={data.round}
+                showKind
+                total={result.totalVotes}
+              >
+                {controls(row)}
+              </ProposalRow>
+            ))}
+          </div>
+          {!id && filter !== 'endorsed' && result.count > pageSize && (
+            <div className="gov-line">
+              <button disabled={offset === 0n} onClick={() => setOffset(offset - pageSize)}>
+                {t.previous}
+              </button>
+              <button
+                disabled={offset + pageSize >= result.count}
+                onClick={() => setOffset(offset + pageSize)}
+              >
+                {t.next}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+type ProposalType = Category | 'external';
+export function Create({ ctx, data }: Context) {
+  const t = copy[ctx.lang];
+  const tx = useTransaction(ctx);
+  const [kind, setKind] = useState<ProposalType>('other');
+  const [title, setTitle] = useState('');
+  const [details, setDetails] = useState('');
+  const [executor, setExecutor] = useState('');
+  const [external, setExternal] = useState({ executor: '', creationData: '0x', submitData: '0x' });
+  const [values, setValues] = useState<ActionConfig>({
+    asset: ctx.token,
+    multiplier: '0',
+    verifierRatio: '',
+    providers: [],
+    minAmount: '',
+    maxRatio: '',
+    activation: '',
+    deposit: '',
+    punishment: '',
+    layers: '0',
+    fields: [],
+  });
+  const metadata = useAsset(ctx, values.asset, kind);
+  const [issue, setIssue] = useState('');
+  const targets = {
+    other: executor,
+    external: external.executor,
+    group: ctx.addresses.GroupActionExecutor,
+    service: ctx.addresses.GroupServiceExecutor,
+    lp: ctx.addresses.LpExecutor,
+  };
+  const hasTemplate = kind !== 'other' && kind !== 'external';
+  async function create() {
+    setIssue('');
+    const address = targets[kind];
+    if (
+      !title.trim() ||
+      byteLength(title) > 256 ||
+      byteLength(details) > 1024 ||
+      !address ||
+      !validAddress(address)
+    )
+      return setIssue(t.invalidBody);
+    if (hasTemplate && !metadata.data)
+      return setIssue(kind === 'service' ? t.invalidTarget : t.invalidAsset);
+    if (
+      kind === 'external' &&
+      [targets.lp, targets.group, targets.service].some((known) => isAddressEqual(known, address))
+    )
+      return setIssue(t.useTemplate);
+    try {
+      const creationData = hasTemplate
+        ? encodeConfig(kind, values, metadata.data!.decimals)
+        : callbackData(kind === 'external' ? external.creationData : undefined);
+      const submitData = callbackData(kind === 'external' ? external.submitData : undefined);
+      if (!creationData || !submitData) return setIssue(t.hex);
+      if (creationData.length > 2 + 16384 * 2) return setIssue(t.creationTooLong);
+      await tx.send(
+        {
+          type: 'create',
+          body: {
+            title,
+            details,
+            executor: address,
+            executorMode: kind === 'other' ? 0 : 1,
+            creationData,
+          },
+          data: submitData,
+          assetDecimals: metadata.data?.decimals,
+        },
+        data.round,
+      );
+    } catch (error) {
+      const key = error instanceof Error ? error.message : '';
+      const label = t[key as keyof typeof t];
+      setIssue(typeof label === 'string' ? label : t.invalidParams);
+    }
+  }
+  return (
+    <>
+      <a href="#/governance?view=endorse">{t.endorse}</a>
+      <SubmissionRule ctx={ctx} data={data} />
+      <fieldset
+        disabled={tx.busy}
+        className="gov-card gov-form"
+        onChange={() => {
+          setIssue('');
+          tx.clear();
+        }}
+      >
+        <label>
+          {t.type}
+          <select
+            data-testid="gov-type"
+            value={kind}
+            onChange={(e) => {
+              const type = e.target.value as ProposalType;
+              setKind(type);
+              setValues({ ...values, asset: type === 'lp' ? '' : ctx.token });
+            }}
+          >
+            {(['other', 'lp', 'group', 'service'] as const).map((key) => (
+              <option key={key} value={key}>
+                {key === 'other' ? t.ordinary : t.kind[key]}
+              </option>
+            ))}
+            <option value="external">{t.external}</option>
+          </select>
+        </label>
+        <label>
+          {t.title}
+          <input data-testid="gov-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <small>
+            {byteLength(title)} / 256 {t.bytes}
+          </small>
+        </label>
+        <label>
+          {t.details}
+          <textarea
+            data-testid="gov-details"
+            rows={5}
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+          />
+          <small>
+            {byteLength(details)} / 1,024 {t.bytes}
+          </small>
+        </label>
+        {kind === 'other' ? (
+          <>
+            <label>
+              {t.address}
+              <input
+                data-testid="gov-executor"
+                placeholder="0x…"
+                value={executor}
+                onChange={(e) => setExecutor(e.target.value)}
+              />
+            </label>
+            {ctx.account && (
+              <button type="button" onClick={() => setExecutor(ctx.account!)}>
+                {t.useWallet}
+              </button>
+            )}
+          </>
+        ) : kind === 'external' ? (
+          <>
+            <p className="gov-dim">{t.externalHelp}</p>
+            <label>
+              {t.executor}
+              <input
+                data-testid="gov-external"
+                placeholder="0x…"
+                spellCheck={false}
+                value={external.executor}
+                onChange={(event) =>
+                  setExternal({ ...external, executor: event.target.value.trim() })
+                }
+              />
+            </label>
+            {(['creationData', 'submitData'] as const).map((key) => (
+              <label key={key}>
+                {key}
+                <textarea
+                  rows={key === 'creationData' ? 4 : 2}
+                  data-testid={'gov-' + key}
+                  spellCheck={false}
+                  value={external[key]}
+                  onChange={(event) => setExternal({ ...external, [key]: event.target.value })}
+                />
+                {key === 'creationData' && callbackData(external[key]) && (
+                  <small>
+                    {(external[key].length - 2) / 2} / 16,384 {t.bytes}
+                  </small>
+                )}
+              </label>
+            ))}
+          </>
+        ) : (
+          <ActionFields
+            ctx={ctx}
+            kind={kind}
+            values={values}
+            change={(patch) => {
+              setIssue('');
+              tx.clear();
+              setValues((previous) => ({ ...previous, ...patch }));
+            }}
+            metadata={metadata}
+          />
+        )}
+        {issue && <p role="alert">{issue}</p>}
+        <button
+          className="gov-action"
+          data-testid="gov-create-send"
+          disabled={
+            !data.canSubmit ||
+            !!data.submitted ||
+            data.full ||
+            tx.busy ||
+            (hasTemplate && !metadata.data)
+          }
+          onClick={() => void create()}
+        >
+          {t.submitNew}
+        </button>
+      </fieldset>
+      {tx.status}
+    </>
+  );
+}
+
+function HistoryRecord({ ctx, data, round }: Context & { round: bigint }) {
+  const t = copy[ctx.lang];
+  const current = round === data.round;
+  const query = useQuery({
+    queryKey: [...scope(ctx), 'my-history', String(round)],
+    queryFn: async () => {
+      const history = await readHistory(ctx, round);
+      const eligible = await Promise.all(
+        history.rows.map((row) =>
+          current
+            ? false
+            : reader(ctx)<boolean>('Mint', 'isProposalIdWithReward', [
+                ctx.token,
+                round,
+                row.head.id,
+              ]),
+        ),
+      );
+      return { ...history, eligible };
+    },
+    staleTime: Infinity,
+  });
+  const h = query.data;
+  if (!h)
+    return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
+  const normal = threshold(h.total, data.ratio);
+  const options = new Set(h.rounds);
+  const top = round + 12n < data.round ? round + 12n : data.round;
+  for (let n = top; n > 0n && n > top - 48n; n--) options.add(n);
+  options.add(data.round);
+  return (
+    <>
+      <div className="gov-line">
+        <label>
+          {t.roundNumber}
+          <select
+            data-testid="gov-history-round"
+            value={String(round)}
+            onChange={(e) => {
+              location.hash = '/governance?view=mine&round=' + e.target.value;
+            }}
+          >
+            {[...options]
+              .sort((a, b) => (a > b ? -1 : 1))
+              .map((n) => (
+                <option key={String(n)} value={String(n)}>
+                  {t.round(n)}
+                  {h.rounds.includes(n) ? ' · ' + t.marked : ''}
+                </option>
+              ))}
+          </select>
+        </label>
+        <a href="#/governance?view=endorse&filter=authored">{t.authored}</a>
+      </div>
+      <section className="gov-card">
+        {(
+          [
+            [t.voted, h.cast, h.total],
+            [t.recorded, h.boost, h.totalBoost],
+          ] as const
+        ).map(([label, amount, total]) => (
+          <section key={label}>
+            <h3>{label}</h3>
+            <Fact label={t.mine}>{votes(amount)}</Fact>
+            <Fact label={t.community}>{votes(total)}</Fact>
+            <Fact label={t.ratio}>{shareOf(amount, total)}</Fact>
+          </section>
+        ))}
+        {current && (
+          <>
+            <Fact label={t.limit}>{votes(data.limit)}</Fact>
+            <Fact label={t.available}>{votes(data.available)}</Fact>
+            {data.boost > h.boost && <p className="gov-dim">{t.increase}</p>}
+          </>
+        )}
+        <Fact label={current ? t.reference : t.actual}>
+          {votes(current ? data.reference : normal || 1n)}
+        </Fact>
+      </section>
+      <h3>{t.records}</h3>
+      {h.rows.length ? (
+        <div className="ov-list">
+          {h.rows.map((row, i) => (
+            <ProposalRow
+              key={String(row.head.id)}
+              ctx={ctx}
+              row={row}
+              round={round}
+              total={h.total}
+              showChoice
+              footer={
+                current ? (
+                  <a className="gov-history-vote" href={'#/governance?id=' + row.head.id}>
+                    {row.myVotes ? t.more : t.vote}
+                  </a>
+                ) : (
+                  <a
+                    className="gov-history-vote"
+                    href={'#/actions?id=' + row.head.id + '&tab=history&round=' + round}
+                  >
+                    {h.eligible[i] ? t.eligible : t.below} · {t.disclosure} ›
+                  </a>
+                )
+              }
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="ov-notice">{t.none}</p>
+      )}
+    </>
+  );
+}
+
+export function HistoryPage({ ctx, data }: Context) {
+  const t = copy[ctx.lang];
+  const value = ctx.params.get('round') ?? '';
+  const round =
+    /^[1-9]\d{0,77}$/.test(value) && BigInt(value) <= data.round ? BigInt(value) : data.round;
+  return (
+    <>
+      <a href="#/governance">{t.back}</a>
+      {ctx.memberId ? (
+        <HistoryRecord ctx={ctx} data={data} round={round} />
+      ) : (
+        <button onClick={ctx.pick}>{t.choose}</button>
+      )}
+    </>
+  );
+}

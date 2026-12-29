@@ -1,0 +1,212 @@
+.dex,
+.dex-form,
+.dex-position,
+.dex-holding,
+.dex-receipt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.dex-row,
+.dex-choice,
+.dex-fact,
+.dex-smart {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.dex-row,
+.dex-fact {
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.dex a.link,
+.dex .address-copy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+.dex-row > span,
+.dex-fact > span,
+.dex small,
+.dex-field .dex-row {
+  color: var(--muted);
+}
+.dex-row > *,
+.dex-fact > *,
+.dex-input > *,
+.dex-choice > span {
+  min-width: 0;
+}
+.dex-fact {
+  align-items: baseline;
+  gap: 3px 8px;
+}
+.dex-fact strong {
+  font-weight: 590;
+  margin-left: auto;
+  text-align: right;
+}
+.dex-position,
+.dex-holding {
+  gap: 9px;
+}
+.dex-holding,
+.dex-receipt {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.dex-holding [data-testid='dex-position'] strong {
+  font-size: 16px;
+  color: var(--accent);
+}
+.dex-pair {
+  justify-content: flex-start;
+}
+.dex-pair h2 {
+  flex: 0 1 auto;
+}
+.dex-choice {
+  position: relative;
+  gap: 5px;
+  min-height: 38px;
+  border-radius: 13px;
+  padding: 5px 10px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--accent);
+  background: var(--panel);
+  max-width: 100%;
+}
+.dex-choice:focus-within {
+  outline: 2px solid var(--accent);
+}
+.dex-choice select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.dex-field {
+  border-radius: 14px;
+  background: var(--soft);
+  padding: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(70%);
+  align-items: center;
+  gap: 5px 10px;
+}
+.dex-field .dex-row,
+.dex-input {
+  display: contents;
+}
+.dex-field .dex-row {
+  font-size: 12px;
+}
+.dex-field .dex-row > span {
+  grid-area: 3 / 1 / 4 / -1;
+}
+.dex-input > :last-child {
+  grid-area: 1 / 2;
+}
+.dex-input input {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+  height: 42px;
+  background: none;
+  border: 0;
+  padding: 2px;
+  color: var(--text);
+  font-weight: 600;
+  font-size: clamp(16px, 4.95vw, 22px);
+  letter-spacing: -0.02em;
+}
+.dex-input input::placeholder {
+  color: var(--muted);
+}
+.dex-percent {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.dex-percent button {
+  min-height: 40px;
+  font-size: 12px;
+  color: var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.dex-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dex-flip {
+  position: relative;
+  margin: -5px auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 4px solid var(--panel);
+  border-radius: 50%;
+  background: var(--brand);
+  color: #161a1f;
+}
+.dex-smart {
+  font-weight: 600;
+  gap: 7px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.dex-smart input {
+  appearance: none;
+  width: 34px;
+  height: 21px;
+  border-radius: 13px;
+  padding: 3px;
+  margin: 0;
+  background: var(--soft);
+}
+.dex-smart input::before {
+  content: '';
+  display: block;
+  height: 15px;
+  width: 15px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.dex-smart input:checked {
+  background: var(--brand);
+}
+.dex-smart input:checked::before {
+  transform: translateX(13px);
+  background: #161a1f;
+}
+.dex-error {
+  color: var(--bad);
+  font-size: 13px;
+}
+.dex-receipt {
+  color: var(--good);
+  gap: 4px;
+  font-size: 13px;
+}
+.dex-sign {
+  padding-top: 14px;
+}
+.dex-sign .cta.clear {
+  margin-top: -10px;
+}
+.dex [data-testid='dex-limit'] strong {
+  color: var(--accent);
+}
+.dex > .lang-switch button {
+  height: auto;
+  min-height: 40px;
+  padding: 4px 0;
+}

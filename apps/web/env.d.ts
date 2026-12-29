@@ -12,6 +12,10 @@ declare const __SCENARIOS__: {
   round: string;
   roles: Array<{ id: string; name: string; address: import('viem').Address; memberId: string }>;
 };
+declare module 'virtual:receipt-abis' {
+  const loaders: Partial<Record<string, () => Promise<import('viem').Abi>>>;
+  export default loaders;
+}
 interface Window {
   ethereum?: import('viem').EIP1193Provider;
 }

@@ -1,9 +1,16 @@
-import { isAddressEqual, numberToHex, type Address, type Hex } from 'viem';
+import {
+  isAddressEqual,
+  numberToHex,
+  type Address,
+  type Hex,
+  type ReplacementReturnType,
+} from 'viem';
 import { client, deployment, owner, verifyDeployment } from './deployment';
 
 interface WriteCall {
   readonly address: Address;
   readonly data: Hex;
+  readonly value?: bigint;
   readonly memberId: bigint;
 }
 export interface WriteRequest extends WriteCall {
@@ -48,10 +55,7 @@ async function testWallet(identity: Identity) {
     throw Error('changed');
   if (
     !__SCENARIOS__.roles.some(
-      (r) =>
-        r.id === identity.role &&
-        BigInt(r.memberId) === identity.id &&
-        isAddressEqual(r.address, identity.account),
+      (r) => r.id === identity.role && isAddressEqual(r.address, identity.account),
     )
   )
     throw Error('changed');
@@ -92,13 +96,60 @@ async function verifySigner(identity: Identity) {
   return provider;
 }
 
+type RecordHash = (hash: Hex, replaced?: Hex) => void;
+
+async function confirmWrite(hash: Hex, account: Address, call: WriteCall, record: RecordHash) {
+  let replacement: ReplacementReturnType | undefined;
+  const receipt = await client.waitForTransactionReceipt({
+    hash,
+    timeout: 60000,
+    pollingInterval: 800,
+    retryCount: 1,
+    onReplaced(result) {
+      replacement = result;
+    },
+  });
+  if (!isAddressEqual(receipt.from, account)) throw Error('failed');
+  if (replacement) {
+    const { transaction, replacedTransaction, reason } = replacement;
+    if (
+      replacedTransaction.hash.toLowerCase() !== hash.toLowerCase() ||
+      !isAddressEqual(replacedTransaction.from, account) ||
+      transaction.nonce !== replacedTransaction.nonce ||
+      !isAddressEqual(transaction.from, account) ||
+      transaction.hash !== receipt.transactionHash
+    )
+      throw Error('failed');
+    // Even a cancellation or revert consumes this nonce. Keep the mined hash in history.
+    record(receipt.transactionHash, hash);
+    if (reason === 'cancelled') throw Error('cancelled');
+    if (reason !== 'repriced') throw Error('failed');
+  } else if (receipt.transactionHash.toLowerCase() !== hash.toLowerCase()) {
+    throw Error('failed');
+  }
+  if (receipt.status !== 'success' || !receipt.to || !isAddressEqual(receipt.to, call.address))
+    throw Error('failed');
+  // Receipts omit calldata and value. Check the mined call against the reviewed request.
+  const transaction = replacement?.transaction ?? (await client.getTransaction({ hash }));
+  if (
+    transaction.hash !== receipt.transactionHash ||
+    !isAddressEqual(transaction.from, account) ||
+    !transaction.to ||
+    !isAddressEqual(transaction.to, call.address) ||
+    transaction.input.toLowerCase() !== call.data.toLowerCase() ||
+    transaction.value !== (call.value ?? 0n)
+  )
+    throw Error('failed');
+  return receipt.transactionHash;
+}
+
 export async function sendWrite(
   identity: Identity,
   request: WriteRequest,
   stillCurrent: () => boolean,
-  onBroadcast: (hash: Hex) => void,
+  onBroadcast: RecordHash,
 ) {
-  const { address, data, memberId, check } = request;
+  const { address, data, memberId, check, value } = request;
   if (memberId !== identity.id || !stillCurrent()) throw Error('changed');
   const key = identity.account.toLowerCase();
   if (busy.has(key)) throw Error('pending');
@@ -108,17 +159,32 @@ export async function sendWrite(
     const [, signer, holder] = await Promise.all([
       verifyDeployment(),
       verifySigner(identity),
-      owner(memberId),
+      memberId === 0n ? identity.account : owner(memberId),
     ]);
     if (!isAddressEqual(holder, identity.account)) throw Error('changed');
     // The adapter checks the exact call we will simulate and send, even for a copied request.
-    await check({ address, data, memberId });
-    const transaction = { from: identity.account, to: address, data } as const;
-    await client.call({ account: identity.account, to: address, data, batch: false });
+    const payment = value === undefined ? {} : { value };
+    const call = { address, data, memberId, ...payment };
+    await check(call);
+    const transaction = {
+      from: identity.account,
+      to: address,
+      data,
+      ...(value === undefined ? {} : { value: numberToHex(value) }),
+    } as const;
+    await client.call({ account: identity.account, to: address, data, ...payment, batch: false });
     if (!stillCurrent()) throw Error('changed');
     if (__LOCAL__ && identity.role) {
-      hash = await client.request<{ Parameters: [typeof transaction]; ReturnType: Hex }>(
-        { method: 'eth_sendTransaction', params: [transaction] },
+      const estimate = await client.estimateGas({
+        account: identity.account,
+        to: address,
+        data,
+        ...payment,
+      });
+      const localTransaction = { ...transaction, gas: numberToHex((estimate * 12n + 9n) / 10n) };
+      if (!stillCurrent()) throw Error('changed');
+      hash = await client.request<{ Parameters: [typeof localTransaction]; ReturnType: Hex }>(
+        { method: 'eth_sendTransaction', params: [localTransaction] },
         { retryCount: 0 },
       );
     } else {
@@ -130,24 +196,12 @@ export async function sendWrite(
     }
     if (!hash) throw Error('failed');
     onBroadcast(hash);
-    const receipt = await client.waitForTransactionReceipt({
-      hash,
-      timeout: 60000,
-      pollingInterval: 800,
-      retryCount: 1,
-    });
-    if (
-      receipt.status !== 'success' ||
-      !receipt.to ||
-      !isAddressEqual(receipt.to, address) ||
-      !isAddressEqual(receipt.from, identity.account)
-    )
-      throw Error('failed');
-    return receipt.transactionHash;
+    return await confirmWrite(hash, identity.account, call, onBroadcast);
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 4001)
       throw Error('cancelled');
-    if (hash && !(error instanceof Error && error.message === 'failed')) throw Error('pending');
+    if (hash && !(error instanceof Error && ['failed', 'cancelled'].includes(error.message)))
+      throw Error('pending');
     throw error;
   } finally {
     busy.delete(key);

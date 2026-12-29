@@ -35,5 +35,5 @@ export function getRole(id: string) {
   return x ? { role: x.id, name: x.name, account: x.address, id: BigInt(x.memberId) } : undefined;
 }
 export function firstIdentity() {
-  return getRole(saved('role') ?? 'partner');
+  return getRole(saved('role') ?? 'member');
 }

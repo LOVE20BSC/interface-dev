@@ -7,6 +7,7 @@ import {
   addresses,
   client,
   deployment,
+  identities,
   readClock,
   verifyDeployment,
   type Clock,
@@ -20,7 +21,28 @@ import { Appearance } from './ui/Appearance';
 import { IdentitySheet } from './ui/IdentitySheet';
 import { Network } from './ui/Network';
 import { Load } from './ui/Shared';
-import Overview from './overview/Overview';
+import type { FeatureProps } from './feature';
+import { remember } from './receipts';
+const TokenPage = lazy(() => import('./community/Token'));
+const Maintain = lazy(() => import('./community/Maintain'));
+const LaunchPage = lazy(() => import('./community/Launch'));
+const Rewards = lazy(() => import('./rewards/Rewards'));
+const Airdrop = lazy(() => import('./community/Airdrop'));
+const StakePage = lazy(() => import('./stake/Stake'));
+const SwapPage = lazy(() => import('./dex/Swap'));
+const PoolsPage = lazy(() => import('./dex/Pools'));
+const AssetsPage = lazy(() => import('./assets/Assets'));
+const TransferPage = lazy(() => import('./assets/Transfer'));
+const ApprovalPage = lazy(() => import('./assets/Approval'));
+const Governance = lazy(() => import('./governance/Governance'));
+const HistoryPage = lazy(() => import('./ui/History'));
+
+const Actions = lazy(() => import('./actions/Actions'));
+const Nft = lazy(() => import('./identity/Nft'));
+const Verify = lazy(() => import('./verify/Verify'));
+const Groups = lazy(() => import('./groups/Groups'));
+const Provider = lazy(() => import('./groups/Provider'));
+const Chats = lazy(() => import('./chat/Chats'));
 
 const PartnerFlow = lazy(() => import('./partner/PartnerFlow'));
 const CommunitySheet = lazy(() => import('./ui/CommunitySheet'));
@@ -42,6 +64,15 @@ function selectedRound(phase: bigint, identity: Identity, hash: string) {
   return max;
 }
 
+function actionCommunity(hash: string) {
+  const [path, search] = hash.split('?');
+  if (path !== '#/actions') return;
+  const params = new URLSearchParams(search);
+  if (params.has('chain') && params.get('chain') !== String(deployment.chainId)) return;
+  const address = params.get('token');
+  if (address && isAddress(address)) return getAddress(address);
+}
+
 export default function App() {
   const [lang, setLanguage] = useState<Lang>(language);
   const [skin, setSkin] = useState<Theme>(theme);
@@ -49,11 +80,12 @@ export default function App() {
   const [sheet, setSheet] = useState<'identity' | 'community'>();
   const [identity, setIdentity] = useState<Identity | undefined>(firstIdentity);
   const [token, setToken] = useState(() => {
-    const last = saved('community');
+    const last = actionCommunity(hash) ?? saved('community');
     return getAddress(last && isAddress(last) ? last : addresses.LOVE20Token);
   });
   const selectedToken = useRef(token);
   const active = useRef(identity);
+  const [restore] = useState(() => identity);
   const previous = useRef<string | null>(null);
   const page = currentPage();
   const t = copy[lang];
@@ -86,17 +118,49 @@ export default function App() {
     query.setQueryData(['community', addresses.Launch, next.address], next);
     setToken(next.address);
     save('community', next.address);
+    if (next.address !== token && hash.includes('?')) location.hash = '/' + page;
   }
   const openIdentity = () => setSheet('identity');
   function selectIdentity(item?: Identity) {
     active.current = item;
     setIdentity(item);
     save('role', item?.role ?? 'none');
+    if (item?.role) save('member:' + item.role, String(item.id));
     setSheet(undefined);
   }
   useEffect(() => {
+    if (!__LOCAL__ || !restore?.role || !connected || active.current !== restore) return;
+    const id = saved('member:' + restore.role);
+    if (!id || id === String(restore.id)) return;
+    let cancelled = false;
+    void identities(restore.account)
+      .then((members) => {
+        if (cancelled || active.current !== restore) return;
+        const entry = members.find((m) => String(m.id) === id);
+        if (entry) {
+          const current = { ...restore, ...entry };
+          active.current = current;
+          setIdentity(current);
+        } else save('member:' + restore.role, String(restore.id));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [restore, connected]);
+  useEffect(() => {
+    if (community && !activeCommunity.isError && community.address === actionCommunity(hash)) {
+      save('community', community.address);
+    }
+  }, [community, hash, activeCommunity.isError]);
+  useEffect(() => {
     const navigate = (event: HashChangeEvent) => {
       previous.current = new URL(event.oldURL).hash;
+      const fromInvite = actionCommunity(location.hash);
+      if (fromInvite) {
+        selectedToken.current = fromInvite;
+        setToken(fromInvite);
+      }
       setHash(location.hash);
       setSheet(undefined);
       window.scrollTo(0, 0);
@@ -139,8 +203,38 @@ export default function App() {
       ),
     );
   }
+  const context: FeatureProps | undefined =
+    connected && clock && community && !activeCommunity.isError
+      ? {
+          client,
+          addresses,
+          token: community.address,
+          memberId: identity?.id ?? 0n,
+          blockNumber: clock.blockNumber,
+          blockHash: clock.hash,
+          remaining: clock.remaining,
+          phase: clock.phase,
+          secondsPerBlock: clock.secondsPerBlock,
+          lang,
+          symbol: community.symbol,
+          account: identity?.account,
+          params: new URLSearchParams(hash.split('?')[1]),
+          pick: openIdentity,
+          refresh,
+          longApproval: !!identity && saved('approve:' + identity.account.toLowerCase()) === 'yes',
+          async send(request) {
+            if (!identity) throw Error('changed');
+            return sendWrite(
+              identity,
+              request,
+              () => active.current === identity && selectedToken.current === community.address,
+              (tx, replaced) => remember(identity.account, tx, replaced),
+            );
+          },
+        }
+      : undefined;
   function render() {
-    if (page === 'apps') return <Catalog lang={lang} />;
+    if (page === 'apps') return <Catalog key={hash} lang={lang} member={identity?.id} />;
     if (page === 'appearance')
       return (
         <Appearance
@@ -201,6 +295,7 @@ export default function App() {
                 selectedToken.current = first;
                 save('community', first);
                 setToken(first);
+                location.hash = '/mine';
               }}
             >
               {t.firstToken}
@@ -208,28 +303,39 @@ export default function App() {
           )}
         </div>
       );
-    if (!community) return <Load lang={lang} />;
-    const context = {
-      client,
-      addresses,
-      token: community.address,
-      memberId: identity?.id ?? 0n,
-      blockNumber: clock.blockNumber,
-      remaining: clock.remaining,
-      lang,
-    };
-    if (page === 'mine')
+    if (!community || !context) return <Load lang={lang} />;
+    if (page === 'token')
       return (
-        <Mine
-          clock={clock}
-          community={community}
-          lang={lang}
-          identity={identity}
-          pick={openIdentity}
+        <TokenPage {...context} select={selectCommunity} browse={() => setSheet('community')} />
+      );
+    if (page === 'maintain') return <Maintain {...context} />;
+    if (page === 'launch') return <LaunchPage {...context} select={selectCommunity} />;
+    if (page === 'rewards') return <Rewards {...context} />;
+    if (page === 'airdrop') return <Airdrop {...context} />;
+    if (page === 'stake') return <StakePage {...context} />;
+    if (page === 'swap') return <SwapPage {...context} />;
+    if (page === 'pools') return <PoolsPage {...context} />;
+    if (page === 'assets') return <AssetsPage {...context} />;
+    if (page === 'transfer') return <TransferPage key={hash} {...context} />;
+    if (page === 'approval') return <ApprovalPage {...context} />;
+    if (page === 'history') return <HistoryPage {...context} />;
+    if (page === 'verify') return <Verify {...context} />;
+    if (page === 'groups') return <Groups {...context} />;
+    if (page === 'provider') return <Provider {...context} />;
+    if (page === 'nft')
+      return (
+        <Nft
+          {...context}
+          choose={(entry) => {
+            if (!identity || active.current !== identity) return;
+            selectIdentity({ ...identity, ...entry });
+            location.hash = '/mine';
+          }}
         />
       );
+    if (page === 'mine') return <Mine {...context} />;
     if (page === 'partner') {
-      if (!identity)
+      if (!identity?.id)
         return (
           <div className="card offline">
             <Wallet size={26} />
@@ -245,21 +351,15 @@ export default function App() {
           initialRound={selectedRound(clock.phase, identity, hash)}
           account={identity.account}
           refreshed={refresh}
-          send={(request) =>
-            sendWrite(
-              identity,
-              request,
-              () => active.current === identity && selectedToken.current === community.address,
-              (tx) => save('tx:' + identity.account, tx),
-            )
-          }
+          send={context.send}
         />
       );
     }
-    if (page === 'actions' || page === 'governance' || page === 'chats')
-      return <Overview {...context} section={page} />;
+    if (page === 'actions') return <Actions {...context} />;
+    if (page === 'chats') return <Chats {...context} />;
+    if (page === 'governance') return <Governance {...context} />;
   }
-  const showBack = isDetail(page);
+  const showBack = isDetail(page) || (page !== 'mine' && !!hash.split('?')[1]);
   return (
     <div className="phone">
       <header className="app-header">
@@ -299,9 +399,17 @@ export default function App() {
             {identity ? (
               <>
                 <span>
-                  {__LOCAL__ && identity.role ? roles[lang][identity.role as Role] : identity.name}
+                  {__LOCAL__ &&
+                  identity.role &&
+                  __SCENARIOS__.roles.some(
+                    (r) => r.id === identity.role && BigInt(r.memberId) === identity.id,
+                  )
+                    ? roles[lang][identity.role as Role]
+                    : identity.id
+                      ? identity.name
+                      : t.select}
                 </span>
-                <b>#{identity.id}</b>
+                {!!identity.id && <b>#{identity.id}</b>}
               </>
             ) : (
               <Wallet size={17} />
@@ -315,10 +423,10 @@ export default function App() {
           {t.test} · {deployment.network}
         </div>
       )}
-      <main>
+      <main key={[identity?.account, identity?.id, token].join(':')}>
         <Suspense fallback={<Load lang={lang} />}>{render()}</Suspense>
       </main>
-      <Navigation lang={lang} page={page} />
+      <Navigation lang={lang} page={page} context={context} />
       {sheet === 'community' && community && clock && (
         <Suspense fallback={null}>
           <CommunitySheet

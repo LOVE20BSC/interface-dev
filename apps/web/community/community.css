@@ -1,0 +1,154 @@
+.community-flow,
+.community-form,
+.community-input {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.community-flow .section-title {
+  margin: 5px 0 0;
+}
+.community-flow p {
+  line-height: 1.65;
+  font-size: 13px;
+}
+.community-flow small,
+.community-flow label,
+.community-flow p:not(.error-msg) {
+  color: var(--muted);
+  font-size: 13px;
+}
+.community-flow .link {
+  justify-self: start;
+  min-height: 40px;
+  min-width: 40px;
+}
+.community-flow .data-card b {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-align: right;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.community-flow .data-card > div > span {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.community-flow .sheet-row {
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-inline: 4px;
+}
+.community-flow .sheet-row small {
+  font-size: 12px;
+}
+.community-flow .sheet-row b {
+  margin-left: auto;
+  color: var(--accent);
+}
+.community-flow details > summary {
+  cursor: pointer;
+  min-height: 34px;
+  line-height: 1.6;
+  font-weight: 550;
+  padding-block: 6px;
+}
+.community-flow details[open] > summary {
+  margin-bottom: 10px;
+}
+.community-flow .community-field,
+.community-flow label {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.community-flow :is(select, input:not([type='checkbox']), textarea) {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  min-height: 44px;
+  border-radius: 11px;
+  font-size: 16px;
+  line-height: 1.4;
+  padding: 9px 11px;
+  display: block;
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+}
+.community-flow textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.community-flow textarea.encoded-value {
+  min-height: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.community-flow .cta.outline {
+  margin: 0;
+}
+.community-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--good);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.community-flow .external-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+}
+.community-flow .data-card > div:first-child {
+  border-top: 0;
+}
+.community-flow .token-banner {
+  background: linear-gradient(120deg, var(--panel), var(--soft));
+  display: grid;
+  gap: 8px;
+}
+.community-flow .token-banner strong {
+  font-size: clamp(18px, 5vw, 24px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+.community-flow .token-banner:has([aria-pressed='true']) strong {
+  font-size: clamp(14px, 4.35vw, 21px);
+}
+.community-flow .asset-proportion {
+  height: 5px;
+  display: flex;
+  background: var(--bg);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.community-flow .asset-proportion i {
+  background: var(--brand);
+}
+.community-flow .asset-proportion i + i {
+  background: var(--good);
+}
+.community-flow .token-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--accent);
+  align-items: center;
+}
+.community-flow .token-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+.community-flow input[type='file'] {
+  font-size: 12px;
+}

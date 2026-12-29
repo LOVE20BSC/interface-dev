@@ -1,0 +1,163 @@
+.stake-page,
+.stake-form,
+.stake-section,
+.stake-field,
+.stake-pair,
+.stake-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+}
+.stake-page {
+  overflow-wrap: anywhere;
+}
+.stake-page small,
+.stake-page summary,
+.stake-page p,
+.stake-field,
+.stake-fact > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.stake-page .stake-error {
+  color: var(--bad);
+}
+.stake-page .stake-success {
+  color: var(--good);
+}
+.stake-page .stake-danger {
+  background: var(--bad);
+  color: var(--bg);
+}
+.stake-form {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.stake-row,
+.stake-fact,
+.stake-links a,
+.stake-percent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.stake-row > * {
+  min-width: 0;
+}
+.stake-page a.link,
+.stake-page button.link {
+  min-height: 40px;
+  min-width: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.stake-fact {
+  font-size: 13px;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.stake-fact strong {
+  text-align: right;
+  max-width: 100%;
+  margin-left: auto;
+  font-weight: 600;
+}
+.stake-power {
+  display: grid;
+  gap: 10px;
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+}
+.stake-power > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.stake-power small:last-child {
+  grid-row: 1;
+  grid-column: 2;
+}
+.stake-power strong,
+.stake-amount {
+  display: block;
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.stake-power strong {
+  grid-column: 1 / -1;
+  color: var(--accent);
+  margin-top: 2px;
+}
+.stake-pair {
+  gap: 5px;
+  border-radius: 12px;
+  background: var(--soft);
+  padding: 10px 12px;
+  font-weight: 550;
+}
+.stake-pair small,
+.stake-amount small {
+  font-weight: 450;
+}
+.stake-links {
+  padding-block: 0;
+  gap: 0;
+}
+.stake-links a {
+  min-height: 48px;
+}
+.stake-links a + a {
+  border-top: 1px solid var(--line);
+}
+.stake-links svg {
+  color: var(--muted);
+}
+.stake-field {
+  gap: 6px;
+}
+.stake-field input,
+.stake-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 16px;
+}
+.stake-page input[type='checkbox'] {
+  accent-color: var(--accent);
+  height: 20px;
+  width: 20px;
+}
+.stake-percent {
+  gap: 6px;
+}
+.stake-percent button {
+  flex: 1;
+  font-size: 13px;
+  min-height: 36px;
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: 10px;
+}
+.stake-page summary {
+  cursor: pointer;
+  min-height: 36px;
+  padding-top: 5px;
+}
+.stake-page hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}

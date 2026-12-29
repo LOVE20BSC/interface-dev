@@ -1,0 +1,49 @@
+.nft-page,
+.nft-result,
+.nft-form {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.nft-page h2:not(:first-child) {
+  margin-top: 10px;
+}
+.nft-form label {
+  display: block;
+  color: var(--muted);
+}
+.nft-form label small {
+  float: right;
+}
+.nft-form input {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 12px;
+  font-size: 16px;
+  padding: 13px 12px;
+  margin-top: 8px;
+}
+.nft-form > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.nft-form strong {
+  font-weight: 550;
+}
+.nft-form > div span {
+  color: var(--muted);
+}
+.nft-result b {
+  color: var(--good);
+}
+.nft-page .sheet-row strong {
+  flex: none;
+}

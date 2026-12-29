@@ -1,0 +1,247 @@
+import { useQuery } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import type { Hex } from 'viem';
+import { shareOf, votes } from '../../../packages/protocol/voting';
+import type { FeatureProps } from '../feature';
+import { readElection, type Row } from '../overview/read';
+import { AddressCopy, Load } from '../ui/Shared';
+import { copy } from './copy';
+import { scope, type Dashboard } from './read';
+import { confirmLogs, request, revertReason, type Operation } from './transactions';
+import { Parameters } from './Parameters';
+
+export interface Context {
+  ctx: FeatureProps;
+  data: Dashboard;
+}
+export function Fact({ label, children, id }: { label: string; children: ReactNode; id?: string }) {
+  return (
+    <div className="ov-info">
+      <span>{label}</span>
+      <strong data-testid={id}>{children}</strong>
+    </div>
+  );
+}
+
+export function useTransaction(ctx: FeatureProps) {
+  const [state, setState] = useState<{
+    busy?: boolean;
+    error?: string;
+    hash?: Hex;
+    confirmed?: Operation['type'];
+    id?: bigint;
+  }>({});
+  const lock = useRef(false);
+  const t = copy[ctx.lang];
+  async function send(op: Operation, round: bigint) {
+    if (lock.current) return;
+    if (!ctx.memberId) {
+      ctx.pick();
+      return;
+    }
+    lock.current = true;
+    setState({ busy: true });
+    let hash: Hex | undefined;
+    try {
+      hash = await ctx.send(request(ctx, round, op));
+      const receipt = await ctx.client.getTransactionReceipt({ hash });
+      const id = confirmLogs(ctx, round, op, receipt.logs);
+      setState({ hash, confirmed: op.type, id });
+      return true;
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      const label = t[code as keyof typeof t];
+      const message =
+        typeof label === 'string'
+          ? label
+          : [t.failedTx, revertReason(error)].filter(Boolean).join(' ');
+      setState({ hash, error: hash ? t.unverified : message });
+    } finally {
+      if (hash) await ctx.refresh().catch(() => setState((s) => ({ ...s, error: t.failed })));
+      lock.current = false;
+    }
+  }
+  const status = state.busy ? (
+    <p className="gov-notice" role="status">
+      {t.pendingTx}
+    </p>
+  ) : (
+    (state.error || state.hash) && (
+      <div className="gov-notice" role={state.error ? 'alert' : 'status'}>
+        {state.confirmed && (
+          <strong data-testid="gov-success">
+            {state.confirmed === 'vote'
+              ? t.voteSuccess
+              : state.confirmed === 'create'
+                ? t.created
+                : t.submitSuccess}
+            {state.id ? ' #' + state.id : ''}
+          </strong>
+        )}
+        {state.error && <span>{state.error}</span>}
+        {state.hash && (
+          <>
+            <AddressCopy value={state.hash} lang={ctx.lang} />
+            {state.id && (
+              <a href={'#/governance?id=' + state.id}>
+                {t.vote} #{String(state.id)}
+              </a>
+            )}
+            <a href={'#/governance?view=mine&round=' + ctx.phase}>{t.history}</a>
+          </>
+        )}
+      </div>
+    )
+  );
+  return { send, status, busy: !!state.busy, clear: () => setState({}) };
+}
+
+export function Election({ ctx, row, round }: { ctx: FeatureProps; row: Row; round: bigint }) {
+  const t = copy[ctx.lang];
+  const query = useQuery({
+    queryKey: [...scope(ctx), 'election', String(row.head.id), String(round)],
+    queryFn: () => readElection(ctx, row, round),
+    staleTime: Infinity,
+  });
+  if (!query.data)
+    return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
+  const { id, name, votes: amount, status, choices } = query.data;
+  const unassigned = (row.myVotes ?? 0n) - choices.reduce((n, c) => n + c.votes, 0n);
+  return (
+    <div className="ov-facts">
+      <Fact label={t.verifier}>{t.election[status]}</Fact>
+      {id > 0n && (
+        <Fact label={status === 1 ? t.leading : t.elected}>
+          {name} #{String(id)}
+          <small>{t.votes(votes(amount))}</small>
+        </Fact>
+      )}
+      {!!row.myVotes && (
+        <Fact label={t.choice}>
+          {choices.map((c) => (
+            <span className="ov-choice" key={String(c.id)}>
+              {c.name} #{String(c.id)} · {t.votes(votes(c.votes))}
+            </span>
+          ))}
+          {unassigned > 0n && (
+            <span className="ov-choice">
+              {t.proposalOnly} · {t.votes(votes(unassigned))}
+            </span>
+          )}
+        </Fact>
+      )}
+    </div>
+  );
+}
+
+export function ProposalRow({
+  ctx,
+  row,
+  round,
+  total,
+  children,
+  footer,
+  showKind,
+  showChoice,
+  initialOpen,
+}: {
+  ctx: FeatureProps;
+  row: Row;
+  round: bigint;
+  total?: bigint;
+  children?: ReactNode;
+  footer?: ReactNode;
+  showKind?: boolean;
+  showChoice?: boolean;
+  initialOpen?: boolean;
+}) {
+  const t = copy[ctx.lang];
+  const [open, setOpen] = useState(!!initialOpen);
+  const { head, body, submitter, myVotes } = row;
+  return (
+    <article className="ov-item" data-testid={'gov-row-' + head.id}>
+      <button type="button" className="ov-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="ov-primary">
+          <strong>{body.title}</strong>
+          <small>#{String(head.id)}</small>
+        </span>
+        <span className="ov-meta">
+          {row.kind === 'other' && body.executorMode === 1 && <span>{t.external}</span>}
+          {showKind && <span>{t.kind[row.kind]}</span>}
+          {!!submitter && <span>{t.votes(votes(row.votes))}</span>}
+          {!!submitter && myVotes !== undefined && (
+            <span className={myVotes ? 'ov-positive' : ''}>
+              {myVotes
+                ? t.myVotes + ' ' + votes(myVotes)
+                : showChoice
+                  ? t.myVotes + ' 0'
+                  : t.unvoted}
+            </span>
+          )}
+          {!!submitter && submitter === ctx.memberId && (
+            <span className="ov-positive">{t.yours}</span>
+          )}
+          {showKind && !!submitter && (
+            <span>
+              {t.submitter} #{String(submitter)}
+            </span>
+          )}
+        </span>
+        <ChevronDown aria-hidden="true" size={16} className="ov-chevron" />
+      </button>
+      {open && (
+        <div className="ov-detail">
+          <p className="ov-prose">{body.details || t.noDetails}</p>
+          {row.kind === 'other' && body.executorMode === 1 && (
+            <p className="gov-dim">{t.unadapted}</p>
+          )}
+          <div className="ov-facts">
+            <Fact label={t.author}>#{String(head.author)}</Fact>
+            {head.createAtBlock !== undefined && (
+              <Fact label={t.createdAt}>{String(head.createAtBlock)}</Fact>
+            )}
+            {!!submitter && <Fact label={t.submitter}>#{String(submitter)}</Fact>}
+            {total !== undefined && <Fact label={t.share}>{shareOf(row.votes, total)}</Fact>}
+            <Fact label={body.executorMode === 1 ? t.executor : t.address}>{body.executor}</Fact>
+            <Parameters ctx={ctx} row={row} />
+          </div>
+          {row.kind === 'group' && !showChoice && <Election ctx={ctx} row={row} round={round} />}
+          {children}
+        </div>
+      )}
+      {row.kind === 'group' && showChoice && (
+        <div className="ov-detail">
+          <Election ctx={ctx} row={row} round={round} />
+        </div>
+      )}
+      {footer}
+    </article>
+  );
+}
+
+export function SubmissionRule({ ctx, data }: { ctx: FeatureProps; data: Dashboard }) {
+  const t = copy[ctx.lang];
+  const reason = data.submitted
+    ? t.used + ' · #' + data.submitted
+    : data.full
+      ? t.full
+      : !data.canSubmit
+        ? t.noPower
+        : '';
+  return (
+    <section className="gov-card">
+      <Fact label={t.minimum}>
+        {t.votes(votes(data.submitPower))} · {shareOf(data.submitRatio, 10n ** 18n)}
+      </Fact>
+      {!ctx.memberId ? (
+        <button onClick={ctx.pick}>{t.choose}</button>
+      ) : (
+        <>
+          <Fact label={t.power}>{votes(data.power)}</Fact>
+          {reason && <p className="gov-dim">{reason}</p>}
+        </>
+      )}
+    </section>
+  );
+}

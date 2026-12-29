@@ -18,10 +18,19 @@ function lockedAbis(abis: Map<string, Buffer>): Plugin {
     name: 'locked-abis',
     enforce: 'pre',
     resolveId(source) {
+      if (source === 'virtual:receipt-abis') return '\0receipt-abis';
+      if (source.startsWith('contract-abi:')) return abiPrefix + source.slice(13);
       const match = /^(?:\.\.\/)+networks\/abis\/([^/]+)\.json$/.exec(source);
       if (match) return abiPrefix + match[1];
     },
     load(id) {
+      if (id === '\0receipt-abis') {
+        const entries = [...abis.keys()].map((file) => {
+          const name = file.slice(0, -5);
+          return name + ':()=>import("contract-abi:' + name + '").then(mod=>mod.default)';
+        });
+        return 'export default {' + entries.join(',') + '}';
+      }
       if (!id.startsWith(abiPrefix)) return;
       const name = id.slice(abiPrefix.length);
       const abi = abis.get(name + '.json');
@@ -54,6 +63,10 @@ export default defineConfig(() => {
   const local = deployment.target === 'dev';
   return {
     base: './',
+    cacheDir:
+      process.env.E2E_PORT && /^[0-9]+$/.test(process.env.E2E_PORT)
+        ? 'node_modules/.vite-e2e-' + process.env.E2E_PORT
+        : undefined,
     plugins: [react(), lockedAbis(abis), !local && publicBundle],
     define: {
       __LOCAL__: local,
@@ -68,6 +81,8 @@ export default defineConfig(() => {
         output: {
           manualChunks(id, { getModuleInfo }) {
             if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+            if (id.includes('/node_modules/viem/') || id.includes('/node_modules/ox/'))
+              return 'ethereum';
             // Only group ABIs already needed by the overview. Feature-only ABIs stay lazy.
             if (
               id.startsWith(abiPrefix) &&
@@ -78,7 +93,7 @@ export default defineConfig(() => {
         },
       },
     },
-    server: { host: '127.0.0.1' },
+    server: { host: '127.0.0.1', hmr: process.env.E2E_PORT ? false : undefined },
     preview: { host: '127.0.0.1' },
   };
 });

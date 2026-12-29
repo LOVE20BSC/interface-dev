@@ -1,11 +1,22 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
-import { createPublicClient, getAddress, http, parseAbi, parseUnits, type Hex } from 'viem';
+import { expect, recordedFetch, test } from './evidence';
+import {
+  createPublicClient,
+  erc20Abi,
+  getAddress,
+  http,
+  parseAbi,
+  parseUnits,
+  type Hex,
+} from 'viem';
+import { partnerPayout } from './chain';
 import { endpoint } from './endpoint';
+import { rejected } from './governanceFixture';
+import { account } from './launchFixture';
 
 const client = createPublicClient({
   cacheTime: 0,
-  transport: http(endpoint.href, { retryCount: 0, timeout: 4000 }),
+  transport: http(endpoint.href, { fetchFn: recordedFetch, retryCount: 0, timeout: 4000 }),
 });
 function rpc<T>(method: string, ...params: unknown[]) {
   return client.request<{ Parameters: unknown[]; ReturnType: T }>({ method, params });
@@ -19,9 +30,20 @@ const scenarios = JSON.parse(
 );
 const history = BigInt(scenarios.round);
 const token = getAddress(contracts.LOVE20Token.address);
+const partner = account('partner');
+const balance = (blockNumber: bigint) =>
+  client.readContract({
+    address: token,
+    abi: erc20Abi,
+    functionName: 'balanceOf',
+    args: [partner],
+    blockNumber,
+  });
 const service = {
   address: getAddress(contracts.GroupServiceExecutor.address),
   abi: parseAbi([
+    'event PartnerPaid(address indexed serviceTokenAddress,uint256 indexed serviceActionId,uint256 round,uint256 indexed groupId,address sourceTokenAddress,uint256 sourceActionId,uint256 partnerId,uint256 amount)',
+    'event PartnersChanged(address indexed sourceTokenAddress,uint256 indexed sourceActionId,uint256 round,uint256 indexed groupId,uint256[] partnerIds,uint256[] ratios,uint256[] prevPartnerIds,uint256[] prevRatios)',
     'function currentVerifyRound() view returns (uint256)',
     'function partners(address,uint256,uint256,uint256) view returns (uint256[],uint256[])',
     'function partnerRewardBySourceActionIdByGroupId(address,uint256,uint256,uint256,uint256,uint256) view returns (uint256,bool)',
@@ -33,11 +55,12 @@ const shares = (round: bigint) =>
     functionName: 'partners',
     args: [token, round, 1n, 1n],
   });
+const rewardKey = (id: bigint) => [token, history, id, 1n, 1n, 4n] as const;
 const reward = (id: bigint) =>
   client.readContract({
     ...service,
     functionName: 'partnerRewardBySourceActionIdByGroupId',
-    args: [token, history, id, 1n, 1n, 4n],
+    args: rewardKey(id),
   });
 
 test('合伙人核对并铸造两项历史分账，群主更新当前轮分成', async ({ page }) => {
@@ -87,6 +110,12 @@ test('合伙人核对并铸造两项历史分账，群主更新当前轮分成',
     ] as const) {
       await test.step('合伙人 #4 核验并铸造服务 #' + id, async () => {
         const wei = parseUnits(amount.replaceAll(',', ''), 18);
+        const start = await client.getBlockNumber();
+        const [payout, before] = await Promise.all([
+          partnerPayout(history, id, start),
+          balance(start),
+        ]);
+        expect(payout).toBe(wei);
         const display = amount + ' TestLOVE20';
         const row = action.getByTestId('partner-service-' + token.toLowerCase() + '-' + id);
         const mint = action.getByTestId('partner-mint-' + id);
@@ -117,6 +146,35 @@ test('合伙人核对并铸造两项历史分账，群主更新当前轮分成',
         await expect(ui('success')).toContainText(display);
         await ui('close').click();
         expect(await reward(id)).toEqual([wei, true]);
+        const paid = await client.getContractEvents({
+          ...service,
+          eventName: 'PartnerPaid',
+          args: { serviceActionId: id, groupId: 1n },
+          fromBlock: start + 1n,
+          strict: true,
+        });
+        expect(paid.map((x) => x.args)).toEqual([
+          {
+            serviceTokenAddress: token,
+            serviceActionId: id,
+            round: history,
+            groupId: 1n,
+            sourceTokenAddress: token,
+            sourceActionId: 1n,
+            partnerId: 4n,
+            amount: wei,
+          },
+        ]);
+        expect(await balance(paid[0].blockNumber)).toBe(before + payout);
+        expect(
+          await rejected(
+            'GroupServiceExecutor',
+            'mintPartnerRewardBySourceActionIdByGroupId',
+            [...rewardKey(id)],
+            'PartnerRewardAlreadyMinted',
+            partner,
+          ),
+        ).toEqual([token, id, history, 1n, 1n, 4n]);
         await expect(row).toContainText('已铸造');
         await expect(mint).toHaveCount(0);
       });
@@ -133,10 +191,25 @@ test('合伙人核对并铸造两项历史分账，群主更新当前轮分成',
       await expect(ui('percent-1')).toHaveValue('10');
       await ui('review').click();
       await expect(ui('error')).toHaveText('请先修改名单或分成比例。');
+      const before = await shares(current);
+      await ui('percent-0').fill('0');
+      await ui('review').click();
+      await expect(ui('error')).toHaveText('每人比例须大于 0，最多 16 位小数，合计不超过 100%。');
+      expect(
+        await rejected(
+          'GroupServiceExecutor',
+          'setPartners',
+          [token, 1n, 1n, before[0], [0n, before[1][1]]],
+          'ZeroPartnerRatio',
+          account('owner'),
+        ),
+      ).toEqual([4n]);
+      expect(await shares(current)).toEqual(before);
       await ui('percent-0').fill('12.5');
       await ui('review').click();
       await expect(ui('confirmation')).toContainText('12.5%');
       await expect(ui('confirmation')).toContainText('22.5%');
+      const start = await client.getBlockNumber();
       await ui('confirm').click();
       await expect(ui('success')).toContainText('分账已更新', { timeout: 15_000 });
       await ui('close').click();
@@ -144,6 +217,25 @@ test('合伙人核对并铸造两项历史分账，群主更新当前轮分成',
       expect(await shares(current)).toEqual([
         [4n, 3n],
         [parseUnits('0.125', 18), parseUnits('0.1', 18)],
+      ]);
+      const changed = await client.getContractEvents({
+        ...service,
+        eventName: 'PartnersChanged',
+        fromBlock: start + 1n,
+        strict: true,
+      });
+      const [partnerIds, ratios] = await shares(current);
+      expect(changed.map((x) => x.args)).toEqual([
+        {
+          sourceTokenAddress: token,
+          sourceActionId: 1n,
+          round: current,
+          groupId: 1n,
+          partnerIds,
+          ratios,
+          prevPartnerIds: before[0],
+          prevRatios: before[1],
+        },
       ]);
       expect(await shares(history)).toEqual([
         [4n, 3n],

@@ -2,11 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -101,55 +103,88 @@ it('rejects mismatched locks, the manual Anvil endpoint and public Anvil sync', 
   expect(() => catalog({ root })).toThrow('Deployment changed');
 });
 
-it.each(['test', 'prod'])('builds %s from its own pinned ABI and excludes local data', (target) => {
-  catalog({ root, input });
-  expect(() => catalog({ root, target })).toThrow('Missing ' + target + ' deployment file');
-  const directory = join(root, 'networks', target);
-  mkdirSync(directory);
-  const data = JSON.parse(devManifest);
-  data.network = 'bsc56_' + target;
-  data.chainId = 56;
-  data.rpcUrl = 'https://rpc.' + target + '.example';
-  const marker = 'phase_' + target;
-  const abi = JSON.stringify([{ type: 'function', name: marker }]);
-  data.provenance.abiSha256.Phase = hash(abi);
-  const bytes = JSON.stringify(data);
-  writeFileSync(join(directory, 'manifest.json'), bytes);
-  writeFileSync(
-    join(directory, 'lock.json'),
-    JSON.stringify({ profile: data.network, manifestSha256: hash(bytes) }),
-  );
-  expect(() => catalog({ root, target })).toThrow('Missing ' + target + ' deployment file');
-  cpSync(join(input, 'abis'), join(directory, 'abis'), { recursive: true });
-  writeFileSync(join(directory, 'abis/Phase.json'), abi);
-  writeFileSync(join(directory, 'scenarios.json'), 'unreadable');
-  writeFileSync(join(root, 'networks/dev/scenarios.json'), 'unreadable');
-  expect(catalog({ root, target }).scenarios.roles).toEqual([]);
-  mkdirSync(join(root, 'apps'));
-  writeFileSync(join(root, 'index.html'), '<script type="module" src="/apps/main.js"></script>');
-  writeFileSync(
-    join(root, 'apps/main.js'),
-    [
-      "import phase from '../networks/abis/Phase.json';",
-      'console.log(phase, __DEPLOYMENT__.rpc, __SCENARIOS__.roles);',
-      "if (__LOCAL__) console.log('anvil_mine');",
-    ].join('\n'),
-  );
-  execFileSync(
-    process.execPath,
-    [resolve('node_modules/vite/bin/vite.js'), 'build', '--config', resolve('vite.config.ts')],
-    {
-      cwd: root,
-      env: { ...process.env, LOVE20_TARGET: target },
-    },
-  );
-  const html = read(join(root, 'dist/index.html'));
-  expect(html).toContain('src="./assets/');
-  const assets = join(root, 'dist/assets');
-  const code = readdirSync(assets)
-    .map((file) => read(join(assets, file)))
-    .join('');
-  expect(code).toContain(marker);
-  expect(code).toContain(data.rpcUrl);
-  expect(code).not.toContain('anvil_mine');
-});
+it.each(['test', 'prod'])(
+  'builds the full %s app from its own pinned ABIs',
+  (target) => {
+    catalog({ root, input });
+    expect(() => catalog({ root, target })).toThrow('Missing ' + target + ' deployment file');
+    const directory = join(root, 'networks', target);
+    mkdirSync(directory);
+    const data = JSON.parse(devManifest);
+    data.chainId = target === 'test' ? 97 : 56;
+    data.network = 'bsc' + data.chainId + '_' + target;
+    data.rpcUrl = 'https://rpc.' + target + '.example';
+    const launch = '0x' + (target === 'test' ? '2' : '3').repeat(40);
+    data.contracts.Launch.address = launch;
+    data.addresses.LAUNCH_ADDRESS = launch;
+    // Direct imports and lazy receipt decoding must both use the selected ABI set.
+    const markers: string[] = [];
+    for (const name of Object.keys(data.provenance.abiSha256)) {
+      const file = join(input, 'abis', name + '.json');
+      const abi = JSON.parse(read(file));
+      const marker = 'fixture_' + name + '_' + target;
+      abi.push({
+        type: 'function',
+        name: marker,
+        inputs: [],
+        outputs: [],
+        stateMutability: 'pure',
+      });
+      const bytes = JSON.stringify(abi);
+      writeFileSync(file, bytes);
+      writeFileSync(join(root, 'networks/abis', name + '.json'), 'unreadable');
+      data.provenance.abiSha256[name] = hash(bytes);
+      markers.push(marker);
+    }
+    const bytes = JSON.stringify(data);
+    writeFileSync(join(directory, 'manifest.json'), bytes);
+    writeFileSync(
+      join(directory, 'lock.json'),
+      JSON.stringify({ profile: data.network, manifestSha256: hash(bytes) }),
+    );
+    expect(() => catalog({ root, target })).toThrow('Missing ' + target + ' deployment file');
+    cpSync(join(input, 'abis'), join(directory, 'abis'), { recursive: true });
+    writeFileSync(join(directory, 'scenarios.json'), 'unreadable');
+    writeFileSync(
+      join(root, 'networks/dev/scenarios.json'),
+      JSON.stringify({ round: '9', roles: [role] }),
+    );
+    writeFileSync(join(root, 'networks/dev/airdrop.json'), JSON.stringify('dev-only-airdrop'));
+    expect(catalog({ root, target }).scenarios).toEqual({ round: '0', roles: [] });
+    for (const path of ['index.html', 'tsconfig.json', 'apps', 'packages']) {
+      cpSync(path, join(root, path), { recursive: true });
+    }
+    symlinkSync(resolve('node_modules'), join(root, 'node_modules'), 'junction');
+    execFileSync(
+      process.execPath,
+      [resolve('node_modules/vite/bin/vite.js'), 'build', '--config', resolve('vite.config.ts')],
+      {
+        cwd: root,
+        env: { ...process.env, LOVE20_TARGET: target },
+      },
+    );
+    const html = read(join(root, 'dist/index.html'));
+    expect(html).toContain('src="./assets/');
+    for (const [, path] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+      expect(path).toMatch(/^\.\/assets\//);
+      expect(existsSync(join(root, 'dist', path))).toBe(true);
+    }
+    const assets = join(root, 'dist/assets');
+    const code = readdirSync(assets)
+      .map((file) => read(join(assets, file)))
+      .join('');
+    const expected = [data.rpcUrl, data.network, hash(bytes), launch, ...markers];
+    expect(expected.filter((value) => !code.includes(value))).toEqual([]);
+    const local = [
+      role.name,
+      role.address,
+      'dev-only-airdrop',
+      'Anvil',
+      'anvil_',
+      'evm_setNextBlockTimestamp',
+      'phase-tools',
+    ];
+    expect(local.filter((value) => code.includes(value))).toEqual([]);
+  },
+  30_000,
+);

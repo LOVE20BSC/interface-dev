@@ -1,0 +1,164 @@
+.gf-root .gf-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) fit-content(44%) auto;
+  text-align: left;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+}
+.gf-row + .gf-row,
+.gf-block + .gf-block {
+  border-top: 1px solid var(--line);
+}
+.gf-block + .gf-block {
+  padding-top: 12px;
+}
+.gf-row > span:nth-child(2) {
+  text-align: right;
+}
+.gf-row svg {
+  color: var(--muted);
+}
+.gf-root .gf-row .gf-used {
+  color: var(--good);
+}
+.gf-root .gf-row .gf-partial {
+  color: color-mix(in srgb, #d69e00 74%, var(--text));
+}
+.gf-root .gf-row .gf-inactive {
+  color: var(--muted);
+}
+.gf-root .gf-gap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.gf-root progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--good);
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--soft);
+}
+.gf-root progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.gf-root progress::-webkit-progress-value {
+  background: var(--good);
+}
+.gf-root .gf-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  justify-content: space-between;
+}
+.gf-root .gf-heading {
+  padding: 0 4px;
+}
+.gf-root .gf-title .link {
+  text-align: start;
+  min-width: 40px;
+}
+.gf-root .gf-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.gf-root .gf-muted {
+  color: var(--muted);
+}
+.gf-root .gf-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gf-root .gf-danger {
+  color: var(--bad);
+}
+.gf-root .gf-line {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gf-root .gf-line strong {
+  text-align: right;
+}
+.gf-root .gf-confirm {
+  padding: 8px;
+}
+.gf-root .gf-anchor {
+  scroll-margin-top: 86px;
+}
+.gf-root .gf-grant {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+  align-items: end;
+}
+.gf-root .gf-grant .icon-button {
+  margin-bottom: 5px;
+}
+.gf-root .gf-asset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.gf-root .gf-link {
+  padding: 6px 0;
+  text-align: left;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.gf-root .gf-line .address-copy {
+  flex-shrink: 0;
+}
+.gf-root .act-nav,
+.gf-root .gf-line {
+  width: 100%;
+}
+.gf-root .act-nav {
+  text-align: left;
+}
+.gf-root .gf-facts .act-fact {
+  margin: 8px 0;
+}
+.gf-root .gf-facts .act-fact > span {
+  max-width: 34%;
+}
+.gf-root .act-inset .act-inset {
+  background: var(--panel);
+}
+.gf-root .act-inset input,
+.gf-root .act-inset textarea,
+.gf-root .act-inset select {
+  background: var(--panel);
+}
+.gf-root .gf-name {
+  white-space: pre-wrap;
+}
+.gf-root .gf-alert {
+  font-size: 13px;
+}
+.gf-root .gf-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gf-root .gf-summary {
+  font-weight: 600;
+}
+.gf-root .gf-amount {
+  text-align: right;
+  overflow-wrap: anywhere;
+}

@@ -140,6 +140,7 @@ const phaseAbi = parseAbi([
   'function phaseInfo(uint256) view returns (uint256 startBlock,uint256 phaseBlocks)',
 ]);
 export interface Clock {
+  secondsPerBlock?: number;
   blockNumber: bigint;
   hash: string;
   phase: bigint;
@@ -147,7 +148,19 @@ export interface Clock {
 }
 export async function readClock(previous?: Clock): Promise<Clock> {
   const { number: blockNumber, hash } = await direct.getBlock({ blockTag: 'latest' });
-  if (previous?.hash === hash) return previous;
+  // A change to the local mining interval doesn't have to produce a block.
+  const interval = __LOCAL__
+    ? await direct
+        .request<{ Parameters: []; ReturnType: number | null }>({
+          method: 'anvil_getIntervalMining',
+          params: [],
+        })
+        .catch(() => null)
+    : null;
+  if (previous?.hash === hash) {
+    if (!__LOCAL__ || previous.secondsPerBlock === (interval || undefined)) return previous;
+    return { ...previous, secondsPerBlock: interval || undefined };
+  }
   if (previous && blockNumber <= previous.blockNumber) await verifyDeployment();
   const options = { address: addresses.Phase, abi: phaseAbi, blockNumber } as const;
   const phase = await client.readContract({ ...options, functionName: 'currentPhase' });
@@ -156,5 +169,19 @@ export async function readClock(previous?: Clock): Promise<Clock> {
     functionName: 'phaseInfo',
     args: [phase + 1n],
   });
-  return { blockNumber, hash, phase, remaining: next - blockNumber };
+  const secondsPerBlock = __LOCAL__ ? interval || undefined : await averageBlockTime(blockNumber);
+  return { blockNumber, hash, phase, remaining: next - blockNumber, secondsPerBlock };
+}
+
+async function averageBlockTime(block: bigint) {
+  if (block < 32n) return;
+  try {
+    const [end, start] = await Promise.all([
+      direct.getBlock({ blockNumber: block }),
+      direct.getBlock({ blockNumber: block - 32n }),
+    ]);
+    return Number(end.timestamp - start.timestamp) / 32 || undefined;
+  } catch {
+    return undefined;
+  }
 }

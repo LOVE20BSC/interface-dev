@@ -1,0 +1,46 @@
+.tx-item {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.tx-summary,
+.tx-item > div,
+.tx-read > div {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  line-height: 1.6;
+}
+.tx-summary {
+  font-size: 14px;
+  min-height: 38px;
+  text-align: left;
+}
+.tx-summary .paid {
+  color: var(--good);
+}
+.tx-read {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+}
+.tx-read > div > span,
+.tx-item small {
+  color: var(--muted);
+}
+.tx-read b {
+  font-weight: 500;
+}
+.tx-read pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 12px;
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 12px;
+}

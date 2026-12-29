@@ -1,0 +1,110 @@
+.asset-page textarea.asset-address-input {
+  min-height: 0;
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.asset-page .asset-title,
+.asset-page .asset-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.asset-page .asset-title a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--accent);
+}
+.asset-page .asset-title h2 {
+  margin-right: auto;
+}
+.asset-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 12px 0;
+  align-items: center;
+}
+.asset-entry + .asset-entry {
+  border-top: 1px solid var(--line);
+}
+.asset-entry > svg {
+  color: var(--muted);
+}
+.asset-entry:first-child {
+  padding-top: 0;
+}
+.asset-entry:last-child {
+  padding-bottom: 0;
+}
+.asset-line > strong:last-child {
+  text-align: right;
+  margin-left: auto;
+}
+.asset-page .asset-line .address-copy {
+  min-height: 32px;
+}
+.asset-page .asset-member-search {
+  display: grid;
+  grid-template-columns: minmax(106px, 43%) minmax(0, 1fr);
+  gap: 6px;
+}
+.asset-page .asset-member-search select {
+  padding-inline: 7px;
+  font-size: 14px;
+}
+.asset-page .asset-switch {
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.asset-switch > span {
+  border-radius: 15px;
+  display: flex;
+  width: 48px;
+  padding: 4px;
+  background: var(--line);
+}
+.asset-switch > span::after {
+  content: '';
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.asset-switch[aria-checked='true'] > span {
+  justify-content: flex-end;
+  background: var(--brand);
+}
+.asset-switch[aria-checked='true'] > span::after {
+  background: #161a1f;
+}
+.asset-page .asset-account {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  letter-spacing: -0.02em;
+  user-select: text;
+  word-break: break-all;
+  text-wrap: balance;
+}
+.asset-page .asset-warning {
+  font-size: 13px;
+  color: var(--accent);
+}
+.asset-page .asset-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.asset-page .asset-rows > div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
