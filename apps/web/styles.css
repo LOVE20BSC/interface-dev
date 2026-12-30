@@ -443,6 +443,14 @@ main > .section-title:first-child,
   font-weight: 550;
 }
 .data-card > div > span,
+.wallet-network {
+  text-align: center;
+}
+.wallet-network > span {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 .current-wallet > span {
   color: var(--muted);
 }

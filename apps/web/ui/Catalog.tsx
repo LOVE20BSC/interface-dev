@@ -34,7 +34,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { local } from '../../../packages/chain/wallet';
 import { copy, type Lang } from '../copy';
 import type { FeatureProps } from '../feature';
 import { saved, save } from '../preferences';
@@ -110,9 +109,8 @@ const groups: { zh: string; en: string; items: AppId[] }[] = [
     items: ['maintain', 'history', 'network', 'appearance'],
   },
 ];
-if (local) groups.push({ zh: '开发测试', en: 'Development', items: ['phase'] });
+if (__LOCAL__) groups.push({ zh: '开发测试', en: 'Development', items: ['phase'] });
 const available = new Set(groups.flatMap((group) => group.items));
-const defaults: AppId[] = ['actions', 'nft', 'assets', local ? 'phase' : 'rewards'];
 const ui = {
   zh: {
     manage: '管理',
@@ -133,18 +131,21 @@ const ui = {
     tip: 'Drag to reorder. Tap minus to remove.',
   },
 };
-function storedApps(key: string, fallback: AppId[] = []): AppId[] {
+function storedApps(key: string, testing: boolean, fallback: AppId[] = []): AppId[] {
   try {
     const data = JSON.parse(saved(key) ?? 'null');
-    if (Array.isArray(data)) return [...new Set<AppId>(data.filter((id) => available.has(id)))];
+    if (Array.isArray(data))
+      return [
+        ...new Set<AppId>(data.filter((id) => available.has(id) && (testing || id !== 'phase'))),
+      ];
   } catch {
     return fallback;
   }
   return fallback;
 }
-export function currentPage(): Destination {
+export function currentPage(testing: boolean): Destination {
   const raw = location.hash.slice(2).split('?')[0];
-  if (raw === 'phase' && !local) return 'apps';
+  if (raw === 'phase' && !testing) return 'apps';
   if (Object.hasOwn(navigation, raw) || Object.hasOwn(features, raw)) return raw as Destination;
   return 'mine';
 }
@@ -260,19 +261,23 @@ function Shortcuts({
 }
 export function Catalog({
   lang,
+  testing,
   compact = false,
   member = 0n,
 }: {
   lang: Lang;
   compact?: boolean;
+  testing: boolean;
   member?: bigint;
 }) {
   const t = copy[lang];
   const wording = ui[lang];
   const [editing, setEditing] = useState(!compact && location.hash === '#/apps?edit=1');
-  const [pinned, setPinned] = useState(() => storedApps('apps', defaults));
+  const [pinned, setPinned] = useState(() =>
+    storedApps('apps', testing, ['actions', 'nft', 'assets', testing ? 'phase' : 'rewards']),
+  );
   const key = 'recent:' + member;
-  const recent = storedApps(key);
+  const recent = storedApps(key, testing);
   function update(next: AppId[]) {
     setPinned(next);
     save('apps', JSON.stringify(next));
@@ -383,12 +388,14 @@ export function Catalog({
           )}
           <section>
             <h2 className="section-title">{t.all}</h2>
-            {groups.map((group) => (
-              <div key={group.zh} className="app-category">
-                <h3>{group[lang]}</h3>
-                {grid(group.items, 'open')}
-              </div>
-            ))}
+            {groups
+              .filter((group) => testing || !group.items.includes('phase'))
+              .map((group) => (
+                <div key={group.zh} className="app-category">
+                  <h3>{group[lang]}</h3>
+                  {grid(group.items, 'open')}
+                </div>
+              ))}
           </section>
         </>
       )}

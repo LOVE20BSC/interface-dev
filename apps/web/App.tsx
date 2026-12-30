@@ -12,7 +12,7 @@ import {
   verifyDeployment,
   type Clock,
 } from '../../packages/chain/deployment';
-import { local, sendWrite, type Identity } from '../../packages/chain/wallet';
+import { local, sendWrite, testingEnabled, type Identity } from '../../packages/chain/wallet';
 import { copy, roles, type Lang, type Role, type Theme } from './copy';
 import { firstIdentity, language, save, saved, theme } from './preferences';
 import { Catalog, Navigation, currentPage, isDetail } from './ui/Catalog';
@@ -56,7 +56,7 @@ function selectedRound(phase: bigint, identity: Identity, hash: string) {
     return BigInt(request);
   if (
     __LOCAL__ &&
-    local &&
+    testingEnabled(identity) &&
     (identity.role === 'partner' || identity.role === 'provider') &&
     __SCENARIOS__.round !== '0'
   )
@@ -87,7 +87,8 @@ export default function App() {
   const active = useRef(identity);
   const [restore] = useState(() => identity);
   const previous = useRef<string | null>(null);
-  const page = currentPage();
+  const testing = testingEnabled(identity);
+  const page = currentPage(testing);
   const t = copy[lang];
   const query = useQueryClient();
   const network = useQuery({
@@ -171,7 +172,12 @@ export default function App() {
   useEffect(() => {
     const provider = window.ethereum;
     if (!provider || identity?.role || !identity) return;
-    const changed = () => selectIdentity();
+    const changed = () => {
+      if (active.current !== identity) return;
+      active.current = undefined;
+      setIdentity(undefined);
+      save('role', 'none');
+    };
     provider.on('accountsChanged', changed);
     provider.on('chainChanged', changed);
     provider.on('disconnect', changed);
@@ -234,7 +240,8 @@ export default function App() {
         }
       : undefined;
   function render() {
-    if (page === 'apps') return <Catalog key={hash} lang={lang} member={identity?.id} />;
+    if (page === 'apps')
+      return <Catalog key={hash} lang={lang} member={identity?.id} testing={testing} />;
     if (page === 'appearance')
       return (
         <Appearance
@@ -258,7 +265,7 @@ export default function App() {
           <div className="card offline" role="alert">
             <WifiOff size={26} />
             <h2>{t.offline}</h2>
-            <p>{t.checkRpc}</p>
+            <p>{__LOCAL__ && !local ? t.localRpc : t.checkRpc}</p>
             <button
               className="cta"
               onClick={() =>
@@ -274,9 +281,10 @@ export default function App() {
         );
       return <Load lang={lang} />;
     }
-    if (page === 'phase' && PhasePanel && local)
+    if (page === 'phase' && PhasePanel && testing)
       return (
         <PhasePanel
+          testInstance={identity?.testInstance}
           client={client}
           address={addresses.Phase}
           lang={lang}
@@ -333,7 +341,7 @@ export default function App() {
           }}
         />
       );
-    if (page === 'mine') return <Mine {...context} />;
+    if (page === 'mine') return <Mine {...context} testing={testing} />;
     if (page === 'partner') {
       if (!identity?.id)
         return (
@@ -423,7 +431,7 @@ export default function App() {
           {t.test} · {deployment.network}
         </div>
       )}
-      <main key={[identity?.account, identity?.id, token].join(':')}>
+      <main key={[identity?.account, identity?.id, identity?.testInstance, token].join(':')}>
         <Suspense fallback={<Load lang={lang} />}>{render()}</Suspense>
       </main>
       <Navigation lang={lang} page={page} context={context} />

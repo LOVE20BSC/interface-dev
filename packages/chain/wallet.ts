@@ -2,6 +2,7 @@ import {
   isAddressEqual,
   numberToHex,
   type Address,
+  type EIP1193Provider,
   type Hex,
   type ReplacementReturnType,
 } from 'viem';
@@ -16,17 +17,26 @@ interface WriteCall {
 export interface WriteRequest extends WriteCall {
   readonly check: (call: WriteCall) => Promise<void>;
 }
-export type Identity = { account: Address; id: bigint; name: string; role?: string };
+export type Identity = {
+  account: Address;
+  id: bigint;
+  name: string;
+  role?: string;
+  testInstance?: string;
+};
 export const local =
   __LOCAL__ &&
   ['localhost', '127.0.0.1'].includes(location.hostname) &&
   deployment.chainId === 31337;
+export function testingEnabled(identity?: Identity) {
+  return __LOCAL__ && (local || !!(identity?.role && identity.testInstance));
+}
 const busy = new Set<string>();
 
 async function testWallet(identity: Identity) {
   const url = new URL(deployment.rpc);
   if (
-    !local ||
+    !testingEnabled(identity) ||
     !['127.0.0.1', 'localhost'].includes(url.hostname) ||
     !url.port ||
     url.port === '8545' ||
@@ -49,6 +59,7 @@ async function testWallet(identity: Identity) {
   if (
     info.chainId !== 31337 ||
     !info.instanceId ||
+    (!local && info.instanceId !== identity.testInstance) ||
     info.forkedNetwork ||
     !/^anvil\//i.test(info.clientVersion)
   )
@@ -77,23 +88,23 @@ async function verifySigner(identity: Identity) {
   }
   const provider = window.ethereum;
   if (!provider) throw Error('changed');
+  await verifyWalletAccount(provider, identity.account);
+  return provider;
+}
+
+export async function verifyWalletAccount(provider: EIP1193Provider, account: Address) {
   const [chain, accounts, head] = await Promise.all([
     provider.request({ method: 'eth_chainId' }),
     provider.request({ method: 'eth_accounts' }),
     client.getBlock(),
   ]);
-  if (
-    Number(chain) !== deployment.chainId ||
-    !accounts[0] ||
-    !isAddressEqual(accounts[0], identity.account)
-  )
+  if (Number(chain) !== deployment.chainId || !accounts[0] || !isAddressEqual(accounts[0], account))
     throw Error('changed');
   const common = await provider.request({
     method: 'eth_getBlockByNumber',
     params: [numberToHex(head.number), false],
   });
   if (!common || common.hash !== head.hash) throw Error('changed');
-  return provider;
 }
 
 type RecordHash = (hash: Hex, replaced?: Hex) => void;

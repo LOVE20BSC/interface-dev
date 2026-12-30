@@ -92,12 +92,12 @@ function Reminders(ctx: FeatureProps) {
     </>
   );
 }
-export function Mine(ctx: FeatureProps) {
+export function Mine(ctx: FeatureProps & { testing: boolean }) {
   const { lang, account, memberId } = ctx;
   const t = copy[lang];
   return (
     <>
-      <Catalog compact lang={lang} member={memberId} />
+      <Catalog compact lang={lang} member={memberId} testing={ctx.testing} />
       {!account ? (
         <button className="cta" onClick={ctx.pick}>
           {t.viewRoles}

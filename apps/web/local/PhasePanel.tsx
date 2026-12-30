@@ -16,6 +16,7 @@ import { controlPhase, inspectPhase, type PhaseAction, type PhaseState } from '.
 import './phase.css';
 
 type Props = {
+  testInstance?: string;
   client: PublicClient;
   address: Address;
   lang: 'zh' | 'en';
@@ -43,7 +44,7 @@ function failure(error: unknown, fallback: Failure): Failure {
     : fallback;
 }
 
-export default function PhasePanel({ client, address, lang, onChange }: Props) {
+export default function PhasePanel({ client, address, lang, onChange, testInstance }: Props) {
   const t = phaseCopy[lang];
   const [state, setState] = useState<PhaseState>();
   const [failed, setFailed] = useState<Failure>();
@@ -63,6 +64,7 @@ export default function PhasePanel({ client, address, lang, onChange }: Props) {
       try {
         const latest = await inspectPhase(client, address);
         if (request !== revision.current) return;
+        if (testInstance && latest.instance !== testInstance) throw Error('instance');
         setState(latest);
         setFailed((message) =>
           message === 'read' || message === 'endpoint' ? undefined : message,
@@ -79,7 +81,7 @@ export default function PhasePanel({ client, address, lang, onChange }: Props) {
       ++revision.current;
       clearTimeout(timer);
     };
-  }, [client, address, busy, refresh]);
+  }, [client, address, busy, refresh, testInstance]);
 
   async function perform(action: PhaseAction) {
     if (busy || !state) return;
