@@ -582,7 +582,9 @@ async function activateManaged(page: Page, manager: string, payer: bigint, actio
   const groupId = minted + 1n;
   expect(await read('MemberNFT', 'calculateMintCost', ['x'.repeat(Number(size))])).toBe(fee);
   await control(page, 'room-' + manager + '-' + (action ?? 0n)).click();
-  await expect(dialog(page)).toContainText(formatUnits(fee, 18) + ' TestLOVE20');
+  await expect(dialog(page).getByText('群 NFT 铸造费用').locator('..').locator('b')).toHaveText(
+    expectedNumber(fee) + ' TestLOVE20',
+  );
   await expect(dialog(page).getByText('钱包余额').locator('..').locator('b')).toHaveText(
     expectedNumber(balance) + ' TestLOVE20',
   );
@@ -679,6 +681,9 @@ test('社区共治群费用、禁言表决的支持和反对门槛、撤回与�
       );
       await expect(dialog(page).getByText('我的当前权重').locator('..')).toHaveText(
         '我的当前权重' + expectedNumber(powers[4]),
+      );
+      await expect(dialog(page)).toContainText(
+        '且达到总治理权的 ' + formatUnits((threshold * 10_000n) / precision, 2) + '%',
       );
       await button(page, '支持禁言').click();
       const expected = banned(powers[4], 0n);

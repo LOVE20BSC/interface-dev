@@ -2,12 +2,10 @@ import { useRef, useState } from 'react';
 import { encodeFunctionData, isAddressEqual, parseEventLogs, type Abi, type Hex } from 'viem';
 import GroupActionExecutor from '../../../networks/abis/GroupActionExecutor.json';
 import { ensureAllowance } from '../../../packages/chain/allowance';
-import { compactNumber } from '../../../packages/protocol/numbers';
 import { byteLength } from '../../../packages/protocol/voteProposal';
-import { votes } from '../../../packages/protocol/voting';
 import { useSnapshot } from '../actions/shared';
 import type { FeatureProps } from '../feature';
-import { NumberValue } from '../ui/NumberValue';
+import { NumberValue, VoteValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { reader } from './read';
@@ -248,7 +246,7 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
         {listed || status.stakeStartRound ? m.manage : m[action]} · #{String(ctx.memberId)}
       </h3>
       <Fact label={t.deposit}>
-        {votes(required)} {ctx.symbol}
+        <NumberValue value={required} lang={ctx.lang} symbol={ctx.symbol} />
       </Fact>
       {depositing && (
         <>
@@ -261,10 +259,10 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
       {action === 'withdraw' && (
         <>
           <Fact label={m.refund}>
-            {votes(status.refundAmount)} {ctx.symbol}
+            <NumberValue value={status.refundAmount} lang={ctx.lang} symbol={ctx.symbol} />
           </Fact>
           <Fact label={m.burn}>
-            {votes(status.punishmentAmount)} {ctx.symbol}
+            <NumberValue value={status.punishmentAmount} lang={ctx.lang} symbol={ctx.symbol} />
           </Fact>
           {status.blocker === 3 && <p>{m.leading}</p>}
           {!!status.pendingRounds.length && (
@@ -279,7 +277,9 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
         <>
           <p className="gov-dim">{m.resumeNote}</p>
           <Fact label={m.intro}>{current.description || '—'}</Fact>
-          <Fact label={t.comparison}>{t.votes(compactNumber(current.amount))}</Fact>
+          <Fact label={t.comparison}>
+            <VoteValue value={current.amount} lang={ctx.lang} />
+          </Fact>
         </>
       )}
       {(action === 'join' || canUpdate) && (

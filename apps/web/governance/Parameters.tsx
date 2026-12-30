@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { formatUnits, type Address } from 'viem';
 import { readChildren } from '../../../packages/chain/community';
 import {
@@ -10,15 +10,13 @@ import {
   type ActionConfig,
   type ActionType,
 } from '../../../packages/protocol/voteProposal';
-import { votes } from '../../../packages/protocol/voting';
 import type { FeatureProps } from '../feature';
 import type { Row } from '../overview/read';
-import { NumberValue } from '../ui/NumberValue';
+import { NumberValue, PercentValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { checkServiceTarget, commonAssets, scope, tokenInfo } from './read';
 
-export const percent = (x: bigint) => formatUnits(x, 16) + '%';
 function decoded(row: Row) {
   try {
     if (row.kind !== 'other' && row.body.creationData)
@@ -44,16 +42,18 @@ export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
         {row.body.creationData}
       </details>
     ) : null;
-  const params: [string, string][] = [];
+  const params: [string, ReactNode][] = [];
+  const ratio = (value: bigint) => <PercentValue ratio={value} lang={ctx.lang} />;
   if ('joinTokenAddress' in p)
     params.push([row.kind === 'lp' ? t.pair : t.asset, p.joinTokenAddress]);
-  if ('govRatioMultiplier' in p) params.push([t.multiplier, votes(p.govRatioMultiplier)]);
+  if ('govRatioMultiplier' in p)
+    params.push([t.multiplier, <NumberValue value={p.govRatioMultiplier} lang={ctx.lang} />]);
   if ('actionTokenAddress' in p) {
     params.push(
       [t.actionToken, p.actionTokenAddress],
-      [t.verifierRatio, percent(p.publicVerifierRatio)],
+      [t.verifierRatio, ratio(p.publicVerifierRatio)],
     );
-    p.providerIncentiveRatios.forEach((share, i) => params.push([t.layer(i), percent(share)]));
+    p.providerIncentiveRatios.forEach((share, i) => params.push([t.layer(i), ratio(share)]));
     if (!p.providerIncentiveRatios.length) params.push([t.providers, '—']);
   }
   if ('minJoinAmount' in p) {
@@ -61,16 +61,29 @@ export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
     params.push(
       [
         t.minAmount,
-        currency
-          ? formatUnits(p.minJoinAmount, currency.decimals) + ' ' + currency.symbol
-          : metadata.isError
-            ? t.failed
-            : t.loading,
+        currency ? (
+          <NumberValue
+            value={p.minJoinAmount}
+            decimals={currency.decimals}
+            symbol={currency.symbol}
+            lang={ctx.lang}
+          />
+        ) : metadata.isError ? (
+          t.failed
+        ) : (
+          t.loading
+        ),
       ],
-      [t.maxRatio, percent(p.maxJoinAmountRatio)],
-      [t.activation, votes(p.activationStakeAmount) + ' ' + ctx.symbol],
-      [t.deposit, votes(p.verifierStakeAmount) + ' ' + ctx.symbol],
-      [t.punishment, percent(p.verifierPunishmentRatio)],
+      [t.maxRatio, ratio(p.maxJoinAmountRatio)],
+      [
+        t.activation,
+        <NumberValue value={p.activationStakeAmount} lang={ctx.lang} symbol={ctx.symbol} />,
+      ],
+      [
+        t.deposit,
+        <NumberValue value={p.verifierStakeAmount} lang={ctx.lang} symbol={ctx.symbol} />,
+      ],
+      [t.punishment, ratio(p.verifierPunishmentRatio)],
       [t.layers, String(p.providerTraceDepth)],
     );
     p.verificationKeys.forEach((name, i) =>
@@ -289,7 +302,9 @@ function ProviderLayers({
             + {t.addLayer}
           </button>
         )}
-        {shares && <strong data-testid="gov-layers-total">{percent(shares.total)} / 100%</strong>}
+        {shares && (
+          <strong data-testid="gov-layers-total">{formatUnits(shares.total, 16)}% / 100%</strong>
+        )}
       </div>
       {(!shares || shares.total > 10n ** 18n) && <p role="alert">{t.invalidLayers}</p>}
     </section>

@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { formatUnits } from 'viem';
 import { banThreshold, type Member } from '../../../packages/protocol/chat';
-import { compactNumber } from '../../../packages/protocol/numbers';
+import { compactNumber, sharePercent } from '../../../packages/protocol/numbers';
 import type { FeatureProps } from '../feature';
 import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
@@ -117,8 +116,8 @@ export function Ballot({
         </div>
       </div>
       <small>
-        {t.requirements} · {t.support} &gt; {String(data.multiplier)} × {t.against} {t.threshold}{' '}
-        {formatUnits(data.ratio * 100n, String(data.precision).length - 1)}%
+        {t.requirements} · {t.support} &gt; {compactNumber(data.multiplier, 0)} × {t.against}{' '}
+        {t.threshold} {sharePercent(data.ratio, data.precision)}
       </small>
       {data.computed !== data.banned && <small>{t.recalc}</small>}
       {tx.status}

@@ -292,6 +292,9 @@ test('行动者 #2 首次质押 ETH 与单边社区币追加，逐笔核对 Hub 
       expect((await position(id))[0]).toBe(0n);
       await link(page, '增加流动性质押').click();
       await expect(ui(page, 'route')).toHaveValue('native');
+      await expect(page.locator('.stake-form')).toContainText(
+        '余额 ' + expectedNumber(await balance(id)) + ' TestLOVE20',
+      );
       await ui(page, 'token').fill('20');
       await expect(ui(page, 'parent')).toHaveValue('0.01');
       await ui(page, 'parent').fill('0.02');
@@ -301,19 +304,27 @@ test('行动者 #2 首次质押 ETH 与单边社区币追加，逐笔核对 Hub 
       await ui(page, 'period').fill('101');
       await expect(ui(page, 'confirm')).toHaveCount(0);
       await ui(page, 'period').fill('3');
-      await expect(ui(page, 'estimate')).toHaveText(fmt(q.forecast));
-      await expect(ui(page, 'extra')).toHaveText(fmt(q.forecast * 3n));
-      await expect(ui(page, 'minimum')).toHaveText(fmt((q.forecast * 9950n) / 10000n));
+      await expect(ui(page, 'estimate')).toHaveText(expectedNumber(q.forecast));
+      await expect(ui(page, 'extra')).toHaveText(expectedNumber(q.forecast * 3n));
+      await expect(ui(page, 'minimum')).toHaveText(expectedNumber((q.forecast * 9950n) / 10000n));
       await expect(ui(page, 'swap')).toHaveText(
-        fmt(q.swap) + ' TestWETH → ' + fmt(q.out) + ' TestLOVE20',
+        expectedNumber(q.swap) + ' TestWETH → ' + expectedNumber(q.out) + ' TestLOVE20',
       );
+      await expect(page.locator('.stake-pair > span')).toHaveText([
+        expectedNumber(q.usableToken) + ' TestLOVE20',
+        expectedNumber(q.usableParent) + ' TestWETH',
+      ]);
       await page.getByTestId('slippage-open').click();
       await width(page);
       await page.getByTestId('slippage-input').fill('100');
       await expect(page.getByTestId('slippage-apply')).toBeDisabled();
       await page.getByRole('button', { name: '1%', exact: true }).click();
       await page.getByTestId('slippage-apply').click();
-      await expect(ui(page, 'minimum')).toHaveText(fmt(expectedMinimum));
+      await expect(ui(page, 'minimum')).toHaveText(expectedNumber(expectedMinimum));
+      await ui(page, 'minimum').getByRole('button').click();
+      const full = page.getByRole('dialog', { name: '完整数值' });
+      await expect(full.getByText(fmt(expectedMinimum), { exact: true })).toBeVisible();
+      await full.getByRole('button', { name: '关闭' }).click();
       await rejected(
         id,
         'stakeLiquidityWithNative',
@@ -381,7 +392,7 @@ test('行动者 #2 首次质押 ETH 与单边社区币追加，逐笔核对 Hub 
         3n,
       );
       await expect(ui(page, 'minimum')).toHaveText(
-        fmt((quote.liquiditySharesAdded * 995n) / 1000n),
+        expectedNumber((quote.liquiditySharesAdded * 995n) / 1000n),
       );
       const result = await send(page, id, 'LiquidityStaked', hub);
       expect(result.tx.value).toBe(0n);
@@ -428,7 +439,8 @@ async function boost(page: Page, id: bigint, amount: bigint, phase: bigint) {
   const cap = ((base * (shares * period)) / govTotal) * multiplier;
   expect(await read('Stake', 'boostStakeCap', token, id)).toEqual([cap, used]);
   await link(page, '增加加速质押').click();
-  await expect(ui(page, 'cap')).toHaveText(fmt(cap));
+  await expect(ui(page, 'cap')).toHaveText(expectedNumber(cap));
+  await expect(ui(page, 'max')).toHaveText('最多可加 ' + expectedNumber(min(before, cap - used)));
   await page.getByText('查看上限计算', { exact: true }).click();
   await expect(page.locator('details')).toContainText(fmt(principal));
   await ui(page, 'max').click();
@@ -488,7 +500,7 @@ test('治理者 #5 上调承诺期、追加加速、申请解锁、按到期阶�
         [period - 1n, period],
       );
       await ui(page, 'period').fill(String(next));
-      await expect(ui(page, 'extra')).toHaveText(fmt(extra));
+      await expect(ui(page, 'extra')).toHaveText(expectedNumber(extra));
       const { args } = await send(page, id, 'PromisedWaitingPhasesIncreased');
       expect(args).toMatchObject({
         previous: period,
@@ -588,7 +600,7 @@ test('治理者 #5 上调承诺期、追加加速、申请解锁、按到期阶�
         oldParent = await balance(id, 'WETH9');
       await ui(page, 'token').fill('20');
       await expect(ui(page, 'parent')).toHaveValue(fmt(parentAmount));
-      await expect(ui(page, 'estimate')).toHaveText(fmt(added));
+      await expect(ui(page, 'estimate')).toHaveText(expectedNumber(added));
       await ui(page, 'period').fill('2');
       const result = await send(page, id, 'LiquidityStaked');
       expect(result.call.args).toEqual([token, tokenAmount, parentAmount, 2n, id, result.deadline]);
@@ -642,7 +654,7 @@ test('提供者 #3 核对融合限制并转给空仓成员 #2，合计份额与�
       await page.getByRole('button', { name: '重新选择' }).click();
       await page.getByPlaceholder('NFT 编号').fill(String(target));
       await page.getByTestId('chat-add').click();
-      await expect(ui(page, 'target-power')).toHaveText(fmt(shares * period));
+      await expect(ui(page, 'target-power')).toHaveText(expectedNumber(shares * period));
       await expect(page.locator('.stake-page .address-copy').last()).toHaveAttribute(
         'title',
         getAddress(role(target).address),
@@ -734,14 +746,14 @@ test('合伙人 #4 分步放弃加速与流动性，核对销毁、费用池、�
       await link(page, '放弃记录').click();
       await expect(ui(page, 'record').first()).toContainText('3 TestLOVE20');
       await page.getByRole('button', { name: '放弃流动性质押' }).click();
-      await expect(ui(page, 'record').first()).toContainText(fmt(lp) + ' LP');
+      await expect(ui(page, 'record').first()).toContainText(expectedNumber(lp) + ' LP');
       await link(page, '质押总览').click();
       await page.getByRole('button', { name: '社区', exact: true }).click();
       await checkCommunity(page);
       await link(page, '放弃记录').click();
       await expect(ui(page, 'record').first()).toContainText('#4');
       await page.getByRole('button', { name: '放弃流动性质押' }).click();
-      await expect(ui(page, 'record').first()).toContainText(fmt(lp) + ' LP');
+      await expect(ui(page, 'record').first()).toContainText(expectedNumber(lp) + ' LP');
       await width(page);
     });
   });
@@ -821,12 +833,12 @@ test('公共验证者 #6 在授权后取消签名，保留输入与最低份额�
       4n,
     );
     const minimum = (quote.liquiditySharesAdded * 9963n) / 10000n;
-    await expect(ui(page, 'minimum')).toHaveText(fmt(minimum));
+    await expect(ui(page, 'minimum')).toHaveText(expectedNumber(minimum));
     await ui(page, 'confirm').click();
     await expect(page.getByRole('alert')).toContainText('签名已取消');
     await expect(ui(page, 'token')).toHaveValue('10');
     await expect(ui(page, 'period')).toHaveValue('4');
-    await expect(ui(page, 'minimum')).toHaveText(fmt(minimum));
+    await expect(ui(page, 'minimum')).toHaveText(expectedNumber(minimum));
     await expect(page.getByText('TestLOVE20 · 授权交易已确认')).toBeVisible();
     expect(await allowance()).toBe(amount);
     expect(await client.getTransactionCount({ address: account })).toBe(count + 1);
@@ -945,8 +957,8 @@ test('治理者 #5 在新发子社区首次双币质押，父币为社区代币�
       await ui(page, 'parent').fill('40');
       await ui(page, 'period').fill('3');
       const shares = root(a * b) - 1000n;
-      await expect(ui(page, 'estimate')).toHaveText(fmt(shares));
-      await expect(ui(page, 'minimum')).toHaveText(fmt((shares * 995n) / 1000n));
+      await expect(ui(page, 'estimate')).toHaveText(expectedNumber(shares));
+      await expect(ui(page, 'minimum')).toHaveText(expectedNumber((shares * 995n) / 1000n));
       const result = await send(page, id, 'LiquidityStaked', hub, child);
       expect(result.tx.value).toBe(0n);
       expect(result.args).toMatchObject({

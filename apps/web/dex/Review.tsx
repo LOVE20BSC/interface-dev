@@ -4,6 +4,7 @@ import type { Order } from '../../../packages/protocol/dex';
 import type { WalletAsset } from '../assets/read';
 import { copy, type Lang } from '../copy';
 import type { FeatureProps } from '../feature';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Sheet } from '../ui/Shared';
 import { dex } from './copy';
 import { amountText, Fact, underlying } from './Shared';
@@ -20,11 +21,17 @@ function Quote({ review, lang, full = false }: { review: Review; lang: Lang; ful
   const t = dex[lang];
   const { data, order } = review;
   const { token, other, lp } = data;
+  const amount = (value: bigint, asset: WalletAsset) =>
+    full ? (
+      amountText(value, asset)
+    ) : (
+      <NumberValue value={value} decimals={asset.decimals} symbol={asset.symbol} lang={lang} />
+    );
   const amounts = (a: bigint, b: bigint) => (
     <>
-      {amountText(a, token)}
+      {amount(a, token)}
       <br />
-      {amountText(b, other)}
+      {amount(b, other)}
     </>
   );
   if (order.kind === 'swap')
@@ -39,11 +46,11 @@ function Quote({ review, lang, full = false }: { review: Review; lang: Lang; ful
         {!data.wrap &&
           (order.fixed === 'pay' ? (
             <Fact label={t.minOutput} id="limit">
-              {amountText(order.minOutput, other)}
+              {amount(order.minOutput, other)}
             </Fact>
           ) : (
             <Fact label={t.maxInput} id="limit">
-              {amountText(order.maxInput, token)}
+              {amount(order.maxInput, token)}
             </Fact>
           ))}
       </>
@@ -70,26 +77,26 @@ function Quote({ review, lang, full = false }: { review: Review; lang: Lang; ful
           <Fact label={t.autoSwap} id="auto-swap">
             {order.swap ? (
               <>
-                {amountText(order.swap.amount, fromToken ? token : paired)} →{' '}
-                {amountText(order.swap.output, fromToken ? paired : token)}
+                {amount(order.swap.amount, fromToken ? token : paired)} →{' '}
+                {amount(order.swap.output, fromToken ? paired : token)}
               </>
             ) : (
               t.noSwap
             )}
           </Fact>
           <Fact label={t.used} id="balanced">
-            {amountText(order.used, token)}
+            {amount(order.used, token)}
             <br />
-            {amountText(order.otherUsed, paired)}
+            {amount(order.otherUsed, paired)}
           </Fact>
         </>
       )}
       <Fact label={t.minted} id="minted">
-        {amountText(order.lp, lp)}
+        {amount(order.lp, lp)}
       </Fact>
       {order.smart ? (
         <Fact label={t.minLp} id="limit">
-          {amountText(order.minLp, lp)}
+          {amount(order.minLp, lp)}
         </Fact>
       ) : (
         <Fact label={t.minDeposit} id="limit">

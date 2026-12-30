@@ -216,11 +216,12 @@ test('另一执行器共用 GroupJoin · 从邀请进入、按该提案上限参
       return events;
     }
     const joining = await advance();
+    const minimum = unit + 1n;
     const creationData = encodeAbiParameters(
       parseAbiParameters(
         '(address,uint256,uint256,uint256,uint256,uint256,uint256,string[],string[])',
       ),
-      [[token, 0n, unit, unit / 2n, unit, unit / 2n, 1n, ['链接'], ['公开主页']]],
+      [[token, 0n, minimum, unit / 2n, unit, unit / 2n, 1n, ['链接'], ['公开主页']]],
     );
     const body = {
       executor,
@@ -271,12 +272,22 @@ test('另一执行器共用 GroupJoin · 从邀请进入、按该提案上限参
     await page.goto(link);
     await page.reload();
     await expect(page.getByText(/评分及激励规则由外部执行器决定/)).toBeVisible();
-    await expect(ui('position')).toContainText(formatUnits(limit, 18) + ' TestLOVE20');
-    await rejected('join', [token, id, memberId, memberId, unit, 0n, ['A']], 'GroupNotActive', [
+    await expect(ui('position')).toContainText('个人上限' + display(limit));
+    const floor = ui('position').locator('.act-fact').filter({ hasText: '单一来源最低参与量' });
+    await expect(floor).toContainText(display(minimum));
+    await floor.getByRole('button').click();
+    const full = page.getByRole('dialog', { name: '完整数值' });
+    await expect(full.locator('.full-number b')).toHaveText(formatUnits(minimum, 18));
+    await full.getByRole('button', { name: '关闭' }).click();
+    await rejected('join', [token, id, memberId, memberId, minimum, 0n, ['A']], 'GroupNotActive', [
       memberId,
     ]);
-    await ui('amount').fill('3');
     await ui('field-0').fill('https://example.org/reader');
+    await ui('amount').fill(expectedNumber(minimum));
+    await expect(ui('submit')).toBeDisabled();
+    await ui('amount').fill(formatUnits(minimum, 18));
+    await expect(ui('submit')).toBeEnabled();
+    await ui('amount').fill('3');
     const deposit = 3n * unit;
     const added = await submit('GroupActionJoined', { amount: deposit, groupId, providerId: 0n });
     await state(deposit, 0n, added.block);
@@ -368,7 +379,9 @@ test('行动 #2 · 自有资金加入、修改资料、追加、部分取回和�
       await expect(ui('submit')).toBeDisabled();
       await ui('amount').fill('6');
       await expect(ui('position')).toContainText('GroupJoin');
-      await expect(ui('position')).toContainText(formatUnits(maximum, 18) + ' TestLOVE20');
+      await expect(ui('position')).toContainText('个人上限' + display(maximum));
+      const available = wallet + initial < maximum ? wallet + initial : maximum;
+      await expect(ui('position')).toContainText('本次最多可用' + display(available));
       await checkWidth();
       const { block } = await submit('GroupActionJoined', {
         groupId,
@@ -707,7 +720,13 @@ test('历史公示 · 验证得分与提案分配、原地铸造、接收记录�
     expect(
       await client.readContract({ ...target, functionName: 'memberReward', args: accountKey }),
     ).toEqual([expectedReward, 0n, 1]);
-    await expect(ui('member-details')).toContainText('80 × 100 = 8000');
+    await expect(ui('history')).toContainText('激励线' + expectedNumber(threshold));
+    await expect(ui('history')).toContainText('行动总分' + expectedNumber(denominator));
+    await expect(ui('member-details')).toContainText('最终分' + expectedNumber(weighted));
+    const formula = ui('member-details').getByText('80 × 100 = 8000', { exact: true });
+    await expect(formula).toBeHidden();
+    await ui('member-details').getByText('得分计算').click();
+    await expect(formula).toBeVisible();
     await expect(ui('member-details')).toContainText('整理新成员提问和解答');
     await expect(ui('reward')).toContainText(display(expectedReward));
     await ui('member').fill('4');

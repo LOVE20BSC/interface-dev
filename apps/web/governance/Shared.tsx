@@ -3,15 +3,15 @@ import { ChevronDown } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { Hex } from 'viem';
 import { compactNumber } from '../../../packages/protocol/numbers';
-import { shareOf, votes } from '../../../packages/protocol/voting';
+import { shareOf } from '../../../packages/protocol/voting';
 import type { FeatureProps } from '../feature';
 import { readElection, type Row } from '../overview/read';
-import { NumberValue } from '../ui/NumberValue';
+import { NumberValue, PercentValue, VoteValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { scope, type Dashboard } from './read';
 import { confirmLogs, request, revertReason, type Operation } from './transactions';
-import { Parameters, percent } from './Parameters';
+import { Parameters } from './Parameters';
 
 export interface Context {
   ctx: FeatureProps;
@@ -116,19 +116,21 @@ export function Election({ ctx, row, round }: { ctx: FeatureProps; row: Row; rou
       {id > 0n && (
         <Fact label={status === 1 ? t.leading : t.elected}>
           {name} #{String(id)}
-          <small>{t.votes(compactNumber(amount))}</small>
+          <small>
+            <VoteValue value={amount} lang={ctx.lang} />
+          </small>
         </Fact>
       )}
       {!!row.myVotes && (
         <Fact label={t.choice}>
           {choices.map((c) => (
             <span className="ov-choice" key={String(c.id)}>
-              {c.name} #{String(c.id)} · {t.votes(compactNumber(c.votes))}
+              {c.name} #{String(c.id)} · <VoteValue value={c.votes} lang={ctx.lang} />
             </span>
           ))}
           {unassigned > 0n && (
             <span className="ov-choice">
-              {t.proposalOnly} · {t.votes(compactNumber(unassigned))}
+              {t.proposalOnly} · <VoteValue value={unassigned} lang={ctx.lang} />
             </span>
           )}
         </Fact>
@@ -233,8 +235,9 @@ export function SubmissionRule({ ctx, data }: { ctx: FeatureProps; data: Dashboa
         : '';
   return (
     <section className="gov-card">
-      <Fact label={t.minimum}>
-        {t.votes(votes(data.submitPower))} · {percent(data.submitRatio)}
+      <Fact label={t.minimum} id="gov-submit-line">
+        <VoteValue value={data.submitPower} lang={ctx.lang} /> ·{' '}
+        <PercentValue ratio={data.submitRatio} lang={ctx.lang} />
       </Fact>
       {!ctx.memberId ? (
         <button onClick={ctx.pick}>{t.choose}</button>

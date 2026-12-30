@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
-import { compactNumber } from '../../../packages/protocol/numbers';
+import { useState, type ReactNode } from 'react';
 import { election, totals } from '../../../packages/protocol/verify';
 import { previewLeader, shareOf, votes } from '../../../packages/protocol/voting';
 import { useSnapshot } from '../actions/shared';
-import { NumberValue } from '../ui/NumberValue';
+import type { Lang } from '../copy';
+import { NumberValue, VoteValue } from '../ui/NumberValue';
 import { Load, Sheet } from '../ui/Shared';
-import { copy, type Labels } from './copy';
+import { copy } from './copy';
 import { Registration } from './Registration';
 import {
   joinedRound,
@@ -40,11 +40,18 @@ function record(duties: Duties, member: bigint) {
   return { actions, due: due.length, done, members };
 }
 
-function condition(t: Labels, person: Candidate, roster: Roster) {
+function condition(lang: Lang, person: Candidate, roster: Roster) {
+  const t = copy[lang];
   if (!roster.leader.id) return t.noVotes;
   if (person.id === roster.leader.id) return roster.status === 1 ? t.leading : t.elected;
   const gap = roster.leader.votes - person.votes;
-  return gap ? t.toLead + ' ' + votes(gap) : t.tie;
+  return gap ? (
+    <>
+      {t.toLead} <NumberValue value={gap} lang={lang} />
+    </>
+  ) : (
+    t.tie
+  );
 }
 
 function Details({
@@ -56,6 +63,7 @@ function Details({
   duties,
 }: Props & { person: Candidate; round: bigint; duties?: Duties }) {
   const t = copy[ctx.lang];
+  const [showPower, setShowPower] = useState(false);
   const sources = useQuery({
     queryKey: [...scope(ctx), 'sources', String(id), String(round), String(person.id)],
     queryFn: () => voteSources(ctx, round, id, person.id),
@@ -78,10 +86,32 @@ function Details({
         <>
           <Fact label={t.power}>
             <NumberValue value={person.power} lang={ctx.lang} /> ·{' '}
-            {shareOf(person.power, data.govTotal)}
+            {data.govTotal > 0n ? (
+              <>
+                <button
+                  type="button"
+                  className="number-value"
+                  aria-expanded={showPower}
+                  onClick={() => setShowPower(!showPower)}
+                >
+                  {shareOf(person.power, data.govTotal)}
+                </button>
+                {showPower && (
+                  <small>
+                    {votes(person.power)} / {votes(data.govTotal)}
+                  </small>
+                )}
+              </>
+            ) : (
+              '—'
+            )}
           </Fact>
-          <Fact label={t.minimum}>{votes(data.submitPower)}</Fact>
-          <Fact label={t.reference}>{votes(data.reference)}</Fact>
+          <Fact label={t.minimum}>
+            <NumberValue value={data.submitPower} lang={ctx.lang} />
+          </Fact>
+          <Fact label={t.reference}>
+            <NumberValue value={data.reference} lang={ctx.lang} />
+          </Fact>
           <Fact label={t.deposit}>
             <NumberValue value={person.stake} lang={ctx.lang} symbol={ctx.symbol} />
           </Fact>
@@ -95,7 +125,7 @@ function Details({
         sources.data.length ? (
           sources.data.map((source) => (
             <Fact key={String(source.id)} label={'#' + source.id}>
-              {t.votes(compactNumber(source.amount))}
+              <VoteValue value={source.amount} lang={ctx.lang} />
             </Fact>
           ))
         ) : (
@@ -140,7 +170,7 @@ function Comparison({
   });
   const load = query.data;
   const history = ids.map((id) => record(duties, id));
-  function metric(label: string, value: (person: Candidate, index: number) => string) {
+  function metric(label: string, value: (person: Candidate, index: number) => ReactNode) {
     return (
       <tr>
         <th scope="row">{label}</th>
@@ -168,15 +198,19 @@ function Comparison({
           </tr>
         </thead>
         <tbody>
-          {metric(t.comparison, (person) => compactNumber(person.votes))}
-          {metric(t.condition, (person) => condition(t, person, roster))}
+          {metric(t.comparison, (person) => (
+            <NumberValue value={person.votes} lang={ctx.lang} />
+          ))}
+          {metric(t.condition, (person) => condition(ctx.lang, person, roster))}
           {metric(t.duties, (_, i) =>
             history[i].due ? history[i].done + ' / ' + history[i].due : t.noDuties,
           )}
           {metric(t.membersScored, (_, i) => String(history[i].members))}
           {load && metric(t.toVerify, (_, i) => String(load[i].remaining))}
           {load && metric(t.nextWins, (_, i) => String(load[i].wins))}
-          {metric(t.deposit + ' · ' + ctx.symbol, (person) => compactNumber(person.stake))}
+          {metric(t.deposit + ' · ' + ctx.symbol, (person) => (
+            <NumberValue value={person.stake} lang={ctx.lang} />
+          ))}
           {metric(t.statement, (person) => person.description || '—')}
         </tbody>
       </table>
@@ -203,9 +237,14 @@ function RosterView(
     <>
       {!current && (
         <Fact label={t.election[roster.status]}>
-          {roster.leader.id
-            ? '#' + roster.leader.id + ' · ' + t.votes(compactNumber(roster.leader.votes))
-            : '—'}
+          {roster.leader.id ? (
+            <>
+              #{String(roster.leader.id)} ·{' '}
+              <VoteValue value={roster.leader.votes} lang={ctx.lang} />
+            </>
+          ) : (
+            '—'
+          )}
         </Fact>
       )}
       {!roster.candidates.length && <p>{t.noCandidates}</p>}
@@ -260,8 +299,8 @@ function RosterView(
                     : t.round(c.failedRounds[0]) + ' ' + t.suspended}
             </p>
             <p>
-              {t.votes(compactNumber(c.votes))}
-              {(current || c.id === roster.leader.id) && ' · ' + condition(t, c, roster)}
+              <VoteValue value={c.votes} lang={ctx.lang} />
+              {(current || c.id === roster.leader.id) && <> · {condition(ctx.lang, c, roster)}</>}
             </p>
             {expanded && <Details {...props} person={c} duties={duties.data} />}
             {current && (
@@ -363,14 +402,18 @@ export function Candidates(props: Props) {
       {warn && <p role="alert">{t.missing}</p>}
       {roster && !!selected && !person?.accepts && <p role="alert">{t.unavailable}</p>}
       {projection && (
-        <Fact label={t.votesAfter}>
-          {votes(projection.after)}
+        <Fact label={t.votesAfter} id={'gov-projected-' + id}>
+          <NumberValue value={projection.after} lang={ctx.lang} />
           <small>
-            {projection.leads
-              ? t.leading
-              : projection.difference
-                ? t.behind + ' ' + votes(projection.difference)
-                : t.tie}
+            {projection.leads ? (
+              t.leading
+            ) : projection.difference ? (
+              <>
+                {t.behind} <NumberValue value={projection.difference} lang={ctx.lang} />
+              </>
+            ) : (
+              t.tie
+            )}
           </small>
         </Fact>
       )}

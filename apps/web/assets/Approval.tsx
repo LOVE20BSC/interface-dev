@@ -134,7 +134,7 @@ function Approvals({ ctx, assets }: { ctx: FeatureProps; assets: WalletAsset[] }
                     {entry.value === maxUint256 ? (
                       t.indefinite
                     ) : (
-                      <Amount exact asset={asset} value={entry.value} />
+                      <Amount lang={lang} asset={asset} value={entry.value} />
                     )}
                   </span>
                   <button

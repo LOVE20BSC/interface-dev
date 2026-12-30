@@ -58,10 +58,10 @@ function ChoiceSummary({
   return (
     <div>
       <Fact label={t.available}>
-        <Amount value={limit} asset={asset} exact />
+        <Amount value={limit} asset={asset} lang={ctx.lang} />
       </Fact>
       <Fact label={t.minimum}>
-        <Amount value={choice.minimum} asset={asset} exact />
+        <Amount value={choice.minimum} asset={asset} lang={ctx.lang} />
       </Fact>
       {reason && <small>{t[reason]}</small>}
     </div>

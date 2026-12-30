@@ -1,8 +1,7 @@
 import { ChevronRight, Clock3, Plus } from 'lucide-react';
 import { shareOf } from '../../../packages/protocol/voting';
-import { NumberValue } from '../ui/NumberValue';
 import { copy } from './copy';
-import { Fact, Pair, type Context } from './Shared';
+import { Fact, Pair, stakeNumbers, type Context } from './Shared';
 
 export function Overview({ ctx, data, community = false }: { community?: boolean } & Context) {
   const t = copy[ctx.lang];
@@ -18,9 +17,7 @@ export function Overview({ ctx, data, community = false }: { community?: boolean
   const staked = active && !!member?.shares;
   const gov = community ? data.totalGov : data.gov;
   const boost = community ? data.totalPower : data.power;
-  const display = (value: bigint, decimals = 18) => (
-    <NumberValue value={value} decimals={decimals} lang={ctx.lang} />
-  );
+  const display = stakeNumbers(ctx.lang);
   return (
     <>
       <section className="card stake-section">

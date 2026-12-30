@@ -135,7 +135,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
       }
       return route.continue();
     });
-    const [round, stake, amount, supply, limit, divisor] = await Promise.all([
+    const [round, stake, minimum, supply, limit, divisor] = await Promise.all([
       read('GroupJoin', 'currentJoinRound'),
       read('GroupManager', 'requiredGroupActivationStakeAmount', key),
       read('GroupJoin', 'minJoinAmount', key),
@@ -144,6 +144,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
       read('MemberNFT', 'BASE_DIVISOR'),
     ]);
     const scope = [token, round, id];
+    const amount = minimum + 1n;
     const path = '/#/actions?id=2&tab=history&round=' + round;
     const expectedAmount = 80n * unit + BigInt(members.length) * amount;
     await test.step('同轮逐笔铸造成员、激活并参与，原群停用后余额保留', async () => {
@@ -224,7 +225,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
       await expect(ui('action-member-details')).toContainText(label(last));
       await ui('history-group-input').fill(String(group));
       await expect(rows).toHaveCount(1);
-      await rows.getByRole('button').click();
+      await rows.getByRole('button', { name: label(group) + ' #' + group }).click();
       const roster = rows.locator('[data-testid^="history-member-"]');
       await page.getByRole('button', { name: '加载更多' }).scrollIntoViewIfNeeded();
       await expect(roster).toHaveCount(10);
@@ -313,15 +314,33 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
       await expect(rows).toContainText(label(7n));
       await ui('history-group-input').fill(String(group));
       await expect(rows).toContainText('3 / 10');
-      await expect(rows).toContainText('加权得分' + formatEther(70n * amount));
+      const weighted = rows.locator('.act-fact').filter({ hasText: '加权得分' });
+      await expect(weighted).toHaveText('加权得分' + expectedNumber(70n * amount));
+      await weighted.getByRole('button').click();
+      const full = page.getByRole('dialog', { name: '完整数值' });
+      await expect(full.locator('.full-number b')).toHaveText(formatEther(70n * amount));
+      await full.getByRole('button', { name: '关闭' }).click();
       await ui('action-member').fill(String(group));
-      await expect(ui('action-member-details')).toContainText('× 0 = 0');
+      const details = ui('action-member-details');
+      await expect(details).toContainText('最终分0');
+      await details.getByText('得分计算').click();
+      await expect(details.getByText(formatEther(amount) + ' × 0 = 0')).toBeVisible();
+      await ui('action-member').fill(String(group + 1n));
+      await expect(details).toContainText(label(group + 1n));
+      await expect(details.locator('.act-fact').filter({ hasText: '最终分' })).toHaveText(
+        '最终分' + expectedNumber(amount * 60n),
+      );
+      await details.getByText('得分计算').click();
+      await expect(
+        details.getByText(formatEther(amount) + ' × 60 = ' + formatEther(amount * 60n)),
+      ).toBeVisible();
       await page.getByText('候选与得票', { exact: true }).click();
       await expect(ui('action-history')).toContainText('Testdev-verifier #6');
       await page.getByText(/^投票人 ·/).click();
       await expect(ui('action-history')).toContainText('Testdev-member-4 #5');
       await page.getByRole('link', { name: '公共验证' }).click();
       await expect(ui('verify-groups')).toContainText('1 / 129');
+      await expect(ui('verify-total')).toHaveText(expectedNumber(total));
       await ui('verify-round').selectOption(String(round - 2n));
       await expect(ui('verify-status')).toHaveText('验证完成');
     });
@@ -342,7 +361,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
           .attach(skin + '.png', { body: await page.screenshot(), contentType: 'image/png' });
       }
       await ui('action-round').fill(String(round - 2n));
-      await expect(ui('history-group-1')).toContainText('加权得分8000');
+      await expect(ui('history-group-1')).toContainText('加权得分8,000');
       expect(calls).toContain('providerScoreAtLayer');
     });
     await test.step('LP 参与者分页，单独查看末位的时间扣减', async () => {

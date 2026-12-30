@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { parseAmount, positiveId } from '../../../packages/protocol/action';
+import { compactNumber } from '../../../packages/protocol/numbers';
 import { shareOf } from '../../../packages/protocol/voting';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { boostFactors, scope } from './read';
-import { Confirm, Fact, Pair, Period, fmt, type FormProps } from './Shared';
+import { Confirm, Fact, Pair, Period, fmt, stakeNumbers, type FormProps } from './Shared';
 
 function Boost({ ctx, data, member, action }: FormProps) {
   const [amount, setAmount] = useState('');
@@ -16,6 +17,7 @@ function Boost({ ctx, data, member, action }: FormProps) {
     enabled: expanded,
   });
   const t = copy[ctx.lang];
+  const display = stakeNumbers(ctx.lang);
   const { cap, used, balance, maximum, decimals } = data;
   const value = parseAmount(amount, decimals);
   const valid = !!value && value <= maximum;
@@ -26,12 +28,10 @@ function Boost({ ctx, data, member, action }: FormProps) {
         {String(member.period)} {t.phases}
       </Fact>
       <Fact label={t.cap} id="cap">
-        {fmt(cap, decimals)}
+        {display(cap, decimals)}
       </Fact>
-      <Fact label={t.used}>{fmt(used, decimals)}</Fact>
-      <Fact label={t.balance}>
-        {fmt(balance, decimals)} {ctx.symbol}
-      </Fact>
+      <Fact label={t.used}>{display(used, decimals)}</Fact>
+      <Fact label={t.balance}>{display(balance, decimals, ctx.symbol)}</Fact>
       <details onToggle={(e) => setExpanded(e.currentTarget.open)}>
         <summary>{t.factors}</summary>
         {expanded &&
@@ -71,12 +71,12 @@ function Boost({ ctx, data, member, action }: FormProps) {
         data-testid="stake-max"
         onClick={() => setAmount(fmt(maximum, decimals))}
       >
-        {t.maximum} {fmt(maximum, decimals)}
+        {t.maximum} {compactNumber(maximum, decimals)}
       </button>
       {amount && !valid && <p className="stake-error">{value ? t.overCap : t.invalid}</p>}
       {valid && (
         <Fact label={t.power}>
-          {fmt(data.power, decimals)} → {fmt(data.power + value, decimals)}
+          {display(data.power, decimals)} → {display(data.power + value, decimals)}
         </Fact>
       )}
       <p>{t.deadline}</p>
@@ -91,6 +91,7 @@ function Boost({ ctx, data, member, action }: FormProps) {
 
 function Extend({ ctx, data, member, action }: FormProps) {
   const t = copy[ctx.lang];
+  const display = stakeNumbers(ctx.lang);
   const min = member.period + 1n;
   const [next, setNext] = useState(String(min));
   const period = positiveId(next);
@@ -98,7 +99,7 @@ function Extend({ ctx, data, member, action }: FormProps) {
   const extra = valid ? member.shares * (period - member.period) : 0n;
   return (
     <section className="card stake-section">
-      <Fact label={t.liquidityShares}>{fmt(member.shares)}</Fact>
+      <Fact label={t.liquidityShares}>{display(member.shares)}</Fact>
       <Fact label={t.oldPeriod}>
         {String(member.period)} {t.phases}
       </Fact>
@@ -106,13 +107,13 @@ function Extend({ ctx, data, member, action }: FormProps) {
       {valid && (
         <>
           <Fact label={t.newGov} id="extra">
-            {fmt(extra)}
+            {display(extra)}
           </Fact>
           <Fact label={t.currentGov}>
-            {fmt(data.gov)} → {fmt(data.gov + extra)}
+            {display(data.gov)} → {display(data.gov + extra)}
           </Fact>
           <Fact label={t.totalGov}>
-            {fmt(data.totalGov)} → {fmt(data.totalGov + extra)}
+            {display(data.totalGov)} → {display(data.totalGov + extra)}
           </Fact>
         </>
       )}

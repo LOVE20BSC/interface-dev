@@ -12,6 +12,7 @@ import { decimal, money, percent } from '../partner/format';
 import { reader } from '../partner/read';
 import Proof from '../partner/Proof';
 import '../partner/partner.css';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { rewardsCopy } from './copy';
 import type { GovEntry, Reward, ServiceEntry } from './read';
@@ -363,7 +364,7 @@ function Sources({ ctx, row, role, busy, submit }: ServiceProps & { role: Source
                     {item.groupName} #{String(item.groupId)} · {item.title} #{String(item.actionId)}
                   </label>
                   <Line label={item.minted ? t.settled : t.pending}>
-                    {money(item.amount, currency)}
+                    <NumberValue {...currency} value={item.amount} lang={ctx.lang} />
                   </Line>
                   <SourceDetails ctx={ctx} row={row} role={role} source={item} />
                   {!item.minted && (

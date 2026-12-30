@@ -248,7 +248,6 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
   }
   if (!data)
     return <Load lang={lang} retry={status.isError ? () => void status.refetch() : undefined} />;
-  const amount = (n: bigint) => exactNumber(n, data.decimals);
   if (created && !child)
     return (
       <div className="community-flow card">
@@ -305,7 +304,12 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
         <div>
           <span>{t.threshold}</span>
           <b>
-            {amount(data.threshold)} {symbol}
+            <NumberValue
+              value={data.threshold}
+              decimals={data.decimals}
+              symbol={symbol}
+              lang={lang}
+            />
           </b>
         </div>
       </section>
@@ -341,7 +345,12 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
                 </label>
                 {fullName && (
                   <p role="status">
-                    {fullName} · {registered.data && !free ? t.taken : amount(data.initial)}
+                    {fullName} ·{' '}
+                    {registered.data && !free ? (
+                      t.taken
+                    ) : (
+                      <NumberValue value={data.initial} decimals={data.decimals} lang={lang} />
+                    )}
                   </p>
                 )}
                 <label>
@@ -435,7 +444,7 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
                   </b>
                 </div>
                 <div>
-                  {t.first} · {amount(data.initial)} {fullName}
+                  {t.first} · {exactNumber(data.initial, data.decimals)} {fullName}
                 </div>
                 {target && (
                   <div>

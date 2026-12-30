@@ -389,7 +389,7 @@ test('公共验证 · 逐人草稿、成员定位、零分、续评、输入纠�
       const block = await scored(page, 1n, 1n, [0n, 100n], total, true);
       expect(await check([95n, 0n, 100n], block)).toBe(total);
       await expect(ui('member-3')).toContainText('原始分 0');
-      await expect(ui('member-2')).toContainText('加权得分 10000');
+      await expect(ui('member-2')).toContainText('加权得分 10,000');
       await expect(ui('submit')).toHaveCount(0);
       await rejected(
         verifyCall,
@@ -399,7 +399,7 @@ test('公共验证 · 逐人草稿、成员定位、零分、续评、输入纠�
       );
       await page.getByRole('link', { name: '返回链群列表' }).click();
       await expect(ui('members')).toHaveText('3 / 3');
-      await expect(ui('total')).toHaveText(formatEther(total));
+      await expect(ui('total')).toHaveText(expectedNumber(total));
       await expect(ui('status')).toHaveText('验证完成');
       await page.getByTestId('nav-mine').click();
       await expect(ui('task-2')).toBeVisible();
@@ -498,7 +498,7 @@ test('公共验证 · 同一验证者跨轮入块的旧评分回滚，按新名�
         startIndex: 0n,
       });
       await progression(2n, next, [2n], [80n * unit], scores, block);
-      await expect(ui('member-2')).toContainText('加权得分 6640');
+      await expect(ui('member-2')).toContainText('加权得分 6,640');
     });
   });
 });
@@ -514,12 +514,12 @@ test('往期公示 · 核对当轮字段、只读评分、五种主题与验证�
       await ui('round').selectOption(String(old));
       await expect(page).toHaveURL(new RegExp('verify[?]id=2&round=' + old + '$'));
       await expect(ui('status')).toHaveText('验证完成');
-      await expect(ui('total')).toHaveText('8000');
+      await expect(ui('total')).toHaveText(expectedNumber(total));
       await expect(page.getByTestId('overview-remaining')).toHaveCount(0);
       await page.getByRole('button', { name: '已验完', exact: true }).click();
       await ui('group-1').click();
       await expect(ui('member-2')).toContainText('整理新成员提问和解答');
-      await expect(ui('member-2')).toContainText('加权得分 8000');
+      await expect(ui('member-2')).toContainText('加权得分 8,000');
       await expect(ui('score-2')).toHaveCount(0);
       await expect(ui('submit')).toHaveCount(0);
       await width(page);
@@ -595,10 +595,10 @@ test('往期公示 · 核对当轮字段、只读评分、五种主题与验证�
         await expect(ui('action-2')).toContainText('Verification complete');
         await width(page);
         await ui('action-2').click();
-        await expect(ui('total')).toHaveText('8000');
+        await expect(ui('total')).toHaveText('8,000');
         await width(page);
         await ui('group-1').click();
-        await expect(ui('member-2')).toContainText('Weighted score 8000');
+        await expect(ui('member-2')).toContainText('Weighted score 8,000');
         if (skin === 'jade') await screen(page, 'english');
         await width(page);
       }
@@ -716,8 +716,8 @@ test('验证质押 · 本人汇总、候选人链接、退出保票及三次失�
       await ui('stake').click();
       await page.getByRole('button', { name: '管理参选', exact: true }).last().click();
       const registration = page.getByTestId('gov-registration-2');
-      await expect(registration).toContainText('可退回' + formatEther(refund));
-      await expect(registration).toContainText('将销毁' + formatEther(burn));
+      await expect(registration).toContainText('可退回' + expectedNumber(refund));
+      await expect(registration).toContainText('将销毁' + expectedNumber(burn));
       await screen(page, 'settlement');
       await page.getByTestId('gov-withdraw-2').click();
       await expect(page.getByTestId('gov-registration-success')).toContainText('结清质押');
@@ -784,12 +784,13 @@ test('多群验证 · 实际激活七个新群、连续加载、按名称定位�
       read<bigint>('GroupJoin', 'minJoinAmount', key),
       read<bigint>('GroupManager', 'requiredGroupActivationStakeAmount', key),
     ]);
+    const amount = minimum + 123_456_789_012_345_678n;
     const groups: bigint[] = [];
     const members: bigint[] = [];
     const name = (n: number) => 'Verify-roster-member-' + n;
     await test.step('通过常规合约调用构建 8 群 14 人，冻结后比对群顺序和第 7 人位置', async () => {
       await prepare('LOVE20Token', 'approve', [addr('GroupManager'), stake * 7n], 'Approval');
-      await prepare('LOVE20Token', 'approve', [addr('GroupJoin'), minimum * 13n], 'Approval');
+      await prepare('LOVE20Token', 'approve', [addr('GroupJoin'), amount * 13n], 'Approval');
       for (let i = 0; i < 13; i++) {
         const cost = await read<bigint>('MemberNFT', 'calculateMintCost', [name(i)]);
         await prepare('LOVE20Token', 'approve', [addr('MemberNFT'), cost], 'Approval');
@@ -816,7 +817,7 @@ test('多群验证 · 实际激活七个新群、连续加载、按名称定位�
         const joined = await prepare(
           'GroupJoin',
           'join',
-          [...key, target, member, minimum, 0n, [info]],
+          [...key, target, member, amount, 0n, [info]],
           'GroupActionJoined',
         );
         expect(joined).toMatchObject({
@@ -824,7 +825,7 @@ test('多群验证 · 实际激活七个新群、连续加载、按名称定位�
           actionId: id,
           groupId: target,
           memberId: member,
-          amount: minimum,
+          amount,
           verificationValues: [info],
         });
         if (i >= 6) members.push(member);
@@ -853,6 +854,9 @@ test('多群验证 · 实际激活七个新群、连续加载、按名称定位�
       await ui('group-' + groups[6]).click();
       await expect(ui('group-progress')).toHaveText('0 / 7');
       await expect(page.locator('.verify-member')).toHaveCount(6);
+      await expect(ui('member-' + members[0])).toContainText(
+        '参与量 · ' + expectedNumber(amount) + ' TestLOVE20',
+      );
       await page.mouse.wheel(0, 2000);
       await expect(ui('member-' + members[6]).getByRole('link')).toHaveAttribute(
         'href',
@@ -874,7 +878,7 @@ test('多群验证 · 实际激活七个新群、连续加载、按名称定位�
       await expect(ui('score-' + members[0])).toHaveValue('100');
       await ui('paste').click();
       const scores = [100n, 90n, 80n, 70n, 60n, 50n, 0n];
-      const total = minimum * (100n + 90n + 80n + 70n + 60n + 50n + 0n);
+      const total = amount * (100n + 90n + 80n + 70n + 60n + 50n + 0n);
       await ui('input').fill(members.map((member, i) => member + ' ' + scores[i]).join('\n'));
       await expect(ui('submit')).toContainText('7 人');
       await ui('submit').click();
@@ -896,17 +900,25 @@ test('多群验证 · 实际激活七个新群、连续加载、按名称定位�
       });
       for (const [index, member] of members.entries()) {
         expect(await read(executor, 'finalScore', [...action, member], block)).toEqual([
-          scores[index] * minimum,
+          scores[index] * amount,
           true,
         ]);
       }
       expect(await read(executor, 'totalActionFinalScore', action, block)).toBe(total);
       expect(await read(executor, 'isRoundVerified', action, block)).toBe(false);
+      const weighted = ui('member-' + members[0])
+        .locator('.verify-result')
+        .getByRole('button');
+      await expect(weighted).toHaveText(expectedNumber(amount * scores[0]));
+      await weighted.click();
+      const full = page.getByRole('dialog', { name: '完整数值' });
+      await expect(full.locator('.full-number b')).toHaveText(formatEther(amount * scores[0]));
+      await full.getByRole('button', { name: '关闭' }).click();
       await rejected(verifyCall, args, 'GroupVerificationAlreadyComplete', [groups[6], next]);
       await page.getByRole('link', { name: '返回链群列表' }).click();
       await expect(ui('groups')).toHaveText('1 / 8');
       await expect(ui('members')).toHaveText('7 / 14');
-      await expect(ui('total')).toHaveText(formatEther(total));
+      await expect(ui('total')).toHaveText(expectedNumber(total));
       await expect(ui('group-' + groups[6])).toHaveCount(0);
       await page.getByRole('button', { name: '已验完', exact: true }).click();
       await expect(ui('group-' + groups[6])).toContainText('7 / 7');

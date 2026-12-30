@@ -6,7 +6,7 @@ import { More } from '../chat/Alerts';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { readPosition, records, scope } from './read';
-import { Confirm, Fact, fmt, type FormProps, type Context } from './Shared';
+import { Confirm, Fact, stakeNumbers, type FormProps, type Context } from './Shared';
 
 export function Merge({ ctx, data, member, action }: FormProps) {
   const [id, setId] = useState<bigint>();
@@ -18,6 +18,7 @@ export function Merge({ ctx, data, member, action }: FormProps) {
   const target = query.data;
   const after = target && mergedPosition(member, target);
   const t = copy[ctx.lang];
+  const display = stakeNumbers(ctx.lang);
   const earliest = data.major + member.period + 1n;
   const reason =
     data.voted || data.submitted
@@ -36,14 +37,14 @@ export function Merge({ ctx, data, member, action }: FormProps) {
           {t.sender} · {member.name} #{String(ctx.memberId)}
         </h3>
         <AddressCopy lang={ctx.lang} value={member.holder} />
-        <Fact label={t.liquidityShares}>{fmt(member.shares)}</Fact>
-        <Fact label={t.boostShares}>{fmt(member.boost, data.decimals)}</Fact>
+        <Fact label={t.liquidityShares}>{display(member.shares)}</Fact>
+        <Fact label={t.boostShares}>{display(member.boost, data.decimals)}</Fact>
         <Fact label={t.period}>
           {String(member.period)} {t.phases} · {t.unlocked}
         </Fact>
         <Fact label={t.major}>{String(data.major)}</Fact>
         <Fact label={t.mergeRound}>{String(earliest)}</Fact>
-        <Fact label={t.voted}>{fmt(data.voted)}</Fact>
+        <Fact label={t.voted}>{display(data.voted)}</Fact>
         <Fact label={t.submitted}>{data.submitted ? '#' + data.submitted : t.none}</Fact>
       </section>
       <section className="card stake-section">
@@ -83,13 +84,13 @@ export function Merge({ ctx, data, member, action }: FormProps) {
                   {String(after.period)} {t.phases}
                 </Fact>
                 <Fact label={t.liquidityShares}>
-                  {fmt(target.shares)} → {fmt(after.shares)}
+                  {display(target.shares)} → {display(after.shares)}
                 </Fact>
                 <Fact label={t.boostShares}>
-                  {fmt(target.boost, data.decimals)} → {fmt(after.boost, data.decimals)}
+                  {display(target.boost, data.decimals)} → {display(after.boost, data.decimals)}
                 </Fact>
                 <Fact label={t.governance} id="target-power">
-                  {fmt(after.power)}
+                  {display(after.power)}
                 </Fact>
                 <p>{t.mergeAll}</p>
               </>
@@ -113,6 +114,7 @@ export function Merge({ ctx, data, member, action }: FormProps) {
 
 export function History({ ctx, data, community }: Context & { community: boolean }) {
   const t = copy[ctx.lang];
+  const display = stakeNumbers(ctx.lang);
   const [boost, setBoost] = useState(true);
   // Keep every page on the same block so adding a new row cannot shift reverse offsets.
   const [snapshot] = useState(ctx);
@@ -160,13 +162,15 @@ export function History({ ctx, data, community }: Context & { community: boolean
             </Fact>
             {row.boostSharesBurned !== undefined && (
               <Fact label={t.burned}>
-                {fmt(row.boostSharesBurned, data.decimals)} {ctx.symbol}
+                {display(row.boostSharesBurned, data.decimals, ctx.symbol)}
               </Fact>
             )}
             {row.liquidityShares !== undefined && (
-              <Fact label={t.liquidityShares}>{fmt(row.liquidityShares)}</Fact>
+              <Fact label={t.liquidityShares}>{display(row.liquidityShares)}</Fact>
             )}
-            {row.lpToFeeLp !== undefined && <Fact label={t.addedFee}>{fmt(row.lpToFeeLp)} LP</Fact>}
+            {row.lpToFeeLp !== undefined && (
+              <Fact label={t.addedFee}>{display(row.lpToFeeLp, 18, 'LP')}</Fact>
+            )}
           </article>
         ))
       )}

@@ -453,13 +453,11 @@ export default function Participation({ ctx, action }: Props) {
                 )}
                 {!lp && (
                   <>
-                    <Fact label={t.minimum}>{exactAmount(action.minimum)}</Fact>
-                    <Fact label={t.maximum}>{exactAmount(action.maximum)}</Fact>
+                    <Fact label={t.minimum}>{money(action.minimum)}</Fact>
+                    <Fact label={t.maximum}>{money(action.maximum)}</Fact>
                   </>
                 )}
-                <Fact label={t.available}>
-                  {loadingSource ? '—' : exactAmount(warning ? 0n : limit)}
-                </Fact>
+                <Fact label={t.available}>{loadingSource ? '—' : money(warning ? 0n : limit)}</Fact>
               </div>
             </>
           )}

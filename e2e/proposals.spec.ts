@@ -161,7 +161,13 @@ async function create(
   expect(await read('Submit', 'currentRound')).toBe(round);
   expect(await read('Submit', 'proposalIdBySubmitterId', token, round, 5n)).toBe(0n);
   const rule = page.locator('.gov-card').first();
-  await expect(rule).toContainText(formatEther(threshold));
+  await expect(rule).toContainText(expectedNumber(threshold) + ' 票');
+  if (expectedNumber(threshold).replaceAll(',', '') !== formatEther(threshold)) {
+    await rule.getByTestId('gov-submit-line').getByRole('button').first().click();
+    const exact = page.getByRole('dialog', { name: '完整数值' });
+    await expect(exact.locator('b')).toHaveText(formatEther(threshold));
+    await exact.getByRole('button', { name: '关闭' }).click();
+  }
   await expect(rule.locator('.ov-info').filter({ hasText: '治理权' }).locator('strong')).toHaveText(
     expectedNumber(power),
   );

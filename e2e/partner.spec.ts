@@ -205,18 +205,19 @@ test('合伙人核对并铸造两项历史分账，群主更新当前轮分成',
         ),
       ).toEqual([4n]);
       expect(await shares(current)).toEqual(before);
-      await ui('percent-0').fill('12.5');
+      await ui('percent-0').fill('12.56789');
       await ui('review').click();
-      await expect(ui('confirmation')).toContainText('12.5%');
-      await expect(ui('confirmation')).toContainText('22.5%');
+      await expect(ui('confirmation')).toContainText('12.56789%');
+      await expect(ui('confirmation')).toContainText('22.56789%');
       const start = await client.getBlockNumber();
       await ui('confirm').click();
       await expect(ui('success')).toContainText('分账已更新', { timeout: 15_000 });
       await ui('close').click();
-      await expect(action).toContainText('12.5%');
+      await expect(action).toContainText('12.56%');
+      await expect(action).toContainText('22.56%');
       expect(await shares(current)).toEqual([
         [4n, 3n],
-        [parseUnits('0.125', 18), parseUnits('0.1', 18)],
+        [parseUnits('0.1256789', 18), parseUnits('0.1', 18)],
       ]);
       const changed = await client.getContractEvents({
         ...service,

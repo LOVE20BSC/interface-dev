@@ -9,6 +9,7 @@ import {
 } from 'viem';
 import { endpoint } from './endpoint';
 import { recordedFetch, expect, test } from './evidence';
+import { expectedNumber } from './numbers';
 import manifest from '../networks/dev/manifest.json' with { type: 'json' };
 import roles from '../networks/dev/scenarios.json' with { type: 'json' };
 import snapshot from '../networks/dev/airdrop.json' with { type: 'json' };
@@ -85,10 +86,10 @@ test('创世空投 · 按未用份额复算，签名后核对余额、事件与�
     await page.goto('/#/airdrop');
     await ui('identity-switch').click();
     await ui('identity-verifier').click();
-    await expect(ui('airdrop-quote')).toHaveText(num(expected) + ' TestLOVE20');
+    await expect(ui('airdrop-quote')).toHaveText(expectedNumber(expected) + ' TestLOVE20');
     const start = await client.getBlockNumber();
     await ui('airdrop-send').click();
-    await expect(ui('airdrop-received')).toHaveText(num(expected) + ' TestLOVE20');
+    await expect(ui('airdrop-received')).toHaveText(expectedNumber(expected) + ' TestLOVE20');
     const after = await info();
     expect(after.totalClaimedAmount - before.totalClaimedAmount).toBe(expected);
     expect(before.remainingAmount - after.remainingAmount).toBe(expected);
@@ -177,6 +178,16 @@ test('按实际治理激励累计发射次数，发射快照子币并登记地�
     await ui('identity-switch').click();
     await ui('identity-governor').click();
     await expect(ui('launch-count')).toHaveText('1');
+    const [max, supply, ratio] = await Promise.all([
+      read('LOVE20Token', 'MAX_SUPPLY'),
+      read('LOVE20Token', 'totalSupply'),
+      read('Launch', 'LAUNCH_COUNT_THRESHOLD_RATIO'),
+    ]);
+    const scale = 10n ** 18n;
+    const nextThreshold = ((max - supply) * ratio + scale - 1n) / scale;
+    await expect(page.getByText('当前每次门槛').locator('..').locator('b')).toHaveText(
+      expectedNumber(nextThreshold) + ' TestLOVE20',
+    );
     await ui('launch-symbol').fill('1ABCDE');
     await expect(ui('launch-review')).toBeDisabled();
     expect(

@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { formatUnits, type Hex } from 'viem';
+import type { Hex } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
 import { canSubmit, election, parseScores, validScore } from '../../../packages/protocol/verify';
 import { groupMember } from '../actions/historyRead';
 import { Amount, Fields, useSnapshot } from '../actions/shared';
 import { More } from '../chat/Alerts';
 import type { FeatureProps } from '../feature';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { draftKey, loadDraft, saveDraft, type Draft } from './draft';
@@ -63,7 +64,7 @@ function MemberRow({
       </div>
       <Fields data={fields} />
       <small className="verify-muted">
-        {t.amount} · <Amount value={amount} asset={data.asset} exact />
+        {t.amount} · <Amount value={amount} asset={data.asset} lang={ctx.lang} />
       </small>
       {verified ? (
         <div className="verify-result">
@@ -71,7 +72,10 @@ function MemberRow({
             {t.score} <b>{String(score)}</b>
           </span>
           <span>
-            {t.weighted} <b>{formatUnits(weighted, data.asset.decimals)}</b>
+            {t.weighted}{' '}
+            <b>
+              <NumberValue value={weighted} decimals={data.asset.decimals} lang={ctx.lang} />
+            </b>
           </span>
         </div>
       ) : editor ? (

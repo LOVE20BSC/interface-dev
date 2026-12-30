@@ -2,17 +2,19 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { parseAmount, positiveId } from '../../../packages/protocol/action';
 import { minimumShares, optionalAmount } from '../../../packages/protocol/stake';
+import type { Lang } from '../copy';
+import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { quote, scope, type Deposit, type Route } from './read';
-import { Confirm, Fact, Pair, Period, fmt, type FormProps } from './Shared';
+import { Confirm, Fact, Pair, Period, fmt, stakeNumbers, type FormProps } from './Shared';
 import { Slippage } from './Slippage';
 
 function Amount({
   symbol,
   decimals,
   balance,
-  label,
+  lang,
   value,
   set,
   id,
@@ -20,7 +22,7 @@ function Amount({
   symbol: string;
   decimals: number;
   balance: bigint;
-  label: string;
+  lang: Lang;
   value: string;
   set: (value: string) => void;
   id: string;
@@ -38,7 +40,8 @@ function Amount({
         />
       </label>
       <small>
-        {label} {fmt(balance, decimals)} {symbol}
+        {copy[lang].balance}{' '}
+        <NumberValue value={balance} decimals={decimals} symbol={symbol} lang={lang} />
       </small>
       <div className="stake-percent">
         {[25, 50, 75, 100].map((n) => (
@@ -76,8 +79,9 @@ function Preview({
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
   if (!preview.shares) return <p className="stake-error">{t.tooSmall}</p>;
   const swap = 'swap' in preview ? preview.swap : undefined;
-  const token = (n: bigint) => fmt(n, data.decimals) + ' ' + ctx.symbol;
-  const parent = (n: bigint) => fmt(n, data.parentDecimals) + ' ' + data.parentSymbol;
+  const display = stakeNumbers(ctx.lang);
+  const token = (n: bigint) => display(n, data.decimals, ctx.symbol);
+  const parent = (n: bigint) => display(n, data.parentDecimals, data.parentSymbol);
   const direct = route === 'direct';
   const minimum = direct ? 0n : minimumShares(preview.shares, bps);
   return (
@@ -95,16 +99,22 @@ function Preview({
         </Fact>
       )}
       <h3>{t.usable}</h3>
-      <Pair ctx={ctx} data={data} amount={preview.amount} parentAmount={preview.parentAmount} />
+      <Pair
+        ctx={ctx}
+        data={data}
+        amount={preview.amount}
+        parentAmount={preview.parentAmount}
+        format={display}
+      />
       <Fact label={t.added} id="estimate">
-        {fmt(preview.shares)}
+        {display(preview.shares)}
       </Fact>
       <Fact label={t.newGov} id="extra">
-        {fmt(preview.gov)}
+        {display(preview.gov)}
       </Fact>
       {!direct && (
         <Fact label={t.minimum} id="minimum">
-          {fmt(minimum)}
+          {display(minimum)}
         </Fact>
       )}
       <p>{t.deadline}</p>
@@ -205,7 +215,7 @@ export function Liquidity(props: FormProps) {
         <Amount
           id="token"
           symbol={ctx.symbol}
-          label={t.balance}
+          lang={ctx.lang}
           decimals={decimals}
           balance={data.balance}
           value={tokenValue}
@@ -218,7 +228,7 @@ export function Liquidity(props: FormProps) {
         <Amount
           id="parent"
           symbol={symbol}
-          label={t.balance}
+          lang={ctx.lang}
           decimals={parentDecimals}
           balance={balance}
           value={parentValue}

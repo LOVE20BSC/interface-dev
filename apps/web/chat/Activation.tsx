@@ -1,4 +1,4 @@
-import { isAddressEqual, zeroAddress, formatUnits, type Address } from 'viem';
+import { isAddressEqual, zeroAddress, type Address } from 'viem';
 import { ensureAllowance } from '../../../packages/chain/allowance';
 import type { FeatureProps } from '../feature';
 import { NumberValue } from '../ui/NumberValue';
@@ -104,7 +104,12 @@ export function Activation({ ctx, room }: { ctx: FeatureProps; room: Room }) {
           <div>
             <span>{t.cost}</span>
             <b>
-              {formatUnits(data.cost, data.decimals)} {data.symbol}
+              <NumberValue
+                value={data.cost}
+                decimals={data.decimals}
+                lang={ctx.lang}
+                symbol={data.symbol}
+              />
             </b>
           </div>
           <div>

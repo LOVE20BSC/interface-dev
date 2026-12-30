@@ -81,6 +81,15 @@ test('成员 #2 按字节报价、检查重复名、铸造新身份、切换及�
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto('/#/apps');
     const button = (key: string) => page.getByTestId(key);
+    async function checkFullValue(key: string, amount: bigint) {
+      if (expectedNumber(amount) === display(amount)) return;
+      await button(key)
+        .getByRole('button', { name: /完整数值/ })
+        .click();
+      const value = page.getByRole('dialog', { name: '完整数值' });
+      await expect(value.locator('.full-number b')).toHaveText(formatUnits(amount, 18));
+      await value.getByRole('button', { name: '关闭' }).click();
+    }
     await button('identity-switch').click();
     await button('identity-member').click();
     await button('edit-apps').click();
@@ -107,7 +116,8 @@ test('成员 #2 按字节报价、检查重复名、铸造新身份、切换及�
       .catch((e: BaseError) => e.walk((v) => v instanceof ContractFunctionRevertedError));
     expect(error).toMatchObject({ data: { errorName: 'NameAlreadyExists', args: [2n] } });
     await button('nft-name').fill(name);
-    await expect(button('nft-cost')).toContainText(display(cost));
+    await expect(button('nft-cost')).toHaveText(expectedNumber(cost) + ' TestLOVE20');
+    await checkFullValue('nft-cost', cost);
     await button('nft-mint').click();
     await expect(button('nft-result')).toContainText(name, { timeout: 25000 });
     const after = await snapshot();
@@ -137,12 +147,7 @@ test('成员 #2 按字节报价、检查重复名、铸造新身份、切换及�
     ]);
     const stats = button('nft-stats');
     await expect(stats).toContainText(expectedNumber(after.burned));
-    if (expectedNumber(after.burned) !== display(after.burned)) {
-      await stats.getByRole('button', { name: /完整数值/ }).click();
-      const value = page.getByRole('dialog', { name: '完整数值' });
-      await expect(value.locator('.full-number b')).toHaveText(formatUnits(after.burned, 18));
-      await value.getByRole('button', { name: '关闭' }).click();
-    }
+    await checkFullValue('nft-stats', after.burned);
     await page.getByRole('button', { name: '设为当前身份' }).click();
     await expect(button('identity-switch')).toContainText('#' + id);
     await page.reload();

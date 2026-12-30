@@ -7,17 +7,15 @@ import {
   parseAmount,
   quickAmount,
   shareOf,
-  votes,
   type Ballot,
   type VoteInput,
 } from '../../../packages/protocol/voting';
 import type { FeatureProps } from '../feature';
 import { categories, samePhase, type Row } from '../overview/read';
-import { NumberValue } from '../ui/NumberValue';
+import { NumberValue, PercentValue, VoteValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { Candidates } from './Candidates';
 import { copy } from './copy';
-import { percent } from './Parameters';
 import { Create, Endorse, HistoryPage } from './Proposals';
 import { dashboard, scope } from './read';
 import { Fact, ProposalRow, useTransaction, type Context } from './Shared';
@@ -161,7 +159,8 @@ function Allocation({
       )}
       {amount > 0n && (
         <Fact label={t.after}>
-          {t.votes(votes(row.votes + amount))} / {votes(data.reference)}
+          <VoteValue value={row.votes + amount} lang={ctx.lang} /> /{' '}
+          <NumberValue value={data.reference} lang={ctx.lang} />
         </Fact>
       )}
       {ballot.invalid === id && <p role="alert">{t.invalid}</p>}
@@ -218,14 +217,17 @@ function Voting({ ctx, data }: Context) {
         </button>
       </div>
       <Fact label={t.reference} id="gov-reference">
-        {t.votes(votes(data.reference))} · {percent(data.ratio)}
+        <VoteValue value={data.reference} lang={ctx.lang} /> ·{' '}
+        <PercentValue ratio={data.ratio} lang={ctx.lang} />
       </Fact>
       {mode === undefined && tx.status}
       {batch && (
         <div className="gov-card">
-          <Fact label={t.available}>{votes(data.available)}</Fact>
+          <Fact label={t.available}>
+            <NumberValue value={data.available} lang={ctx.lang} />
+          </Fact>
           <Fact label={t.allocated} id="gov-allocated">
-            {votes(ballot.allocated)}
+            <NumberValue value={ballot.allocated} lang={ctx.lang} />
           </Fact>
         </div>
       )}
@@ -304,7 +306,10 @@ function Voting({ ctx, data }: Context) {
           )}
           <div className="gov-line">
             <span className={over ? 'gov-danger' : ''}>
-              {over ? t.over : t.left} <strong data-testid="gov-left">{votes(left)}</strong>
+              {over ? t.over : t.left}{' '}
+              <strong data-testid="gov-left">
+                <NumberValue value={left} lang={ctx.lang} />
+              </strong>
             </span>
             <button type="button" disabled={tx.busy} onClick={() => start()}>
               {t.cancel}

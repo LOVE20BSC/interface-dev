@@ -7,7 +7,7 @@
   overflow-wrap: anywhere;
 }
 
-.ov-root button {
+.ov-root button:where(:not(.number-value)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -150,6 +150,7 @@
 }
 .ov-root .ov-info {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   padding: 4px 0;

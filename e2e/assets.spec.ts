@@ -45,7 +45,6 @@ const wrapped = addr('WETH9');
 const batch = addr('BatchTransfer');
 const pair = addr('UniswapV2Pair');
 const unit = 10n ** 18n;
-const value = (amount: bigint) => formatEther(amount) + ' TestLOVE20';
 const compactToken = (amount: bigint) => expectedNumber(amount) + ' TestLOVE20';
 const read = <T = bigint>(
   contract: Contract,
@@ -309,7 +308,10 @@ function controls(page: Page) {
       fee,
       drift,
     });
-    await expect(ui('balance')).toContainText(formatEther(after[0]));
+    const symbol = await asset.locator('option:checked').innerText();
+    await expect(ui('balance').locator('strong')).toHaveText(
+      expectedNumber(after[0]) + ' ' + symbol,
+    );
     await width(page);
     return receipt;
   }
@@ -496,11 +498,21 @@ test('批量 NFT 转账 · 按需授权、重复地址、自转净额以及单�
     await ui('rows').fill('3 1\n0 2\n4 -1');
     await expect(ui('review')).toBeDisabled();
     await expect(page.getByText(/第 2, 3 行/)).toBeVisible();
+    await ui('rows').fill('3 ' + formatEther(1n));
+    await expect(ui('total').locator('strong')).toHaveText(compactToken(1n));
+    await expect(page.locator('.asset-rows')).toContainText(compactToken(1n));
+    await ui('total').getByRole('button').click();
+    const full = page.getByRole('dialog', { name: '完整数值' });
+    await expect(full.getByText(formatEther(1n), { exact: true })).toBeVisible();
+    await full.getByRole('button', { name: '关闭' }).click();
+    await ui('review').click();
+    await expect(page.locator('.asset-rows')).toContainText(formatEther(1n) + ' TestLOVE20');
+    await button('取消').click();
     await ui('rows').fill('3 1\n2,2\n#3，0.5');
     await expect(page.getByText(/第 1, 3 行.*重复收款地址/)).toBeVisible();
     await expect(ui('total')).toContainText('3 笔合计3.5 TestLOVE20');
     const before = await balance(token, provider);
-    await expect(page.locator('.asset-rows')).toContainText('转账前' + value(before));
+    await expect(page.locator('.asset-rows')).toContainText('转账前' + compactToken(before));
     await expect(ui('gas')).not.toBeVisible();
     await page.getByText('高级设置').click();
     await expect(ui('gas')).toHaveValue('100000');
@@ -643,6 +655,10 @@ test('钱包 LP 双币折算 · 真实组池后转出 LP 和封装币', async ({
     );
     await fixture(member, 'LOVE20Token', 'approve', [router, desired]);
     expect(await approved(token, router)).toBe(desired);
+    await page.goto('/#/approval');
+    await expect(page.getByTestId('approval-UniswapV2Router02')).toContainText(
+      compactToken(desired),
+    );
     const { timestamp } = await client.getBlock();
     await fixture(
       member,
@@ -653,6 +669,7 @@ test('钱包 LP 双币折算 · 真实组池后转出 LP 和封装币', async ({
     );
     const minted = await balance(pair, member);
     expect(minted - before).toBe((unit * supply) / base);
+    await page.goto('/#/assets');
     const pool = page.getByTestId('asset-pool-' + pair);
     async function checkPool(expected: bigint) {
       const block = await client.getBlockNumber();

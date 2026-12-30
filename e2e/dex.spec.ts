@@ -158,7 +158,15 @@ async function rejected(
   });
 }
 
-async function submitSwap(page: Page, method: string, invalidArgs: unknown[], value = 0n) {
+type Limit = [amount: bigint, symbol: string];
+
+async function submitSwap(
+  page: Page,
+  method: string,
+  limit: Limit,
+  invalidArgs: unknown[],
+  value = 0n,
+) {
   const before = await state();
   const deadline = (await client.getBlock({ blockNumber: before.block })).timestamp + 1200n;
   const reason = method.startsWith('swapExact')
@@ -166,16 +174,20 @@ async function submitSwap(page: Page, method: string, invalidArgs: unknown[], va
     : 'UniswapV2Router: EXCESSIVE_INPUT_AMOUNT';
   await rejected(router, method, [...invalidArgs, actor, deadline], 'Error', [reason], value);
   expect(await state()).toEqual(before);
-  return submit(page, router, method);
+  return submit(page, router, method, limit);
 }
 
-async function submit(page: Page, contract: Contract, method: string) {
+async function submit(page: Page, contract: Contract, method: string, ...limits: Limit[]) {
   await width(page);
-  const limit = await ui(page, 'limit').allTextContents();
+  const limitText = (format: (value: bigint) => string) =>
+    limits.map(([value, symbol]) => format(value) + ' ' + symbol).join('');
+  if (limits.length)
+    await expect(ui(page, 'limit').locator('strong')).toHaveText(limitText(expectedNumber));
   await ui(page, 'review').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText(contract);
-  if (limit.length) await expect(dialog.getByTestId('dex-limit')).toHaveText(limit[0]);
+  if (limits.length)
+    await expect(dialog.getByTestId('dex-limit').locator('strong')).toHaveText(limitText(fmt));
   await width(page);
   await ui(page, 'confirm').click();
   await expect(dialog).toHaveCount(0);
@@ -262,18 +274,23 @@ test('直接池按 997/1000 核对指定支付、指定收到、授权和原生�
     await expect(ui(page, 'review')).toBeDisabled();
     await ui(page, 'pay').fill(fmt(input));
     await expect(ui(page, 'receive')).toHaveValue(fmt(output));
-    await expect(ui(page, 'limit')).toContainText(fmt(lower(output)) + ' ETH');
+    await expect(ui(page, 'limit')).toContainText(expectedNumber(lower(output)) + ' ETH');
+    await ui(page, 'limit').getByRole('button').click();
+    const full = page.getByRole('dialog', { name: '完整数值' });
+    await expect(full.getByText(fmt(lower(output)), { exact: true })).toBeVisible();
+    await full.getByRole('button', { name: '关闭' }).click();
     await slip(page, '1.25');
-    await expect(ui(page, 'limit')).toContainText(fmt(lower(output, 125n)) + ' ETH');
+    await expect(ui(page, 'limit')).toContainText(expectedNumber(lower(output, 125n)) + ' ETH');
     await ui(page, 'review').click();
     await ui(page, 'cancel').click();
     await expect(ui(page, 'pay')).toHaveValue(fmt(input));
     expect(await client.getBlockNumber()).toBe(before.block);
-    const first = await submitSwap(page, 'swapExactTokensForETH', [
-      input,
-      output + 1n,
-      [token, weth],
-    ]);
+    const first = await submitSwap(
+      page,
+      'swapExactTokensForETH',
+      [lower(output, 125n), 'ETH'],
+      [input, output + 1n, [token, weth]],
+    );
     expect(first.args).toEqual([input, lower(output, 125n), [token, weth], actor, first.deadline]);
     await allowance('LOVE20Token', router, input, first.before.block);
     expect(first.event(pair, 'Swap')).toMatchObject({
@@ -302,10 +319,10 @@ test('直接池按 997/1000 核对指定支付、指定收到、授权和原生�
     await expect(ui(page, 'review')).toBeDisabled();
     await ui(page, 'receive').fill(fmt(receive));
     await expect(ui(page, 'pay')).toHaveValue(fmt(pay));
-    await expect(ui(page, 'limit')).toContainText(fmt(maximum) + ' ETH');
     const second = await submitSwap(
       page,
       'swapETHForExactTokens',
+      [maximum, 'ETH'],
       [receive, [weth, token]],
       pay - 1n,
     );
@@ -364,12 +381,12 @@ test('封装及解封 1:1，TestWETH 直接池按固定输出核对授权上限'
     const input = exactOut(wrapped.y, wrapped.x, output);
     const max = (input * 10050n + 9999n) / 10000n;
     await ui(page, 'receive').fill(fmt(output));
-    await expect(ui(page, 'limit')).toContainText(fmt(max) + ' TestWETH');
-    const swap = await submitSwap(page, 'swapTokensForExactTokens', [
-      output,
-      input - 1n,
-      [weth, token],
-    ]);
+    const swap = await submitSwap(
+      page,
+      'swapTokensForExactTokens',
+      [max, 'TestWETH'],
+      [output, input - 1n, [weth, token]],
+    );
     await allowance('WETH9', router, max, swap.before.block);
     expect(swap.args).toEqual([output, max, [weth, token], actor, swap.deadline]);
     expect(swap.event(pair, 'Swap')).toMatchObject({ to: actor });
@@ -391,8 +408,14 @@ test('封装及解封 1:1，TestWETH 直接池按固定输出核对授权上限'
     );
     await ui(page, 'left').fill(fmt(deposit));
     await expect(ui(page, 'right')).toHaveValue(fmt(other));
-    await expect(ui(page, 'minted')).toContainText(fmt(minted) + ' LP');
-    const add = await submit(page, router, 'addLiquidity');
+    await expect(ui(page, 'minted')).toContainText(expectedNumber(minted) + ' LP');
+    const add = await submit(
+      page,
+      router,
+      'addLiquidity',
+      [lower(deposit), 'TestLOVE20'],
+      [lower(other), 'TestWETH'],
+    );
     expect(add.args).toEqual([
       token,
       weth,
@@ -452,10 +475,14 @@ test('普通模式储备比例组池，检查 LP、双币折算和原生币撤�
     await expect(ui(page, 'right')).toHaveValue(fmt(native));
     await ui(page, 'right').fill(fmt(native));
     await expect(ui(page, 'left')).toHaveValue(fmt(community));
-    await expect(ui(page, 'limit')).toContainText(fmt(lower(community)) + ' TestLOVE20');
-    await expect(ui(page, 'limit')).toContainText(fmt(lower(native)) + ' ETH');
-    await expect(ui(page, 'minted')).toContainText(fmt(minted) + ' LP');
-    const add = await submit(page, router, 'addLiquidityETH');
+    await expect(ui(page, 'minted')).toContainText(expectedNumber(minted) + ' LP');
+    const add = await submit(
+      page,
+      router,
+      'addLiquidityETH',
+      [lower(community), 'TestLOVE20'],
+      [lower(native), 'ETH'],
+    );
     expect(add.tx.value).toBe(native);
     expect(add.args).toEqual([
       token,
@@ -490,9 +517,9 @@ test('普通模式储备比例组池，检查 LP、双币折算和原生币撤�
     const y = (burn * add.after.y) / add.after.supply;
     await expect(ui(page, 'lp')).toHaveValue(fmt(burn));
     await slip(page, '0');
-    await expect(ui(page, 'limit')).toContainText(fmt(x) + ' TestLOVE20');
-    await expect(ui(page, 'limit')).toContainText(fmt(y) + ' ETH');
-    const remove = await submit(page, router, 'removeLiquidityETH');
+    await expect(ui(page, 'receive-amounts')).toContainText(expectedNumber(x) + ' TestLOVE20');
+    await expect(ui(page, 'receive-amounts')).toContainText(expectedNumber(y) + ' ETH');
+    const remove = await submit(page, router, 'removeLiquidityETH', [x, 'TestLOVE20'], [y, 'ETH']);
     await allowance(pair, router, burn, remove.before.block);
     expect(remove.args).toEqual([token, burn, x, y, actor, remove.deadline]);
     expect(remove.event(pair, 'Burn')).toMatchObject({
@@ -513,8 +540,13 @@ test('普通模式储备比例组池，检查 LP、双币折算和原生币撤�
     await ui(page, 'payout').selectOption(weth);
     const finalX = (remove.after.lp * remove.after.x) / remove.after.supply;
     const finalY = (remove.after.lp * remove.after.y) / remove.after.supply;
-    await expect(ui(page, 'limit')).toContainText(fmt(finalY) + ' TestWETH');
-    const final = await submit(page, router, 'removeLiquidity');
+    const final = await submit(
+      page,
+      router,
+      'removeLiquidity',
+      [finalX, 'TestLOVE20'],
+      [finalY, 'TestWETH'],
+    );
     expect(final.args).toEqual([
       token,
       weth,
@@ -603,19 +635,18 @@ test('智能组池只投入社区币或 ETH，逐步核对 Hub 自动兑换、�
         await ui(page, 'right').fill(fmt(value));
       }
       await expect(ui(page, 'auto-swap')).toContainText(
-        fmt(q.swap) + (native ? ' TestWETH' : ' TestLOVE20'),
+        expectedNumber(q.swap) + (native ? ' TestWETH' : ' TestLOVE20'),
       );
       await expect(ui(page, 'auto-swap')).toContainText(
-        fmt(q.out) + (native ? ' TestLOVE20' : ' TestWETH'),
+        expectedNumber(q.out) + (native ? ' TestLOVE20' : ' TestWETH'),
       );
-      await expect(ui(page, 'balanced')).toContainText(fmt(q.a) + ' TestLOVE20');
-      await expect(ui(page, 'balanced')).toContainText(fmt(q.b) + ' TestWETH');
-      await expect(ui(page, 'minted')).toContainText(fmt(q.minted) + ' LP');
-      await expect(ui(page, 'limit')).toContainText(fmt(lower(q.minted)) + ' LP');
+      await expect(ui(page, 'balanced')).toContainText(expectedNumber(q.a) + ' TestLOVE20');
+      await expect(ui(page, 'balanced')).toContainText(expectedNumber(q.b) + ' TestWETH');
+      await expect(ui(page, 'minted')).toContainText(expectedNumber(q.minted) + ' LP');
+      await expect(ui(page, 'limit')).toContainText(expectedNumber(lower(q.minted)) + ' LP');
       await slip(page, '0.37');
       const minimum = lower(q.minted, 37n);
-      await expect(ui(page, 'limit')).toContainText(fmt(minimum) + ' LP');
-      const result = await submit(page, hub, method);
+      const result = await submit(page, hub, method, [minimum, 'LP']);
       expect(result.tx.value).toBe(native ? value : 0n);
       expect(result.args[0]).toEqual({
         ...(native
@@ -707,8 +738,8 @@ test('发射子币后直接池缺失，首次注入锁定 1,000 个 LP 最小单
     await ui(page, 'right').fill('2');
     const supply = sqrt(10n * unit * unit);
     const minted = supply - 1000n;
-    await expect(ui(page, 'minted')).toContainText(fmt(minted) + ' LP');
-    const result = await submit(page, hub, 'addLiquidityWithNative');
+    await expect(ui(page, 'minted')).toContainText(expectedNumber(minted) + ' LP');
+    const result = await submit(page, hub, 'addLiquidityWithNative', [lower(minted), 'LP']);
     const created = await read<Address>(factory, 'getPair', [child, weth]);
     expect(created).not.toBe(zeroAddress);
     const ordered = BigInt(child) < BigInt(weth) ? [child, weth] : [weth, child];
@@ -763,17 +794,21 @@ test('中英文五主题在 320 像素宽度核对原生支付及原生收款的
         await ui(page, 'flip').click();
         await expect(ui(page, 'pay-token')).toHaveValue(zeroAddress);
         await ui(page, 'pay').fill(fmt(value));
-        await expect(ui(page, 'limit')).toContainText(fmt(lower(output)) + ' TestLOVE20');
+        await expect(ui(page, 'limit')).toContainText(
+          expectedNumber(lower(output)) + ' TestLOVE20',
+        );
         await width(page);
       }
     }
     await slip(page, '99.99');
-    await expect(ui(page, 'limit')).toContainText(fmt(lower(output, 9999n)) + ' TestLOVE20');
+    await expect(ui(page, 'limit')).toContainText(
+      expectedNumber(lower(output, 9999n)) + ' TestLOVE20',
+    );
     await slip(page, '0.1');
-    await expect(ui(page, 'limit')).toContainText(fmt(lower(output, 10n)) + ' TestLOVE20');
     const buy = await submitSwap(
       page,
       'swapExactETHForTokens',
+      [lower(output, 10n), 'TestLOVE20'],
       [output + 1n, [weth, token]],
       value,
     );
@@ -792,12 +827,12 @@ test('中英文五主题在 320 像素宽度核对原生支付及原生收款的
     const pay = exactOut(buy.after.x, buy.after.y, receive);
     const maximum = (pay * 10050n + 9999n) / 10000n;
     await ui(page, 'receive').fill(fmt(receive));
-    await expect(ui(page, 'limit')).toContainText(fmt(maximum) + ' TestLOVE20');
-    const sell = await submitSwap(page, 'swapTokensForExactETH', [
-      receive,
-      pay - 1n,
-      [token, weth],
-    ]);
+    const sell = await submitSwap(
+      page,
+      'swapTokensForExactETH',
+      [maximum, 'TestLOVE20'],
+      [receive, pay - 1n, [token, weth]],
+    );
     expect(sell.args).toEqual([receive, maximum, [token, weth], actor, sell.deadline]);
     await allowance('LOVE20Token', router, maximum, sell.before.block);
     expect(sell.event(pair, 'Swap')).toMatchObject({ to: address(router) });
@@ -863,7 +898,7 @@ test('钱包在授权后拒签，保留输入并复用授权完成兑换', async
     const value = 7n * unit;
     const output = exactIn(before.x, before.y, value);
     await ui(page, 'pay').fill(fmt(value));
-    await expect(ui(page, 'limit')).toContainText(fmt(lower(output)) + ' TestWETH');
+    await expect(ui(page, 'limit')).toContainText(expectedNumber(lower(output)) + ' TestWETH');
     await ui(page, 'review').click();
     await ui(page, 'confirm').click();
     await expect(page.getByRole('alert')).toContainText('已取消签名');
@@ -871,11 +906,12 @@ test('钱包在授权后拒签，保留输入并复用授权完成兑换', async
     await expect(ui(page, 'receive')).toHaveValue(fmt(output));
     await allowance('LOVE20Token', router, value, before.block + 1n);
     expect((await state()).community).toBe(before.community);
-    const result = await submitSwap(page, 'swapExactTokensForTokens', [
-      value,
-      output + 1n,
-      [token, weth],
-    ]);
+    const result = await submitSwap(
+      page,
+      'swapExactTokensForTokens',
+      [lower(output), 'TestWETH'],
+      [value, output + 1n, [token, weth]],
+    );
     expect(result.after.block).toBe(before.block + 2n);
     expect(result.args).toEqual([value, lower(output), [token, weth], actor, result.deadline]);
     expect(result.event(pair, 'Swap')).toMatchObject({ to: actor, sender: address(router) });

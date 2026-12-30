@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { formatUnits, type Hex } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
 import type { FeatureProps } from '../feature';
+import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy } from '../ui/Shared';
 import { copy } from './copy';
 import type { Dashboard, MemberStake } from './read';
@@ -16,6 +17,11 @@ export interface FormProps extends Context {
   action: ReturnType<typeof useStakeSend>;
 }
 export const fmt = (value: bigint, decimals = 18) => formatUnits(value, decimals);
+export function stakeNumbers(lang: FeatureProps['lang']) {
+  return (value: bigint, decimals = 18, symbol?: string) => (
+    <NumberValue value={value} decimals={decimals} symbol={symbol} lang={lang} />
+  );
+}
 export function Fact({
   label,
   children,

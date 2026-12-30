@@ -5,7 +5,7 @@ import { compactNumber } from '../../../packages/protocol/numbers';
 import { election } from '../../../packages/protocol/verify';
 import type { FeatureProps } from '../feature';
 import { copy as shared } from '../copy';
-import { NumberValue } from '../ui/NumberValue';
+import { NumberValue, VoteValue } from '../ui/NumberValue';
 import { Load, Sheet } from '../ui/Shared';
 import { useSnapshot } from '../actions/shared';
 import { Registration } from '../governance/Registration';
@@ -92,7 +92,7 @@ function Personal({ ctx }: { ctx: FeatureProps }) {
             />
           </p>
           <p>
-            {t.mineVotes} · {t.votes(compactNumber(me?.votes ?? 0n))}
+            {t.mineVotes} · <VoteValue value={me?.votes ?? 0n} lang={ctx.lang} />
           </p>
           <button
             aria-expanded={opened === id}

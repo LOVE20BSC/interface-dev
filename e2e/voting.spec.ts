@@ -32,11 +32,11 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       read<bigint[]>('Vote', 'voteAmountsByMemberIdByProposalIds', ...key, 5n, [1n, 2n, 3n, 4n]);
     const assignment = (action: bigint) =>
       read<bigint[]>(group, 'voteAmountsByVerifierIds', ...key, action, [1n, 6n]);
-    async function checkAmount(name: string, value: bigint) {
+    async function checkAmount(name: string, value: bigint, suffix = '') {
       const compact = expectedNumber(value);
       const exact = formatEther(value);
-      await expect(ui(name)).toHaveText(compact);
-      const button = ui(name).getByRole('button');
+      await expect(ui(name)).toHaveText(compact + suffix);
+      const button = ui(name).getByRole('button').first();
       if (compact.replaceAll(',', '') === exact) {
         await expect(button).toHaveCount(0);
         return;
@@ -54,7 +54,12 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       await checkAmount('boost', boost);
       await checkAmount('available', balance);
       await expect(ui('cast')).toHaveText('100');
-      await expect(ui('reference')).toContainText(formatEther(line));
+      await checkAmount('reference', line, ' 票 · ' + formatEther(ratio * 100n) + '%');
+      await page.getByRole('link', { name: '我的治理记录' }).click();
+      await expect(ui('history-round')).toHaveValue(String(round));
+      await checkAmount('history-line', line);
+      await checkWidth(page);
+      await page.getByTestId('nav-governance').click();
       await page.getByRole('button', { name: '社区', exact: true }).click();
       await checkAmount('power', total);
       await expect(page.getByRole('link', { name: /社区流动性质押/ }).locator('strong')).toHaveText(
@@ -109,7 +114,7 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       await expect(ui('amount-2')).toHaveValue(formatEther((balance - 13n * unit) / 4n));
       await ui('row-2').getByRole('button', { name: '100%' }).click();
       await expect(ui('amount-2')).toHaveValue(formatEther(balance - 13n * unit));
-      await expect(ui('allocated')).toHaveText(formatEther(balance));
+      await checkAmount('allocated', balance);
       await expect(ui('left')).toHaveText('0');
       await ui('amount-3').fill('15');
       await expect(ui('left')).toHaveText('15');
@@ -129,7 +134,7 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       await ui('row-2')
         .getByRole('button', { name: /新成员答疑/ })
         .click();
-      await expect(ui('left')).toHaveText(formatEther(balance - 40n * unit));
+      await checkAmount('left', balance - 40n * unit);
       await checkWidth(page);
     });
     await test.step('一次签名，三个 VoteCast 和两个验证者事件逐笔还原增量', async () => {
@@ -186,7 +191,7 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       expect(await assignment(1n)).toEqual([0n, 53n * unit]);
       expect(await assignment(2n)).toEqual([12n * unit, 20n * unit]);
       await checkAmount('available', balance - 40n * unit);
-      await expect(ui('reference')).toContainText(formatEther(line));
+      await checkAmount('reference', line, ' 票 · ' + formatEther(ratio * 100n) + '%');
     });
     await test.step('单项追投只投提案，错误参数返回可解码原因，历史保留三种去向', async () => {
       await ui('row-2')
@@ -217,12 +222,18 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       ).toEqual([5n]);
       expect(await tally()).toEqual([53n, 33n, 40n, 15n].map((n) => n * unit));
       await ui('success').locator('..').getByRole('link', { name: '我的治理记录' }).click();
+      await checkAmount('history-line', line);
       await expect(ui('row-2')).toContainText('Testdev-member-0 #1 · 12 票');
       await expect(ui('row-2')).toContainText('Testdev-verifier #6 · 20 票');
       await expect(ui('row-2')).toContainText('只投提案 · 1 票');
       await checkWidth(page);
       await ui('history-round').selectOption(String(round - 1n));
       await expect(ui('row-1')).toContainText('Testdev-verifier #6 · 40 票');
+      const previous = await read('Vote', 'totalVoteAmount', token, round - 1n);
+      await checkAmount('history-line', (previous * ratio + unit - 1n) / unit);
+      await ui('history-round').selectOption('1');
+      expect(await read('Vote', 'totalVoteAmount', token, 1n)).toBe(0n);
+      await checkAmount('history-line', 1n);
       await expect(page.getByText('票权上限')).toHaveCount(0);
     });
     await test.step('320px 英文五主题保留整行票权、参考线和行动原文', async () => {
@@ -234,7 +245,7 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
         await page.getByTestId('nav-governance').click();
         await expect(page.locator('html')).toHaveAttribute('data-skin', theme);
         await expect(ui('power')).toHaveText(expectedNumber(power));
-        await expect(ui('reference')).toContainText(formatEther(line) + ' votes');
+        await expect(ui('reference')).toContainText(expectedNumber(line) + ' votes');
         await expect(ui('row-1')).toContainText('社群内容共创');
         for (const amount of ['power', 'available', 'reference']) {
           expect(
@@ -418,7 +429,13 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
       await expect(ui('amount-2')).toHaveValue(formatEther(gap));
       await expect(ui('row-2')).toContainText('同票，原领先者保持领先');
       await ui('amount-2').fill(formatEther(gap + 1n));
-      await expect(ui('row-2')).toContainText(formatEther(leader + 1n) + '暂时领先');
+      await expect(ui('row-2')).toContainText(expectedNumber(leader + 1n) + '暂时领先');
+      await ui('projected-2')
+        .getByRole('button', { name: /完整数值/ })
+        .click();
+      const preview = page.getByRole('dialog', { name: '完整数值' });
+      await expect(preview.locator('b')).toHaveText(formatEther(leader + 1n));
+      await preview.getByRole('button', { name: '关闭' }).click();
       await ui('amount-2').fill(formatEther(nomination));
       await ui('send').click();
       await expect(ui('success')).toHaveText('投票成功');

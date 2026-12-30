@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronRight } from 'lucide-react';
-import { formatUnits } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
 import type { Member } from '../../../packages/protocol/chat';
-import { compactNumber } from '../../../packages/protocol/numbers';
 import { election } from '../../../packages/protocol/verify';
 import type { FeatureProps } from '../feature';
 import { useSnapshot } from '../actions/shared';
 import { More } from '../chat/Alerts';
 import { MemberField } from '../chat/Members';
 import { readCandidates, reader } from '../governance/read';
+import { NumberValue, VoteValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { Countdown } from './Countdown';
@@ -127,7 +126,9 @@ function RoundCandidates({ ctx, data }: ViewProps) {
                 <strong>
                   {person.name} #{String(person.id)}
                 </strong>
-                <span>{t.votes(compactNumber(person.votes))}</span>
+                <span>
+                  <VoteValue value={person.votes} lang={ctx.lang} />
+                </span>
               </div>
               <small>
                 {person.id === data.election?.id && t.elected + ' · '}
@@ -175,7 +176,8 @@ function Summary({ ctx, data }: ViewProps) {
             </strong>
             {!!result.id && (
               <span className="verify-muted">
-                {result.name} #{String(result.id)} · {t.votes(compactNumber(result.votes))}
+                {result.name} #{String(result.id)} ·{' '}
+                <VoteValue value={result.votes} lang={ctx.lang} />
               </span>
             )}
           </div>
@@ -197,7 +199,7 @@ function Summary({ ctx, data }: ViewProps) {
                 <span>
                   {t.totalScore}
                   <strong data-testid="verify-total">
-                    {formatUnits(score, data.asset.decimals)}
+                    <NumberValue value={score} decimals={data.asset.decimals} lang={ctx.lang} />
                   </strong>
                 </span>
               </div>

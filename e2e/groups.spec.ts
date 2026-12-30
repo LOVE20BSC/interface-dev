@@ -584,7 +584,7 @@ test('激活前按 NFT 名称预供，按身份校验成员关系和金额，激
       wallet(address('GroupJoin')),
       read('GroupManager', 'requiredGroupActivationStakeAmount', [token, 2n]),
     ]);
-    const grant = 15n * unit;
+    const grant = 15n * unit + 1n;
     const spent = 6n * unit;
     await ui(page, 'open-provider').click();
     await expect(ui(page, 'quota-received')).toHaveAttribute('aria-pressed', 'true');
@@ -600,7 +600,7 @@ test('激活前按 NFT 名称预供，按身份校验成员关系和金额，激
     await ui(page, 'quota-assign').click();
     await page.getByRole('searchbox').fill('4');
     await ui(page, 'chat-add').click();
-    await ui(page, 'quota-amount-4').fill('15');
+    await ui(page, 'quota-amount-4').fill(formatUnits(grant, 18));
     await expect(ui(page, 'quota-total')).toContainText(fmt(grant));
     expect(await read('GroupManager', 'isGroupActive', [token, 2n, 5n])).toBe(false);
     const added = await submit(page, 5n, 'quota', 'ProviderQuotaAdded', {
@@ -643,9 +643,15 @@ test('激活前按 NFT 名称预供，按身份校验成员关系和金额，激
     await choose(page, 4n);
     await open(page, 'provider');
     await expect(ui(page, 'quota-from-5')).toContainText('本群群主');
-    await expect(ui(page, 'quota-from-5')).toContainText(fmt(grant));
+    const amount = expectedNumber(grant) + ' TestLOVE20';
+    await expect(ui(page, 'quota-from-5')).toContainText(amount);
     await ui(page, 'quota-choose').click();
-    await expect(ui(page, 'quota-choice-2')).toContainText(fmt(grant));
+    const choice = ui(page, 'quota-choice-2');
+    await expect(choice).toContainText('本次最多可用' + amount);
+    await choice.getByRole('button', { name: /完整数值/ }).click();
+    const full = page.getByRole('dialog', { name: '完整数值' });
+    await expect(full.locator('.full-number b')).toHaveText(formatUnits(grant, 18));
+    await full.getByRole('button', { name: '关闭' }).click();
     await expect(ui(page, 'quota-choice-1')).toHaveCount(0);
     await ui(page, 'quota-choice-2').getByRole('link').click();
     await expect(ui(page, 'action-source')).toHaveValue('5');
@@ -679,7 +685,9 @@ test('激活前按 NFT 名称预供，按身份校验成员关系和金额，激
     expect(await wallet(address('GroupJoin'), join.block)).toBe(escrow + grant);
     await roster(2n, 5n, true, join.block);
     await open(page, 'provider');
-    await expect(ui(page, 'quota-from-5')).toContainText(fmt(grant - spent));
+    await expect(ui(page, 'quota-from-5')).toContainText(
+      expectedNumber(grant - spent) + ' TestLOVE20',
+    );
     await ui(page, 'quota-relation').click();
     await expect(ui(page, 'relation-group-5')).toContainText('0 层');
     await expect(ui(page, 'relation-group-5')).toContainText('第 ' + phase + ' 阶段');
@@ -1159,7 +1167,9 @@ test('公示 · 参与与评分名单分开，停用前后按阶段核对质押�
     await expect(page.getByText('当前参与成员', { exact: true })).toHaveCount(0);
     await expect(page.getByText('激活质押公示', { exact: true })).toHaveCount(0);
     await ui(page, 'action-member').fill('2');
-    await expect(ui(page, 'action-member-details')).toContainText('80 × 100 = 8000');
+    await expect(ui(page, 'action-member-details')).toContainText('最终分8,000');
+    await ui(page, 'action-member-details').getByText('得分计算').click();
+    await expect(ui(page, 'action-member-details').getByText('80 × 100 = 8000')).toBeVisible();
   });
 });
 

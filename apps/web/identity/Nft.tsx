@@ -258,9 +258,16 @@ function Creation(ctx: Props) {
           <div>
             <span>{t.price}</span>
             <strong data-testid="nft-cost">
-              {cost === undefined || invalid
-                ? '—'
-                : exactNumber(cost, stats.decimals) + ' ' + stats.symbol}
+              {cost === undefined || invalid ? (
+                '—'
+              ) : (
+                <NumberValue
+                  value={cost}
+                  decimals={stats.decimals}
+                  symbol={stats.symbol}
+                  lang={lang}
+                />
+              )}
             </strong>
           </div>
           {error && (

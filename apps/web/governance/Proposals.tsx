@@ -8,7 +8,7 @@ import {
   validAddress,
   type ActionConfig,
 } from '../../../packages/protocol/voteProposal';
-import { callbackData, shareOf, threshold, votes } from '../../../packages/protocol/voting';
+import { callbackData, shareOf, threshold } from '../../../packages/protocol/voting';
 import { useSnapshot } from '../actions/shared';
 import type { Category, Row } from '../overview/read';
 import { NumberValue } from '../ui/NumberValue';
@@ -474,8 +474,8 @@ function HistoryRecord({ ctx, data, round }: Context & { round: bigint }) {
             {data.boost > h.boost && <p className="gov-dim">{t.increase}</p>}
           </>
         )}
-        <Fact label={current ? t.reference : t.actual}>
-          {votes(current ? data.reference : normal || 1n)}
+        <Fact label={current ? t.reference : t.actual} id="gov-history-line">
+          <NumberValue value={current ? data.reference : normal || 1n} lang={ctx.lang} />
         </Fact>
       </section>
       <h3>{t.records}</h3>

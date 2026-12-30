@@ -5,6 +5,7 @@ import { formatUnits } from 'viem';
 import {
   compactNumber,
   exactNumber,
+  sharePercent,
   zeroCompressionThreshold,
 } from '../../../packages/protocol/numbers';
 import { copy, type Lang } from '../copy';
@@ -13,17 +14,19 @@ import { Sheet } from './Shared';
 function FullValue({
   raw,
   symbol,
+  compressed,
   lang,
   close,
 }: {
   raw: string;
   symbol?: string;
+  compressed: boolean;
   lang: Lang;
   close: () => void;
 }) {
   const [result, setResult] = useState<'idle' | 'ok' | 'failed'>('idle');
   const t = copy[lang];
-  const zeros = raw.match(/^-?0[.](0+)/)?.[1].length ?? 0;
+  const zeros = compressed ? (raw.match(/^-?0[.](0+)/)?.[1].length ?? 0) : 0;
   async function copyValue() {
     try {
       await navigator.clipboard.writeText(raw);
@@ -49,21 +52,28 @@ function FullValue({
   );
 }
 
-// Use compactNumber directly inside links or controls which already have a primary action.
-export function NumberValue({
-  value,
-  decimals = 18,
-  lang,
-  symbol,
-}: {
+interface ValueProps {
   value: bigint;
   decimals?: number;
   lang: Lang;
   symbol?: string;
-}) {
+}
+
+// Use compactNumber directly inside links or controls which already have a primary action.
+export function NumberValue(props: ValueProps) {
+  return <DisplayValue {...props} />;
+}
+
+function DisplayValue({
+  value,
+  decimals = 18,
+  lang,
+  symbol,
+  percent = false,
+}: ValueProps & { percent?: boolean }) {
   const [open, setOpen] = useState(false);
-  const compact = compactNumber(value, decimals);
-  const full = exactNumber(value, decimals);
+  const compact = percent ? sharePercent(value, 10n ** 18n) : compactNumber(value, decimals);
+  const full = exactNumber(value, decimals) + (percent ? '%' : '');
   return (
     <>
       {compact === full ? (
@@ -89,11 +99,21 @@ export function NumberValue({
         <FullValue
           key={full}
           raw={formatUnits(value, decimals)}
-          symbol={symbol}
+          symbol={percent ? '%' : symbol}
+          compressed={compact.includes('{')}
           lang={lang}
           close={() => setOpen(false)}
         />
       )}
     </>
   );
+}
+
+export function VoteValue({ value, lang }: { value: bigint; lang: Lang }) {
+  const symbol = lang === 'zh' ? '票' : value === 10n ** 18n ? 'vote' : 'votes';
+  return <NumberValue value={value} symbol={symbol} lang={lang} />;
+}
+
+export function PercentValue({ ratio, lang }: { ratio: bigint; lang: Lang }) {
+  return <DisplayValue value={ratio} decimals={16} percent lang={lang} />;
 }

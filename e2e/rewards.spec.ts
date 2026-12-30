@@ -443,6 +443,7 @@ test('链群服务 · 提供者兼合伙人，来源明细、部分已付和结�
     );
     await card.getByTestId('rewards-details-4').click();
     const provider = card.getByTestId('rewards-source-provider-1-1');
+    await expect(provider).toContainText(brief(second.provider));
     await provider.getByRole('button', { name: '来源明细' }).click();
     await expect(provider).toContainText('复算与合约一致');
     await expect(provider).toContainText('社群内容共创 #1');
@@ -985,7 +986,7 @@ test('链群服务 · 同一轮两项行动按来源批量铸造提供者和合�
         const key = [token, round, 3n, id, 1n, memberId];
         expect(await read(service, method, key, head)).toEqual([expected[name][index], false]);
         const source = card.getByTestId('rewards-source-' + name + '-1-' + id);
-        await expect(source).toContainText(amount(expected[name][index]));
+        await expect(source).toContainText(brief(expected[name][index]));
         await source.getByRole('checkbox').check();
       }
       await card.getByRole('button', { name: '合并铸造 · 已选 2 项' }).click();

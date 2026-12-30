@@ -11,7 +11,6 @@ import {
 } from 'viem';
 import { readAt, registries, useCommand } from './shared';
 import { parseEntry, recipient } from '../../../packages/protocol/community';
-import { exactNumber } from '../../../packages/protocol/numbers';
 import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import type { FeatureProps } from '../feature';
@@ -184,7 +183,9 @@ function Batch({ ctx, token }: { ctx: FeatureProps; token: Address }) {
         <AddressCopy value={distributor} lang={ctx.lang} />
       </section>
     );
-  const amount = (n: bigint) => exactNumber(n, decimals) + ' ' + symbol;
+  const amount = (value: bigint) => (
+    <NumberValue value={value} decimals={decimals} symbol={symbol} lang={ctx.lang} />
+  );
   const ready =
     proof &&
     quote.data &&
@@ -228,25 +229,11 @@ function Batch({ ctx, token }: { ctx: FeatureProps; token: Address }) {
         </div>
         <div>
           <span>{labels.minted}</span>
-          <b data-testid="airdrop-minted">
-            <NumberValue
-              value={info.totalClaimedAmount}
-              decimals={decimals}
-              symbol={symbol}
-              lang={ctx.lang}
-            />
-          </b>
+          <b data-testid="airdrop-minted">{amount(info.totalClaimedAmount)}</b>
         </div>
         <div>
           <span>{labels.hold}</span>
-          <b data-testid="airdrop-left">
-            <NumberValue
-              value={info.remainingAmount}
-              decimals={decimals}
-              symbol={symbol}
-              lang={ctx.lang}
-            />
-          </b>
+          <b data-testid="airdrop-left">{amount(info.remainingAmount)}</b>
         </div>
         <div>
           <span>{labels.distributor}</span>

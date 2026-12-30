@@ -11,7 +11,7 @@ import {
 import { useState } from 'react';
 import { copy, type Language } from './copy';
 import { compactNumber } from '../../../packages/protocol/numbers';
-import { percent } from './format';
+import { PercentValue } from '../ui/NumberValue';
 import Proof from './Proof';
 import {
   readGroup,
@@ -343,7 +343,10 @@ function Group({ ctx, roundData, group, refresh }: GroupProps) {
               </h4>
               {mine && (
                 <span>
-                  {t.share} <b>{percent(mine.ratio)}</b>
+                  {t.share}{' '}
+                  <b>
+                    <PercentValue ratio={mine.ratio} lang={lang} />
+                  </b>
                 </span>
               )}
             </div>
@@ -358,13 +361,18 @@ function Group({ ctx, roundData, group, refresh }: GroupProps) {
                         <span>
                           {names.get(partner.memberId)} #{String(partner.memberId)}
                         </span>
-                        <strong>{percent(partner.ratio)}</strong>
+                        <strong>
+                          <PercentValue ratio={partner.ratio} lang={lang} />
+                        </strong>
                       </div>
                     ))}
                     <div className="ps-line ps-total">
                       <span>{t.totalShare}</span>
                       <strong>
-                        {percent(partners.reduce((sum, item) => sum + item.ratio, 0n))}
+                        <PercentValue
+                          ratio={partners.reduce((sum, item) => sum + item.ratio, 0n)}
+                          lang={lang}
+                        />
                       </strong>
                     </div>
                   </>
