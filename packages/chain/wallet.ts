@@ -11,7 +11,12 @@ import {
   type ReplacementReturnType,
 } from 'viem';
 import { addresses, client, deployment, owner, verifyDeployment } from './deployment';
-import { readForConnection, walletErrorKind, WalletReadError } from './walletNetwork';
+import {
+  checkWalletCooldown,
+  readForConnection,
+  walletErrorKind,
+  WalletReadError,
+} from './walletNetwork';
 
 interface WriteCall {
   readonly address: Address;
@@ -185,13 +190,14 @@ async function readHashViaMulticall(
     });
   } catch (error) {
     if (walletErrorKind(error) === 'rejected') throw error;
+    checkWalletCooldown(error);
     throw unavailable;
   }
   if (typeof hash !== 'string' || !isHash(hash) || hash === zeroHash) throw unavailable;
   return hash;
 }
 
-async function verifyWalletBlock(provider: EIP1193Provider, account: Address) {
+export async function verifyWalletBlock(provider: EIP1193Provider, account: Address) {
   const head = await readForConnection('rpcBlockUnavailable', () => client.getBlock());
   const height = numberToHex(head.number);
   async function readBlock(tag: Hex | 'latest') {
@@ -219,6 +225,7 @@ async function verifyWalletBlock(provider: EIP1193Provider, account: Address) {
     } catch (fallback) {
       if (fallback instanceof WalletReadError || walletErrorKind(fallback) !== 'unavailable')
         throw fallback;
+      checkWalletCooldown(fallback);
     }
     if (!hash) hash = await readHashViaMulticall(provider, head.number, error);
   }

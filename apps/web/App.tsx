@@ -38,7 +38,8 @@ import {
 import { Catalog, Navigation, currentPage, isDetail } from './ui/Catalog';
 import { Mine } from './ui/Mine';
 import { Appearance } from './ui/Appearance';
-import { IdentitySheet, WalletCheckSheet } from './ui/IdentitySheet';
+import { IdentitySheet } from './ui/IdentitySheet';
+import { WalletCheckSheet } from './ui/WalletRpc';
 import { Network } from './ui/Network';
 import { ReleaseNotice, useReleaseCheck } from './ui/Release';
 import { Load } from './ui/Shared';
@@ -548,7 +549,12 @@ export default function App() {
         />
       )}
       {walletIssue && (
-        <WalletCheckSheet issue={walletIssue} lang={lang} close={() => setWalletIssue(undefined)} />
+        <WalletCheckSheet
+          issue={walletIssue}
+          account={identity?.role ? undefined : identity?.account}
+          lang={lang}
+          close={() => setWalletIssue(undefined)}
+        />
       )}
     </div>
   );

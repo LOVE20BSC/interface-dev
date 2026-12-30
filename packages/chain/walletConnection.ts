@@ -1,5 +1,6 @@
 import { getAddress, type Address, type Chain, type EIP1193Provider } from 'viem';
 import {
+  checkWalletCooldown,
   ensureWalletNetwork,
   readForConnection,
   walletErrorKind,
@@ -80,6 +81,7 @@ export async function connectWallet(
     } catch (error) {
       active();
       if (walletErrorKind(error) !== 'unavailable') throw error;
+      checkWalletCooldown(error);
       notify('waitAccount');
       selected = await waitForWallet(
         provider,
@@ -99,6 +101,7 @@ export async function connectWallet(
   } catch (error) {
     active();
     if (error instanceof WalletReadError || walletErrorKind(error) !== 'unavailable') throw error;
+    checkWalletCooldown(error);
     notify('waitNetwork');
     await waitForWallet(provider, 'chainChanged', signal, async () => {
       const id = await provider.request({ method: 'eth_chainId' });

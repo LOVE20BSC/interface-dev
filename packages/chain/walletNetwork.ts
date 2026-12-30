@@ -20,17 +20,29 @@ const errors = new Map<number, WalletErrorKind>([
 ]);
 
 // Some wallets wrap the original provider error in a generic JSON-RPC error.
-function walletCode(error: unknown) {
+function* walletErrors(error: unknown) {
   const queue = [error];
   const seen = new Set<object>();
   for (const entry of queue) {
     if (!entry || typeof entry !== 'object' || seen.has(entry)) continue;
     seen.add(entry);
-    const { code, cause, data, originalError, error: nested } = entry as Record<string, unknown>;
+    const {
+      code,
+      message,
+      cause,
+      data,
+      originalError,
+      error: nested,
+    } = entry as Record<string, unknown>;
     const numeric = typeof code === 'string' && /^-?[0-9]+$/.test(code) ? Number(code) : code;
-    if (typeof numeric === 'number' && errors.has(numeric)) return numeric;
+    if (typeof numeric === 'number' && errors.has(numeric))
+      yield { code: numeric, message: typeof message === 'string' ? message : '' };
     queue.push(cause, data, originalError, nested);
   }
+}
+
+function walletCode(error: unknown) {
+  return walletErrors(error).next().value?.code;
 }
 
 export function walletErrorKind(error: unknown): WalletErrorKind {
@@ -46,12 +58,30 @@ export class WalletReadError extends Error {
       | 'walletAccountsUnavailable'
       | 'walletChainUnavailable'
       | 'walletBlockUnavailable'
+      | 'walletRpcPaused'
       | 'rpcDeploymentUnavailable'
       | 'rpcIdentitiesUnavailable'
       | 'rpcBlockUnavailable',
     cause: unknown,
+    readonly retryAfterSeconds?: number,
   ) {
     super(reason, { cause });
+  }
+}
+
+// MetaMask's circuit breaker rejects all RPC methods for the same endpoint.
+// A generic -32002 can instead be a transient read failure or an open prompt.
+export function checkWalletCooldown(error: unknown) {
+  for (const { code, message } of walletErrors(error)) {
+    if (code !== -32002) return;
+    if (!/RPC endpoint returned too many errors/i.test(message)) continue;
+    const delay = /retrying in (\d+(?:\.\d+)?) (minute|second)s?\b/i.exec(message);
+    const seconds = delay ? Math.ceil(Number(delay[1]) * (/minute/i.test(delay[2]) ? 60 : 1)) : 0;
+    throw new WalletReadError(
+      'walletRpcPaused',
+      error,
+      seconds > 0 && seconds <= 3600 ? seconds : undefined,
+    );
   }
 }
 
@@ -70,6 +100,7 @@ export async function readForConnection<T>(
       if (result !== null || attempt === delays.length) return result;
     } catch (error) {
       if (error instanceof WalletReadError || walletErrorKind(error) !== 'unavailable') throw error;
+      if (reason.startsWith('wallet')) checkWalletCooldown(error);
       if (attempt === delays.length) throw new WalletReadError(reason, error);
     }
     await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
@@ -91,6 +122,30 @@ function allowedRpc(rpc: string, local: boolean) {
     url.pathname === '/' &&
     !url.search
   );
+}
+
+export async function addWalletNetwork(provider: EIP1193Provider, chain: Chain) {
+  const rpcUrls = chain.rpcUrls.default.http;
+  if (!rpcUrls.length || !rpcUrls.every((rpc) => allowedRpc(rpc, chain.id === 31337)))
+    throw Error('network');
+  const explorer = chain.blockExplorers?.default.url;
+  try {
+    return await provider.request({
+      method: 'wallet_addEthereumChain',
+      params: [
+        {
+          chainId: numberToHex(chain.id),
+          chainName: walletNetworkName(chain),
+          nativeCurrency: chain.nativeCurrency,
+          rpcUrls,
+          ...(explorer && { blockExplorerUrls: [explorer] }),
+        },
+      ],
+    });
+  } catch (error) {
+    checkWalletCooldown(error);
+    throw error;
+  }
 }
 
 export async function ensureWalletNetwork(
@@ -123,24 +178,7 @@ export async function ensureWalletNetwork(
     await switchChain();
   } catch (error) {
     if (walletCode(error) !== 4902) throw error;
-    const rpcUrls = chain.rpcUrls.default.http;
-    if (!rpcUrls.length || !rpcUrls.every((rpc) => allowedRpc(rpc, chain.id === 31337)))
-      throw Error('network');
-    const explorer = chain.blockExplorers?.default.url;
-    await request(() =>
-      provider.request({
-        method: 'wallet_addEthereumChain',
-        params: [
-          {
-            chainId,
-            chainName: walletNetworkName(chain),
-            nativeCurrency: chain.nativeCurrency,
-            rpcUrls,
-            ...(explorer && { blockExplorerUrls: [explorer] }),
-          },
-        ],
-      }),
-    );
+    await request(() => addWalletNetwork(provider, chain));
     if (await matches()) return;
     await switchChain();
   }

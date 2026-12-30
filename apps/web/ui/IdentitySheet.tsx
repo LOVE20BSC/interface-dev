@@ -8,58 +8,17 @@ import {
   local,
   verifyWalletAccount,
   watchWalletChanges,
-  type WalletMismatch,
   type Identity,
 } from '../../../packages/chain/wallet';
-import {
-  walletErrorKind,
-  walletNetworkName,
-  WalletReadError,
-} from '../../../packages/chain/walletNetwork';
+import { walletErrorKind, WalletReadError } from '../../../packages/chain/walletNetwork';
 import { copy, roles, type Lang, type Role } from '../copy';
 import { useWalletNfts } from '../identity/useWalletNfts';
 import { rolesForTesting, getRole } from '../preferences';
 import { NumberValue } from './NumberValue';
 import { AddressCopy, Sheet } from './Shared';
+import { checkMessage, NetworkDetails, WalletRpcCheck } from './WalletRpc';
 
 const HostedTestAccess = __LOCAL__ ? lazy(() => import('../local/HostedTestAccess')) : null;
-
-function checkMessage(issue: WalletMismatch | WalletReadError, lang: Lang) {
-  const message = copy[lang][issue.reason];
-  return issue instanceof WalletReadError ? message + ' (RPC -32002)' : message;
-}
-
-function NetworkDetails({ showRpc, lang }: { showRpc: boolean; lang: Lang }) {
-  return (
-    <p className="subtext wallet-network">
-      {walletNetworkName(chain)} · {chain.id} · {chain.nativeCurrency.symbol}
-      {showRpc && (
-        <span>
-          <AddressCopy value={deployment.rpc} lang={lang} full />
-        </span>
-      )}
-    </p>
-  );
-}
-
-export function WalletCheckSheet({
-  issue,
-  lang,
-  close,
-}: {
-  issue: WalletMismatch | WalletReadError;
-  lang: Lang;
-  close: () => void;
-}) {
-  return (
-    <Sheet title={copy[lang].transactionNotSent} lang={lang} close={close}>
-      <p role="alert" className="error-msg">
-        {checkMessage(issue, lang)}
-      </p>
-      <NetworkDetails showRpc lang={lang} />
-    </Sheet>
-  );
-}
 
 export function IdentitySheet({
   current,
@@ -302,7 +261,11 @@ export function IdentitySheet({
           <span>{t.walletWaitHint}</span>
         </div>
       )}
-      <NetworkDetails showRpc={__LOCAL__ || !!error || entries.isError} lang={lang} />
+      {account ? (
+        <WalletRpcCheck key={account} account={account} lang={lang} />
+      ) : (
+        <NetworkDetails showRpc={__LOCAL__ || !!error || entries.isError} lang={lang} />
+      )}
       {!account && (
         <button
           onClick={waiting ? stopWaiting : connect}

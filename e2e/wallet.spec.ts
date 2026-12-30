@@ -32,6 +32,7 @@ type WalletMode =
   | 'busyBlock'
   | 'newWallet'
   | 'offlineWallet'
+  | 'pausedRpc'
   | 'missingBlock';
 type WalletEvent = { method: string; params?: unknown[]; code?: number; hash?: string | null };
 type TestWallet = { trace: WalletEvent[]; mismatch: boolean; blockUnavailable: boolean };
@@ -80,7 +81,9 @@ async function installWallet(page: Page, mode: WalletMode) {
       const ethereum = {
         trace,
         mismatch: mode === 'mismatch',
-        blockUnavailable: ['unavailableBlock', 'offlineWallet', 'noNft'].includes(mode),
+        blockUnavailable: ['unavailableBlock', 'offlineWallet', 'noNft', 'pausedRpc'].includes(
+          mode,
+        ),
         async request({ method, params }: { method: string; params?: unknown[] }) {
           const entry: WalletEvent = { method, params };
           trace.push(entry);
@@ -133,6 +136,18 @@ async function installWallet(page: Page, mode: WalletMode) {
             // Adding a network need not make it the active network.
             configured = true;
             return null;
+          }
+          if (
+            mode === 'pausedRpc' &&
+            ethereum.blockUnavailable &&
+            ['eth_getBlockByNumber', 'eth_call', 'eth_blockNumber'].includes(method)
+          ) {
+            entry.code = -32002;
+            throw {
+              code: entry.code,
+              message:
+                'RPC endpoint returned too many errors, retrying in 0.5 minutes. Consider using a different RPC endpoint.',
+            };
           }
           if (method === 'eth_call' && ethereum.blockUnavailable) {
             entry.code = -32002;
@@ -200,6 +215,17 @@ async function installWallet(page: Page, mode: WalletMode) {
 }
 
 const switchCall = { method: 'wallet_switchEthereumChain', params: [{ chainId: '0x7a69' }] };
+const addCall = {
+  method: 'wallet_addEthereumChain',
+  params: [
+    {
+      chainId: '0x7a69',
+      chainName: 'LOVE20 Anvil',
+      nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+      rpcUrls: [endpoint.origin],
+    },
+  ],
+};
 const changed = { method: 'chainChanged', params: ['0x7a69'] };
 const walletTrace = (page: Page) =>
   page.evaluate(() => (window.ethereum as typeof window.ethereum & TestWallet).trace);
@@ -312,24 +338,7 @@ for (const [mode, title] of [
     const trace = await recordWallet(page);
     const actions = networkActions(trace);
     if (mode === 'unknown') {
-      expect(actions).toEqual([
-        { ...switchCall, code: 4902 },
-        {
-          method: 'wallet_addEthereumChain',
-          params: [
-            {
-              chainId: '0x7a69',
-              chainName: 'LOVE20 Anvil',
-              nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-              rpcUrls: [expect.any(String)],
-            },
-          ],
-        },
-        switchCall,
-        changed,
-      ]);
-      const { rpcUrls } = actions[1].params![0] as { rpcUrls: string[] };
-      expect([endpoint.origin, endpoint.href]).toContain(rpcUrls[0]);
+      expect(actions).toEqual([{ ...switchCall, code: 4902 }, addCall, switchCall, changed]);
     } else if (mode === 'cancel') {
       expect(actions).toEqual([{ ...switchCall, code: 4001 }, switchCall, changed]);
     } else {
@@ -530,6 +539,121 @@ test('钱包已连接但 NFT 名单加载失败，原地重试不重复授权，
   await expect(identity).toHaveText('');
   await expect(connect).toBeVisible();
   await expect(sheet.getByRole('alert')).toContainText('钱包账户已切换');
+  expect(blocked).toEqual([]);
+});
+
+async function openPausedMint(page: Page) {
+  const { blocked, sheet, nft } = await openWallet(page, 'pausedRpc');
+  await expect(nft).toBeVisible();
+  await verifyMember(await walletTrace(page));
+  await sheet.getByTestId('identity-mint').click();
+  const name = '晴日读书社A';
+  const input = page.getByTestId('nft-name');
+  const mint = page.getByTestId('nft-mint');
+  await input.fill(name);
+  const account = getAddress(partner.address);
+  const snapshot = () =>
+    Promise.all([
+      read('LOVE20Token', 'balanceOf', [account]),
+      read('LOVE20Token', 'allowance', [account, address('MemberNFT')]),
+      read('MemberNFT', 'totalBurnedForMint'),
+      read('MemberNFT', 'memberId', [name]),
+    ]);
+  const [head, cost, before] = await Promise.all([
+    client.getBlock(),
+    read('MemberNFT', 'calculateMintCost', [name]),
+    snapshot(),
+  ]);
+  expect(before[0]).toBeGreaterThanOrEqual(cost);
+  expect(before[1]).toBe(0n);
+  expect(before[3]).toBe(0n);
+  await expect(page.getByTestId('nft-cost')).toHaveText(expectedNumber(cost) + ' TestLOVE20');
+  await expect(mint).toHaveText('授权并铸造');
+  await mint.click();
+  const dialog = page.getByRole('dialog', { name: '交易未发送' });
+  await expect(dialog).toBeVisible();
+  const failed = await walletTrace(page);
+  expect(failed.filter(({ method }) => !['eth_accounts', 'eth_chainId'].includes(method))).toEqual([
+    {
+      method: 'eth_getBlockByNumber',
+      params: ['0x' + head.number.toString(16), false],
+      code: -32002,
+    },
+  ]);
+  await expect(dialog).toContainText('钱包已暂停访问 RPC');
+  await expect(dialog).toContainText(/30\s*秒/);
+  await expect(dialog.getByRole('button', { name: '复制 ' + endpoint.origin })).toHaveText(
+    endpoint.origin,
+  );
+  await expect(input).toHaveValue(name);
+  return { blocked, dialog, name, input, mint, head, cost, account, before, snapshot };
+}
+
+test('铸造 NFT · 钱包已暂停访问 RPC 时保留名称，只读重试成功后须手动再次提交', async ({ page }) => {
+  const { blocked, dialog, name, input, mint, head, cost, account, before, snapshot } =
+    await openPausedMint(page);
+  await page.evaluate(() => {
+    (window.ethereum as typeof window.ethereum & TestWallet).blockUnavailable = false;
+  });
+  await dialog.getByTestId('wallet-check-retry').click();
+  await expect(dialog).toContainText('钱包节点已恢复');
+  const recovered = await walletTrace(page);
+  expect(
+    recovered.every(({ method }) =>
+      ['eth_accounts', 'eth_chainId', 'eth_getBlockByNumber'].includes(method),
+    ),
+  ).toBe(true);
+  expect(recovered.findLast(({ method }) => method === 'eth_getBlockByNumber')?.hash).toBe(
+    head.hash,
+  );
+  await dialog.getByRole('button', { name: '关闭' }).click();
+  await expect(input).toHaveValue(name);
+  expect((await walletTrace(page)).map(({ method }) => method)).not.toContain(
+    'eth_sendTransaction',
+  );
+  await mint.click();
+  await expect(page.getByRole('alert')).toHaveText('已取消签名。');
+  const trace = await recordWallet(page);
+  const signatures = trace.filter(({ method }) => method === 'eth_sendTransaction');
+  const data = encodeFunctionData({
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [address('MemberNFT'), cost],
+  });
+  expect(signatures).toEqual([
+    { method: 'eth_sendTransaction', params: [{ from: account, to: token, data }], code: 4001 },
+  ]);
+  await expect(input).toHaveValue(name);
+  expect(await snapshot()).toEqual(before);
+  expect(blocked).toEqual([]);
+});
+
+test('铸造 NFT · 钱包已暂停访问 RPC 时手动重配同链网络，钱包忽略配置仍提示重试', async ({
+  page,
+}) => {
+  const { blocked, dialog, input, name, before, snapshot } = await openPausedMint(page);
+  await dialog.getByTestId('wallet-configure-network').click();
+  // A successful wallet_addEthereumChain result does not prove the wallet changed its default RPC.
+  await expect
+    .poll(
+      async () =>
+        (await walletTrace(page)).filter(({ method }) => method === 'eth_getBlockByNumber').length,
+    )
+    .toBe(2);
+  await expect(dialog.getByTestId('wallet-check-retry')).toBeEnabled();
+  await expect(dialog).toContainText('钱包已暂停访问 RPC');
+  await expect(dialog).not.toContainText('钱包节点已恢复');
+  await expect(input).toHaveValue(name);
+  const trace = await recordWallet(page);
+  expect(networkActions(trace)).toEqual([addCall]);
+  const recheck = trace.slice(
+    trace.findIndex(({ method }) => method === 'wallet_addEthereumChain') + 1,
+  );
+  expect(recheck.map(({ method }) => method)).toContain('eth_chainId');
+  expect(recheck.find(({ method }) => method === 'eth_getBlockByNumber')?.code).toBe(-32002);
+  expect(trace.map(({ method }) => method)).not.toContain('eth_sendTransaction');
+  expect(trace.map(({ method }) => method)).not.toContain('eth_call');
+  expect(await snapshot()).toEqual(before);
   expect(blocked).toEqual([]);
 });
 

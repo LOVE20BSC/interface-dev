@@ -92,6 +92,21 @@ const zh = {
   walletChainUnavailable: '暂时无法读取钱包网络。请在钱包中核对下方网络后重试。',
   walletBlockUnavailable:
     '钱包无法核对区块。请在钱包的网络设置里核对默认 RPC，确认与下方地址一致后重试。',
+  walletRpcPaused: '钱包已暂停访问 RPC，节点连续返回错误。',
+  walletRetryDelay: (seconds: number) => '钱包建议等待约 ' + seconds + ' 秒。',
+  walletCheck: '检查钱包节点',
+  walletRecheck: '重新检查节点',
+  walletChecking: '正在核对区块…',
+  walletReady: '钱包和页面的区块一致。',
+  walletRecovered: '钱包节点已恢复。请关闭提示后重新提交。',
+  walletConfigure: '重新配置网络',
+  walletConfigureWait: '请在钱包中确认网络设置',
+  walletConfigureCancelled: '已取消网络配置。',
+  walletConfigureManual: '请在钱包中打开该网络的设置，把下方地址设为默认 RPC，再检查节点。',
+  walletConfigureLocal: __LOCAL__
+    ? '请在钱包的网络设置中将下方地址设为默认 RPC。若地址已一致，请确认钱包可访问本地网络。'
+    : '',
+  walletConfigureBusy: '请先处理钱包中已有的网络请求。',
   rpcDeploymentUnavailable: '页面无法读取合约部署信息。请检查下方节点是否可用。',
   rpcIdentitiesUnavailable: '页面暂时无法读取成员 NFT 列表。请检查下方节点后重试。',
   rpcBlockUnavailable: '页面无法读取最新区块。请检查下方节点后重试。',
@@ -210,6 +225,22 @@ const en: typeof zh = {
     'Unable to read the network. Check the network below in your wallet and retry.',
   walletBlockUnavailable:
     'Your wallet could not verify the block. Check that its default RPC matches the address below and retry.',
+  walletRpcPaused: 'Your wallet paused RPC access after repeated endpoint errors.',
+  walletRetryDelay: (seconds) => 'The wallet recommends waiting about ' + seconds + ' seconds.',
+  walletCheck: 'Check wallet RPC',
+  walletRecheck: 'Recheck RPC',
+  walletChecking: 'Checking the block…',
+  walletReady: 'The wallet and app agree on the block.',
+  walletRecovered: 'Wallet RPC restored. Close this message and submit again.',
+  walletConfigure: 'Reconfigure network',
+  walletConfigureWait: 'Confirm network settings in your wallet',
+  walletConfigureCancelled: 'Network configuration cancelled.',
+  walletConfigureManual:
+    'In your wallet, set the address below as the default RPC for this network, then check again.',
+  walletConfigureLocal: __LOCAL__
+    ? 'Set this address as the default RPC in your wallet. If it already matches, check that the wallet can access the local network.'
+    : '',
+  walletConfigureBusy: 'Complete the pending network request in your wallet first.',
   rpcDeploymentUnavailable:
     'The app could not read the contract deployment. Check the RPC below and retry.',
   rpcIdentitiesUnavailable: 'The app could not load member NFTs. Check the RPC below and retry.',

@@ -222,6 +222,42 @@ it('never retries a signature rejected with resource unavailable', async () => {
 });
 
 const headHash = '0x' + 'bc'.repeat(32);
+const paused = {
+  code: -32002,
+  message:
+    'RPC endpoint returned too many errors, retrying in 0.5 minutes. Consider using a different RPC endpoint.',
+};
+
+it.each(['pinned', 'latest', 'pending'])(
+  'stops at the first explicit wallet RPC cooldown during the %s read',
+  async (stage) => {
+    vi.useFakeTimers();
+    const reads: string[] = [];
+    provider.mockImplementation(async ({ method, params }) => {
+      if (method === 'eth_chainId') return '0x38';
+      if (method === 'eth_accounts') return [identity.account];
+      if (method === 'eth_getBlockByNumber' || method === 'eth_call') {
+        const tag =
+          method === 'eth_call' ? 'pending' : params[0] === 'latest' ? 'latest' : 'pinned';
+        reads.push(tag);
+        if (tag === stage) throw { code: -32603, data: { originalError: paused } };
+        throw { code: -32002 };
+      }
+      throw Error(method);
+    });
+    const check = vi.fn();
+    const result = expect(send({ ...call, check })).rejects.toMatchObject({
+      reason: 'walletRpcPaused',
+      retryAfterSeconds: 30,
+    });
+    await Promise.all([result, vi.runAllTimersAsync()]);
+    expect(reads.filter((read) => read === stage)).toHaveLength(1);
+    expect(reads.at(-1)).toBe(stage);
+    expect(check).not.toHaveBeenCalled();
+    expect(provider.mock.calls.some(([r]) => r.method === 'eth_sendTransaction')).toBe(false);
+  },
+);
+
 it.each([
   ['matching', headHash, undefined],
   ['different', '0x' + 'de'.repeat(32), 'walletBlockMismatch'],

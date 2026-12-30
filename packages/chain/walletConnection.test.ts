@@ -125,6 +125,22 @@ for (const [stage, reason] of readCases) {
 }
 
 for (const method of [authorize, switchChain, addChain]) {
+  it('does not wait for a user prompt when RPC is paused during ' + method, async () => {
+    const failure = {
+      code: -32002,
+      message: 'RPC endpoint returned too many errors, retrying in 0.5 minutes.',
+    };
+    const { result, notify, prompts } = wallet(method, failure);
+    const assertion = expect(result).rejects.toMatchObject({
+      reason: 'walletRpcPaused',
+      retryAfterSeconds: 30,
+    });
+    await Promise.all([assertion, vi.runAllTimersAsync()]);
+    expect(notify).not.toHaveBeenCalledWith('waitNetwork');
+    expect(notify).not.toHaveBeenCalledWith('waitAccount');
+    expect(prompts).toEqual(method === addChain ? [switchChain, addChain] : [method]);
+  });
+
   it.each(['event', 'poll'])(
     'resumes pending ' + method + ' by %s without repeating the prompt',
     async (mode) => {
