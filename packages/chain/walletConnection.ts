@@ -1,0 +1,99 @@
+import { getAddress, type Address, type Chain, type EIP1193Provider } from 'viem';
+import { ensureWalletNetwork, walletErrorKind } from './walletNetwork';
+
+export type WalletStage = 'walletConnect' | 'walletSwitch' | 'waitAccount' | 'waitNetwork';
+
+// A request from another tab can finish without an event reaching this page.
+// Only read wallet state while waiting, never repeat a permission or switch prompt.
+function waitForWallet<T>(
+  provider: EIP1193Provider,
+  event: 'accountsChanged' | 'chainChanged',
+  signal: AbortSignal,
+  read: () => Promise<T | undefined>,
+) {
+  signal.throwIfAborted();
+  return new Promise<T>((resolve, reject) => {
+    let done = false;
+    let reading = false;
+    const timeout = setTimeout(() => fail(Error('walletTimeout')), 60_000);
+    const poll = setInterval(check, 1500);
+    function cleanup() {
+      done = true;
+      clearInterval(poll);
+      clearTimeout(timeout);
+      provider.removeListener(event, check);
+      signal.removeEventListener('abort', abort);
+    }
+    function fail(error: unknown) {
+      cleanup();
+      reject(error);
+    }
+    function abort() {
+      fail(signal.reason);
+    }
+    async function check() {
+      if (done || reading) return;
+      reading = true;
+      try {
+        const value = await read();
+        if (!done && value !== undefined) {
+          cleanup();
+          resolve(value);
+        }
+      } catch (error) {
+        if (!done && walletErrorKind(error) !== 'pending') fail(error);
+      } finally {
+        reading = false;
+      }
+    }
+    signal.addEventListener('abort', abort, { once: true });
+    provider.on(event, check);
+    void check();
+  });
+}
+
+export async function connectWallet(
+  provider: EIP1193Provider,
+  chain: Chain,
+  signal: AbortSignal,
+  notify: (stage: WalletStage) => void,
+  beforeSwitch?: () => Promise<unknown>,
+  assertCurrent?: () => void,
+): Promise<Address> {
+  const active = () => {
+    signal.throwIfAborted();
+    assertCurrent?.();
+  };
+  const account = async () => (await provider.request({ method: 'eth_accounts' }))[0];
+  active();
+  notify('walletConnect');
+  let selected: Address | undefined;
+  try {
+    selected = await account();
+    active();
+    if (!selected) selected = (await provider.request({ method: 'eth_requestAccounts' }))[0];
+  } catch (error) {
+    active();
+    if (walletErrorKind(error) !== 'pending') throw error;
+    notify('waitAccount');
+    selected = await waitForWallet(provider, 'accountsChanged', signal, account);
+  }
+  active();
+  if (!selected) throw Error('changed');
+  const address = getAddress(selected);
+  notify('walletSwitch');
+  await beforeSwitch?.();
+  try {
+    await ensureWalletNetwork(provider, chain, active);
+  } catch (error) {
+    active();
+    if (walletErrorKind(error) !== 'pending') throw error;
+    notify('waitNetwork');
+    await waitForWallet(provider, 'chainChanged', signal, async () => {
+      const id = await provider.request({ method: 'eth_chainId' });
+      return Number(id) === chain.id ? id : undefined;
+    });
+  }
+  active();
+  return address;
+}

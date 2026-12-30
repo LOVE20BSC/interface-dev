@@ -445,6 +445,17 @@ main > .section-title:first-child,
 .data-card > div > span,
 .wallet-network {
   text-align: center;
+  margin-bottom: 10px;
+}
+.wallet-wait {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.wallet-wait strong {
+  color: var(--accent);
+  font-size: 16px;
 }
 .wallet-network > span {
   display: block;

@@ -1,7 +1,7 @@
 import { Check, PlugZap, Wallet, ChevronRight } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getAddress } from 'viem';
+import { connectWallet, type WalletStage } from '../../../packages/chain/walletConnection';
 import {
   identities,
   deployment,
@@ -10,11 +10,7 @@ import {
   verifyDeployment,
 } from '../../../packages/chain/deployment';
 import { local, verifyWalletAccount, type Identity } from '../../../packages/chain/wallet';
-import {
-  ensureWalletNetwork,
-  walletErrorKind,
-  walletNetworkName,
-} from '../../../packages/chain/walletNetwork';
+import { walletErrorKind, walletNetworkName } from '../../../packages/chain/walletNetwork';
 import { copy, roles, type Lang, type Role } from '../copy';
 import { rolesForTesting, getRole } from '../preferences';
 import { NumberValue } from './NumberValue';
@@ -35,11 +31,12 @@ export function IdentitySheet({
 }) {
   const t = copy[lang];
   const [error, setError] = useState('');
-  const [pending, setPending] = useState<'walletConnect' | 'walletSwitch' | 'lookup'>();
+  const [pending, setPending] = useState<WalletStage | 'lookup'>();
+  const waiting = pending === 'waitAccount' || pending === 'waitNetwork';
   const [testInstance, setTestInstance] = useState(current?.testInstance);
   const testRoles = rolesForTesting(testInstance);
   const [entries, setEntries] = useState<Identity[]>();
-  const attempt = useRef(0);
+  const attempt = useRef<AbortController | null>(null);
   const revision = useRef(0);
   const balance = useQuery({
     queryKey: ['native', deployment.digest, current?.account],
@@ -54,7 +51,8 @@ export function IdentitySheet({
       setError('');
     }
     function disconnect() {
-      attempt.current++;
+      attempt.current?.abort();
+      attempt.current = null;
       reset();
       setPending(undefined);
       setError(t.walletChanged);
@@ -63,32 +61,40 @@ export function IdentitySheet({
     provider?.on('chainChanged', reset);
     provider?.on('disconnect', disconnect);
     return () => {
-      attempt.current++;
+      attempt.current?.abort();
+      attempt.current = null;
       revision.current++;
       provider?.removeListener('accountsChanged', reset);
       provider?.removeListener('chainChanged', reset);
       provider?.removeListener('disconnect', disconnect);
     };
   }, [t]);
+  function stopWaiting() {
+    attempt.current?.abort();
+    attempt.current = null;
+    setPending(undefined);
+  }
   async function connect() {
-    if (pending) return;
+    if (attempt.current) return;
     const provider = window.ethereum;
     if (!provider) return setError(t.noWallet);
-    const id = ++attempt.current;
+    const controller = new AbortController();
+    attempt.current = controller;
     function assertActive() {
-      if (attempt.current !== id || provider !== window.ethereum) throw Error('changed');
+      if (attempt.current !== controller || provider !== window.ethereum) throw Error('changed');
     }
     setError('');
     setEntries(undefined);
-    setPending('walletConnect');
     try {
-      const accounts = await provider.request({ method: 'eth_requestAccounts' });
+      const account = await connectWallet(
+        provider,
+        chain,
+        controller.signal,
+        setPending,
+        verifyDeployment,
+        assertActive,
+      );
       assertActive();
-      if (!accounts[0]) throw Error('changed');
-      const account = getAddress(accounts[0]);
-      setPending('walletSwitch');
-      await verifyDeployment();
-      await ensureWalletNetwork(provider, chain, assertActive);
       // Switching may emit chainChanged. Only invalidate lookups started after the switch.
       const request = revision.current;
       setPending('lookup');
@@ -104,7 +110,11 @@ export function IdentitySheet({
       }
       setEntries(nfts.map((nft) => ({ ...nft, account })));
     } catch (cause) {
-      if (attempt.current !== id) return;
+      if (attempt.current !== controller) return;
+      if (cause instanceof Error && cause.message === 'walletTimeout') {
+        setError(t.walletTimeout);
+        return;
+      }
       const reason = walletErrorKind(cause);
       const hints = {
         rejected: t.walletRejected,
@@ -116,7 +126,10 @@ export function IdentitySheet({
       };
       setError(hints[reason]);
     } finally {
-      if (attempt.current === id) setPending(undefined);
+      if (attempt.current === controller) {
+        attempt.current = null;
+        setPending(undefined);
+      }
     }
   }
   return (
@@ -191,17 +204,26 @@ export function IdentitySheet({
           {error}
         </p>
       )}
+      {waiting && (
+        <div role="status" className="wallet-wait">
+          <strong>{t[pending]}</strong>
+          <span>{t.walletWaitHint}</span>
+        </div>
+      )}
       <p className="subtext wallet-network">
         {walletNetworkName(chain)} · {chain.id} · {chain.nativeCurrency.symbol}
-        {error && <span>{deployment.rpc}</span>}
+        {(error === t.walletChanged ||
+          error === t.walletNetwork ||
+          error === t.walletUnsupported ||
+          error === t.walletError) && <span>{deployment.rpc}</span>}
       </p>
       <button
-        onClick={connect}
-        disabled={!!pending}
-        className={testRoles.length ? 'cta outline' : 'cta'}
+        onClick={waiting ? stopWaiting : connect}
+        disabled={!!pending && !waiting}
+        className={testRoles.length || waiting ? 'cta outline' : 'cta'}
       >
-        <Wallet size={17} />
-        {pending ? t[pending] : t.connect}
+        {!waiting && <Wallet size={17} />}
+        {waiting ? t.stopWaiting : pending ? t[pending] : t.connect}
       </button>
       {HostedTestAccess && !local && !testInstance && !pending && !entries && (
         <Suspense fallback={null}>

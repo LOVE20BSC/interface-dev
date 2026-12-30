@@ -12,7 +12,8 @@ const { round, roles }: typeof __SCENARIOS__ = JSON.parse(
 const partner = roles.find((role) => role.memberId === '4')!;
 const member = roles.find((role) => role.memberId === '2')!;
 
-type WalletMode = 'connected' | 'unknown' | 'cancel' | 'mismatch';
+type WalletMode =
+  'connected' | 'unknown' | 'cancel' | 'mismatch' | 'pendingAccount' | 'pendingSwitch';
 type WalletEvent = { method: string; params?: unknown[]; code?: number; hash?: string };
 type TestWallet = { trace: WalletEvent[]; mismatch: boolean };
 
@@ -45,8 +46,8 @@ async function installWallet(page: Page, mode: WalletMode) {
     ({ account, rpc, mode }) => {
       type Listener = (value: string | string[]) => void;
       const listeners = new Map<string, Set<Listener>>();
-      let accounts = [account];
-      let chainId = mode === 'unknown' || mode === 'cancel' ? '0x38' : '0x7a69';
+      let accounts = mode === 'pendingAccount' ? [] : [account];
+      let chainId = ['unknown', 'cancel', 'pendingSwitch'].includes(mode) ? '0x38' : '0x7a69';
       let configured = mode !== 'unknown';
       let cancel = mode === 'cancel';
       const trace: WalletEvent[] = [];
@@ -56,6 +57,13 @@ async function installWallet(page: Page, mode: WalletMode) {
         async request({ method, params }: { method: string; params?: unknown[] }) {
           const entry: WalletEvent = { method, params };
           trace.push(entry);
+          if (
+            (mode === 'pendingAccount' && method === 'eth_requestAccounts') ||
+            (mode === 'pendingSwitch' && method === 'wallet_switchEthereumChain')
+          ) {
+            entry.code = -32002;
+            throw Object.assign(Error('Request already pending'), { code: entry.code });
+          }
           if (method === 'eth_requestAccounts' || method === 'eth_accounts') return accounts;
           if (method === 'eth_chainId') return chainId;
           if (method === 'wallet_switchEthereumChain') {
@@ -120,6 +128,18 @@ const walletTrace = (page: Page) =>
 const networkActions = (trace: WalletEvent[]) =>
   trace.filter(({ method }) => method.startsWith('wallet_') || method === 'chainChanged');
 
+async function emitWalletEvent(page: Page, event: string, value: string | string[]) {
+  await page.evaluate(
+    ({ event, value }) => {
+      const wallet = window.ethereum as typeof window.ethereum & {
+        emit(event: string, value: string | string[]): void;
+      };
+      wallet.emit(event, value);
+    },
+    { event, value },
+  );
+}
+
 async function openWallet(page: Page, mode: WalletMode) {
   const blocked = await installWallet(page, mode);
   await page.goto('/#/partner?round=' + round, { waitUntil: 'domcontentloaded' });
@@ -160,11 +180,25 @@ async function verifyMember(trace: WalletEvent[]) {
 }
 
 for (const [mode, title] of [
+  ['connected', '已授权的钱包通过 eth_accounts 加载 NFT，跳过授权请求'],
+  ['pendingAccount', '授权返回 -32002，钱包确认账户后自动加载 NFT'],
+  ['pendingSwitch', '切链返回 -32002，钱包确认网络后自动加载 NFT'],
   ['unknown', '4902 后按实际 RPC 添加一次本地链，切换并加载钱包 NFT'],
   ['cancel', '已配置网络切换遭 4001 拒绝，原地重试后加载 NFT'],
 ] as const) {
   test(title, async ({ page }) => {
     const { blocked, identity, sheet, connect, nft } = await openWallet(page, mode);
+    if (mode === 'pendingAccount' || mode === 'pendingSwitch') {
+      const pending = mode === 'pendingAccount' ? 'eth_requestAccounts' : switchCall.method;
+      await expect
+        .poll(async () => (await walletTrace(page)).find((e) => e.code === -32002)?.method)
+        .toBe(pending);
+      await expect(sheet.getByRole('status')).toContainText(/钱包|等待/);
+      await expect(nft).toHaveCount(0);
+      if (mode === 'pendingAccount')
+        await emitWalletEvent(page, 'accountsChanged', [partner.address]);
+      else await emitWalletEvent(page, 'chainChanged', '0x7a69');
+    }
     if (mode === 'cancel') {
       await expect(sheet.getByRole('alert')).toContainText('已取消钱包请求');
       await expect(nft).toHaveCount(0);
@@ -199,8 +233,15 @@ for (const [mode, title] of [
       ]);
       const { rpcUrls } = actions[1].params![0] as { rpcUrls: string[] };
       expect([endpoint.origin, endpoint.href]).toContain(rpcUrls[0]);
-    } else {
+    } else if (mode === 'cancel') {
       expect(actions).toEqual([{ ...switchCall, code: 4001 }, switchCall, changed]);
+    } else {
+      expect(actions).toEqual(
+        mode === 'pendingSwitch' ? [{ ...switchCall, code: -32002 }, changed] : [],
+      );
+      expect(trace.some(({ method }) => method === 'eth_accounts')).toBe(true);
+      const requests = trace.filter(({ method }) => method === 'eth_requestAccounts');
+      expect(requests).toHaveLength(mode === 'pendingAccount' ? 1 : 0);
     }
     await verifyMember(trace);
     expect(trace.some(({ method }) => method === 'eth_sendTransaction')).toBe(false);
@@ -284,15 +325,7 @@ test('钱包拒签后仍可铸造，切换账户或网络清除身份，社区�
     await expect(identity).toContainText(role.name + '#' + role.memberId);
   }
   async function change(event: string, value: string | string[]) {
-    await page.evaluate(
-      ({ event, value }) => {
-        const wallet = window.ethereum as typeof window.ethereum & {
-          emit(event: string, value: string | string[]): void;
-        };
-        wallet.emit(event, value);
-      },
-      { event, value },
-    );
+    await emitWalletEvent(page, event, value);
     await expect(identity).toHaveText('');
     await expect(page.getByText('连接钱包后选择一个成员 NFT。')).toBeVisible();
   }
