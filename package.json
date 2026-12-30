@@ -9,6 +9,12 @@
   },
   "scripts": {
     "dev": "vite",
+    "local:start": "node tooling/local.mjs start",
+    "local:stop": "node tooling/local.mjs stop",
+    "local:status": "node tooling/local.mjs status",
+    "local:reset": "node tooling/local.mjs reset",
+    "local:sync": "node tooling/local.mjs sync",
+    "local:test": "node tooling/local.mjs test",
     "preview": "vite preview",
     "build": "pnpm abis:check && pnpm typecheck && vite build",
     "sync:anvil": "node tooling/catalog.mjs sync",

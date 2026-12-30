@@ -100,9 +100,9 @@ function publicScenarios(source, deployment) {
   return { round, roles };
 }
 
-function rpcUrl(target, deployment) {
+function rpcUrl(target, deployment, endpoint = process.env.LOVE20_RPC) {
   const local = target === 'dev';
-  const rpc = process.env.LOVE20_RPC ?? (local ? 'http://127.0.0.1:8571' : deployment.rpcUrl);
+  const rpc = endpoint ?? (local ? 'http://127.0.0.1:8571' : deployment.rpcUrl);
   assert(URL.canParse(rpc), 'Missing or invalid ' + target + ' RPC URL');
   const url = new URL(rpc);
   assert(!url.username && !url.password && !url.hash, 'Use an RPC URL without credentials');
@@ -126,7 +126,7 @@ function rpcUrl(target, deployment) {
 }
 
 // Stage the complete verified set. A second sync cannot publish over a live transaction.
-function publish(networks, files) {
+export function publish(networks, files) {
   mkdirSync(networks, { recursive: true });
   const stage = join(networks, '.sync-dev');
   mkdirSync(stage);
@@ -156,7 +156,13 @@ function publish(networks, files) {
 }
 
 // CLI checks and Vite use the same lock, ABI bytes and scenario allowlist.
-export function catalog({ target = process.env.LOVE20_TARGET ?? 'dev', root = '.', input } = {}) {
+export function catalog({
+  target = process.env.LOVE20_TARGET ?? 'dev',
+  root = '.',
+  input,
+  endpoint,
+  dryRun = false,
+} = {}) {
   assert(['dev', 'test', 'prod'].includes(target), 'LOVE20_TARGET must be dev, test or prod');
   const local = target === 'dev';
   const sync = input !== undefined;
@@ -179,12 +185,14 @@ export function catalog({ target = process.env.LOVE20_TARGET ?? 'dev', root = '.
   } else {
     assert(chainId !== 31337 && network !== 'anvil31337_dev', 'Choose a public deployment');
   }
+  const pinned = sync
+    ? { profile: network, manifestSha256: digest }
+    : JSON.parse(read(lock, target));
   if (!sync) {
-    const pinned = JSON.parse(read(lock, target));
     assert.equal(pinned.profile, network, 'Deployment profile differs from lock');
     assert.equal(pinned.manifestSha256, digest, 'Deployment changed, resync its entire export');
   }
-  const rpc = rpcUrl(target, data);
+  const rpc = rpcUrl(target, data, endpoint);
   const fingerprints = data.provenance?.abiSha256;
   assert(contracts && fingerprints, 'Missing contracts or ABI fingerprints');
   for (const name of required) {
@@ -250,16 +258,17 @@ export function catalog({ target = process.env.LOVE20_TARGET ?? 'dev', root = '.
       scenarios = publicScenarios(JSON.parse(read(source, target)), sync ? data : undefined);
     }
   }
+  const files = new Map();
   if (sync) {
-    const files = new Map();
     for (const [file, abi] of abis) files.set(join(abiDirectory, file), abi);
     files.set(manifest, bytes);
     files.set(snapshotPath, formatted(snapshot));
     files.set(join(directory, 'scenarios.json'), formatted(scenarios));
-    files.set(lock, formatted({ profile: network, manifestSha256: digest }));
-    publish(networks, files);
+    files.set(lock, formatted(pinned));
+    if (!dryRun) publish(networks, files);
   }
   const deployment = { target, network, chainId, rpc, addresses, block: deployBlock, digest };
+  if (dryRun) return { deployment, scenarios, abis, snapshot, bytes, pinned, files };
   return { deployment, scenarios, abis };
 }
 

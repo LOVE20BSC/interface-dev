@@ -4,27 +4,27 @@
 
 ## 运行
 
-需要 Node.js 22.12+ 和 pnpm 11.5.1。CI 使用 Node.js 24。首次搭建时，安装依赖后先[准备本机场景](#在独立端口准备六种身份)，再启动开发服务。
+需要 Node.js 22.12+ 和 pnpm 11.5.1。CI 使用 Node.js 24。首次搭建先在同一父目录准备 `anvil` 和各合约仓、子模块、DEX 构建产物及 Foundry 工具。[本机环境要求](https://github.com/LOVE20BSC/anvil/blob/main/README.md#1-快速开始)
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev --port 5190 --strictPort
+pnpm local:start
 ```
 
 打开[我的](http://127.0.0.1:5190/#/mine)。开发版默认连接浏览器所在机器的 `http://127.0.0.1:8571`。在「应用 → 社区与数据」核对节点、区块和部署信息。
 
 ### 在独立端口准备六种身份
 
-在相邻的 `anvil` 仓按[场景说明](https://github.com/LOVE20BSC/anvil/blob/main/README.md#链群行动与合伙分账)准备 8571。已有匹配的部署和场景时可直接启动客户端。8545 留给人工链，自动化不得访问。
+`pnpm local:start` 首次在 8571 部署合约，准备六种身份和群聊，核对导出后启动 5190。再次执行会复用运行中的场景。8545 留给人工链。[场景说明](https://github.com/LOVE20BSC/anvil/blob/main/README.md#链群行动与合伙分账)
 
-部署或场景轮次变化后，在本仓同步，再启动或重启开发服务。仅开发版支持同步 Anvil。
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm local:status` | 查看页面地址、节点、区块、阶段和部署状态 |
+| `pnpm local:sync` | 从当前链导出同步开发版配置和 ABI，重启已托管的前端。同步后用 `git diff -- networks` 检查变更 |
+| `pnpm local:stop` | 停止本工具启动的前端和链。链停止后内存中的交易记录会丢失 |
+| `pnpm local:reset --yes` | 重建体验链和六种身份，再启动前端 |
 
-```sh
-pnpm sync:anvil -- ../anvil/.anvil/8571/export
-pnpm abis:check
-```
-
-使用其他独立端口时，替换导出路径中的端口，并为 `pnpm dev` 或 `pnpm e2e` 设置对应的 `LOVE20_RPC`。
+自选端口时，以上命令和启动命令都带上同一组参数，例如 `pnpm local:start --port 8624 --web-port 5192`。若提示部署有差异，核对后运行 `pnpm local:sync`，再执行 `pnpm local:start`。前端日志在 `.local/web-<端口>/web.log`。
 
 ### 试用路径
 
@@ -59,16 +59,16 @@ pnpm abis:check
 
 ### 独立验收链
 
-在 **8614** [准备独立场景](https://github.com/LOVE20BSC/anvil/blob/main/README.md#链群行动与合伙分账)，测试期间独占该链。若部署或轮次与本仓不同，按[同步步骤](#在独立端口准备六种身份)将导出路径中的 8571 换成 8614。
+`pnpm local:test` 在空闲端口 8614 创建独立场景，依次执行 `pnpm check`、`pnpm build` 和 `pnpm e2e`，结束后停止验收链。首次运行先安装 Chromium。
 
 ```sh
 pnpm exec playwright install chromium
-pnpm e2e
+pnpm local:test
 ```
 
 Playwright 在 5191 启动前端，串行运行用例。写入前创建快照，结束后恢复并核对交易池和出块模式。关闭定时出块时，还会核对区块和状态根。
 
-每个用例的 `chain-and-ui.json` 和 `trace.zip` 保存在 `test-results/5191/<用例>/`。同端口重跑会刷新结果，可用 `E2E_PORT` 更换前端端口。
+每个用例的 `chain-and-ui.json` 和 `trace.zip` 保存在 `test-results/5191/<用例>/`。同端口重跑会刷新结果。自选端口可用 `pnpm local:test --test-port 8726 --e2e-port 5296`。
 
 | 核验内容 | [证据文件](e2e/evidence.ts)中的字段 |
 | --- | --- |
