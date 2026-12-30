@@ -47,6 +47,7 @@ pnpm local:start
 
 | 任务 | 入口 |
 | --- | --- |
+| 查看原型设计 | [六角色交互原型](docs/product/prototype/love20-roles-prototype.html) · 在浏览器中直接打开本地 HTML，使用模拟数据切换场景 |
 | 查页面、会话和语言 | [移动客户端](apps/web/) · [语言与主题](http://127.0.0.1:5190/#/appearance) |
 | 核对业务规则和取整方式 | [协议计算](packages/protocol/) · [合伙分账核验](docs/product/three-line/partner.md) |
 | 查区块快照、钱包、交易和回执 | [链上读写](packages/chain/) · [交易发送](packages/chain/wallet.ts) |
