@@ -59,6 +59,71 @@ it('reuses an authorized account without another prompt', async () => {
   expect(prompts).toEqual([]);
 });
 
+const readCases = [
+  ['eth_accounts', 'walletAccountsUnavailable'],
+  ['eth_chainId', 'walletChainUnavailable'],
+  ['afterSwitch', 'walletChainUnavailable'],
+] as const;
+
+function interruptedRead(stage: (typeof readCases)[number][0], failures: number) {
+  const stop = new AbortController();
+  const notify = vi.fn();
+  const request = vi.fn();
+  const provider: EIP1193Provider = Object.assign(new EventEmitter(), { request });
+  const prompts: string[] = [];
+  const reads: number[] = [];
+  const start = Date.now();
+  const target = stage === 'afterSwitch' ? 'eth_chainId' : stage;
+  let network = stage === 'afterSwitch' ? '0x1' : '0x38';
+  request.mockImplementation(async ({ method }) => {
+    if (method === target && network === '0x38') {
+      reads.push(Date.now() - start);
+      if (reads.length <= failures)
+        throw { code: -32603, data: { originalError: { code: -32002 } } };
+    }
+    if (method === 'eth_accounts') return [address];
+    if (method === 'eth_chainId') return network;
+    prompts.push(method);
+    if (method !== switchChain) throw Error('Unexpected prompt: ' + method);
+    network = '0x38';
+    return null;
+  });
+  const result = connectWallet(provider, chain, stop.signal, notify);
+  return { result, notify, stop, reads, prompts };
+}
+
+for (const [stage, reason] of readCases) {
+  it('retries an unavailable read without prompting again: ' + stage, async () => {
+    const { result, notify, reads, prompts } = interruptedRead(stage, 2);
+    await Promise.all([expect(result).resolves.toBe(address), vi.runAllTimersAsync()]);
+    expect(reads).toEqual([0, 150, 550]);
+    expect(prompts).toEqual(stage === 'afterSwitch' ? [switchChain] : []);
+    expect(notify.mock.calls.flat()).toEqual(['walletConnect', 'walletSwitch']);
+  });
+
+  it('reports the unavailable read after three attempts: ' + stage, async () => {
+    const { result, notify, reads, prompts } = interruptedRead(stage, 3);
+    const error = result.catch((cause: unknown) => cause);
+    await vi.runAllTimersAsync();
+    expect(await error).toBeInstanceOf(Error);
+    expect(await error).toMatchObject({ reason });
+    expect(reads).toEqual([0, 150, 550]);
+    expect(prompts).toEqual(stage === 'afterSwitch' ? [switchChain] : []);
+    expect(notify).not.toHaveBeenCalledWith('waitAccount');
+    expect(notify).not.toHaveBeenCalledWith('waitNetwork');
+  });
+
+  it('stops read retries when the sheet closes: ' + stage, async () => {
+    const { result, stop, reads, prompts } = interruptedRead(stage, 2);
+    await vi.advanceTimersByTimeAsync(100);
+    stop.abort();
+    await Promise.all([expect(result).rejects.toBe(stop.signal.reason), vi.runAllTimersAsync()]);
+    expect(reads).toEqual([0]);
+    expect(prompts).toEqual(stage === 'afterSwitch' ? [switchChain] : []);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+}
+
 for (const method of [authorize, switchChain, addChain]) {
   it.each(['event', 'poll'])(
     'resumes pending ' + method + ' by %s without repeating the prompt',

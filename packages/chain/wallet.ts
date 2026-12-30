@@ -7,6 +7,7 @@ import {
   type ReplacementReturnType,
 } from 'viem';
 import { client, deployment, owner, verifyDeployment } from './deployment';
+import { readForConnection, walletErrorKind, WalletReadError } from './walletNetwork';
 
 interface WriteCall {
   readonly address: Address;
@@ -129,28 +130,64 @@ export class WalletMismatch extends Error {
   }
 }
 
-export async function verifyWalletAccount(provider: EIP1193Provider, account: Address) {
-  const head = await client.getBlock();
-  // Pin the height while a newly switched wallet catches up. Retry read-only calls only.
-  for (const delay of [0, 150, 400]) {
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+export async function verifyWalletAccount(
+  provider: EIP1193Provider,
+  account: Address,
+  assertActive?: () => void,
+) {
+  const head = await readForConnection(
+    'rpcBlockUnavailable',
+    () => client.getBlock(),
+    assertActive,
+  );
+  const height = numberToHex(head.number);
+  async function readBlock(tag: Hex | 'latest') {
     const [chain, accounts] = await Promise.all([
-      provider.request({ method: 'eth_chainId' }),
-      provider.request({ method: 'eth_accounts' }),
+      readForConnection(
+        'walletChainUnavailable',
+        () => provider.request({ method: 'eth_chainId' }),
+        assertActive,
+      ),
+      readForConnection(
+        'walletAccountsUnavailable',
+        () => provider.request({ method: 'eth_accounts' }),
+        assertActive,
+      ),
     ]);
+    assertActive?.();
     if (Number(chain) !== deployment.chainId) throw new WalletMismatch('walletNetwork');
     if (!accounts[0] || !isAddressEqual(accounts[0], account))
       throw new WalletMismatch('walletAccountChanged');
-    const common = await provider.request({
+    const block = await provider.request({
       method: 'eth_getBlockByNumber',
-      params: [numberToHex(head.number), false],
+      params: [tag, false],
     });
-    if (!common?.hash) continue;
-    if (common.hash.toLowerCase() !== head.hash.toLowerCase())
-      throw new WalletMismatch('walletBlockMismatch');
-    return;
+    return block?.hash ? block : null;
   }
-  throw new WalletMismatch('walletMissingBlock');
+  // A newly switched provider may serve the head before numbered lookups work.
+  // A different height cannot establish that the two RPCs agree on this block.
+  let common;
+  try {
+    common = await readForConnection(
+      'walletBlockUnavailable',
+      () => readBlock(height),
+      assertActive,
+    );
+  } catch (error) {
+    if (!(error instanceof WalletReadError) || error.reason !== 'walletBlockUnavailable')
+      throw error;
+    try {
+      common = await readBlock('latest');
+    } catch (fallback) {
+      if (fallback instanceof WalletReadError || walletErrorKind(fallback) !== 'unavailable')
+        throw fallback;
+      throw error;
+    }
+    if (!common?.number || BigInt(common.number) !== head.number) throw error;
+  }
+  if (!common?.hash) throw new WalletMismatch('walletMissingBlock');
+  if (common.hash.toLowerCase() !== head.hash.toLowerCase())
+    throw new WalletMismatch('walletBlockMismatch');
 }
 
 type RecordHash = (hash: Hex, replaced?: Hex) => void;

@@ -161,3 +161,55 @@ it('stops if the member owner or the checked wallet changes', async () => {
   expect(replacement).not.toHaveBeenCalled();
   expect(broadcast).not.toHaveBeenCalled();
 });
+
+it.each([
+  ['0xc', '0xab', undefined],
+  ['0xd', '0xab', 'walletBlockUnavailable'],
+  ['0xc', '0xcd', 'changed'],
+] as const)(
+  'only accepts the latest block at the pinned height and hash (%s, %s)',
+  async (number, hash, reason) => {
+    provider.mockImplementation(async ({ method, params }) => {
+      if (method === 'eth_chainId') return '0x38';
+      if (method === 'eth_accounts') return [identity.account];
+      if (method === 'eth_getBlockByNumber') {
+        if (params[0] !== 'latest') throw { code: -32002 };
+        return { number, hash };
+      }
+      if (method === 'eth_sendTransaction') return original.hash;
+      throw Error(method);
+    });
+    const check = vi.fn();
+    const result = send({ ...call, check });
+    if (reason) {
+      await expect(result).rejects.toThrow(reason);
+      expect(client.call).not.toHaveBeenCalled();
+      expect(check).not.toHaveBeenCalled();
+      expect(broadcast).not.toHaveBeenCalled();
+    } else {
+      await expect(result).resolves.toBe(original.hash);
+      expect(broadcast).toHaveBeenCalledWith(original.hash);
+    }
+    const reads = provider.mock.calls
+      .map(([request]) => request)
+      .filter((r) => r.method === 'eth_getBlockByNumber');
+    expect(reads.map((r) => r.params)).toEqual([
+      ['0xc', false],
+      ['0xc', false],
+      ['0xc', false],
+      ['latest', false],
+    ]);
+  },
+);
+
+it('never retries a signature rejected with resource unavailable', async () => {
+  provider.mockImplementation(async ({ method }) => {
+    if (method === 'eth_chainId') return '0x38';
+    if (method === 'eth_accounts') return [identity.account];
+    if (method === 'eth_getBlockByNumber') return { hash: '0xab' };
+    throw { code: -32002 };
+  });
+  await expect(send({ ...call, check: vi.fn() })).rejects.toMatchObject({ code: -32002 });
+  expect(provider.mock.calls.filter(([r]) => r.method === 'eth_sendTransaction')).toHaveLength(1);
+  expect(broadcast).not.toHaveBeenCalled();
+});

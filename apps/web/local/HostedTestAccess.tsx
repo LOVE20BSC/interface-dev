@@ -1,6 +1,5 @@
 import { FlaskConical } from 'lucide-react';
 import { useState } from 'react';
-import { deployment } from '../../../packages/chain/deployment';
 import type { Lang } from '../copy';
 import { isHostedDev, verifyTestAccess } from './testAccess';
 
@@ -47,11 +46,7 @@ export default function HostedTestAccess({
         <FlaskConical size={17} />
         {pending ? t.checking : t.enable}
       </button>
-      <p className="subtext wallet-network">
-        {deployment.rpc}
-        <br />
-        {t.note}
-      </p>
+      <p className="subtext wallet-network">{t.note}</p>
       {failed && (
         <p className="error-msg" role="alert">
           {t.failed}

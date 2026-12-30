@@ -113,7 +113,9 @@ it('uses the public deployment and switches again when adding does not select th
 
 it.each([
   [{ code: 4001, cause: { code: 4902 } }, 'rejected'],
-  [{ cause: { code: -32002 } }, 'pending'],
+  [{ code: -32002 }, 'unavailable'],
+  [{ cause: { code: -32002 } }, 'unavailable'],
+  [{ code: -32603, data: { originalError: { code: '-32002' } } }, 'unavailable'],
   [{ code: 4200 }, 'unsupported'],
   [{ error: { code: -32601 } }, 'unsupported'],
   [{ code: -32004 }, 'unsupported'],

@@ -7,10 +7,10 @@ export function walletNetworkName(chain: Chain): string {
   return chain.name;
 }
 
-type WalletErrorKind = 'rejected' | 'pending' | 'unsupported' | 'network' | 'unknown';
+type WalletErrorKind = 'rejected' | 'unavailable' | 'unsupported' | 'network' | 'unknown';
 const errors = new Map<number, WalletErrorKind>([
   [4001, 'rejected'],
-  [-32002, 'pending'],
+  [-32002, 'unavailable'],
   [4200, 'unsupported'],
   [-32601, 'unsupported'],
   [-32004, 'unsupported'],
@@ -38,6 +38,42 @@ export function walletErrorKind(error: unknown): WalletErrorKind {
   if (code !== undefined) return errors.get(code) ?? 'unknown';
   if (error instanceof Error && error.message === 'network') return 'network';
   return 'unknown';
+}
+
+export class WalletReadError extends Error {
+  constructor(
+    readonly reason:
+      | 'walletAccountsUnavailable'
+      | 'walletChainUnavailable'
+      | 'walletBlockUnavailable'
+      | 'rpcDeploymentUnavailable'
+      | 'rpcIdentitiesUnavailable'
+      | 'rpcBlockUnavailable',
+    cause: unknown,
+  ) {
+    super(reason, { cause });
+  }
+}
+
+// EIP-1474 uses -32002 for an unavailable resource. Only interactive wallet
+// calls can interpret it as an outstanding prompt. Never replay those here.
+export async function readForConnection<T>(
+  reason: WalletReadError['reason'],
+  read: () => Promise<T>,
+  assertActive?: () => void,
+): Promise<T> {
+  const delays = [150, 400];
+  for (let attempt = 0; ; attempt++) {
+    assertActive?.();
+    try {
+      const result = await read();
+      if (result !== null || attempt === delays.length) return result;
+    } catch (error) {
+      if (error instanceof WalletReadError || walletErrorKind(error) !== 'unavailable') throw error;
+      if (attempt === delays.length) throw new WalletReadError(reason, error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+  }
 }
 
 function allowedRpc(rpc: string, local: boolean) {
@@ -71,7 +107,9 @@ export async function ensureWalletNetwork(
     }
   }
   async function matches() {
-    const current = await request(() => provider.request({ method: 'eth_chainId' }));
+    const current = await readForConnection('walletChainUnavailable', () =>
+      request(() => provider.request({ method: 'eth_chainId' })),
+    );
     if (typeof current !== 'string' || !/^0x[0-9a-f]+$/i.test(current)) throw Error('network');
     return Number(current) === chain.id;
   }

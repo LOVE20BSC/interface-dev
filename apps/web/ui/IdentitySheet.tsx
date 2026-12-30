@@ -16,7 +16,12 @@ import {
   WalletMismatch,
   type Identity,
 } from '../../../packages/chain/wallet';
-import { walletErrorKind, walletNetworkName } from '../../../packages/chain/walletNetwork';
+import {
+  readForConnection,
+  walletErrorKind,
+  walletNetworkName,
+  WalletReadError,
+} from '../../../packages/chain/walletNetwork';
 import { copy, roles, type Lang, type Role } from '../copy';
 import { rolesForTesting, getRole } from '../preferences';
 import { NumberValue } from './NumberValue';
@@ -102,9 +107,13 @@ export function IdentitySheet({
       assertActive();
       expectedAccount.current = account;
       setPending('lookup');
-      const nfts = await identities(account);
+      const nfts = await readForConnection(
+        'rpcIdentitiesUnavailable',
+        () => identities(account),
+        assertActive,
+      );
       assertActive();
-      await verifyWalletAccount(provider, account);
+      await verifyWalletAccount(provider, account, assertActive);
       assertActive();
       if (!nfts.length) {
         select({ account, id: 0n, name: t.none });
@@ -115,6 +124,10 @@ export function IdentitySheet({
     } catch (cause) {
       if (attempt.current !== controller) return;
       expectedAccount.current = undefined;
+      if (cause instanceof WalletReadError) {
+        setError(t[cause.reason] + ' (RPC -32002)');
+        return;
+      }
       if (cause instanceof WalletMismatch) {
         setError(t[cause.reason]);
         return;
@@ -129,7 +142,7 @@ export function IdentitySheet({
       const reason = walletErrorKind(cause);
       const hints = {
         rejected: t.walletRejected,
-        pending: t.walletPending,
+        unavailable: t.walletError,
         unsupported: t.walletUnsupported,
         network: t.walletNetwork,
         unknown:
@@ -223,11 +236,7 @@ export function IdentitySheet({
       )}
       <p className="subtext wallet-network">
         {walletNetworkName(chain)} · {chain.id} · {chain.nativeCurrency.symbol}
-        {(error === t.walletNetwork ||
-          error === t.walletBlockMismatch ||
-          error === t.walletMissingBlock ||
-          error === t.walletUnsupported ||
-          error === t.walletError) && <span>{deployment.rpc}</span>}
+        {(__LOCAL__ || error) && <span>{deployment.rpc}</span>}
       </p>
       <button
         onClick={waiting ? stopWaiting : connect}

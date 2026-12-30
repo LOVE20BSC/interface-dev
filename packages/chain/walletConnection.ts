@@ -1,5 +1,10 @@
 import { getAddress, type Address, type Chain, type EIP1193Provider } from 'viem';
-import { ensureWalletNetwork, walletErrorKind } from './walletNetwork';
+import {
+  ensureWalletNetwork,
+  readForConnection,
+  walletErrorKind,
+  WalletReadError,
+} from './walletNetwork';
 
 export type WalletStage = 'walletConnect' | 'walletSwitch' | 'waitAccount' | 'waitNetwork';
 
@@ -41,7 +46,7 @@ function waitForWallet<T>(
           resolve(value);
         }
       } catch (error) {
-        if (!done && walletErrorKind(error) !== 'pending') fail(error);
+        if (!done && walletErrorKind(error) !== 'unavailable') fail(error);
       } finally {
         reading = false;
       }
@@ -64,30 +69,36 @@ export async function connectWallet(
     signal.throwIfAborted();
     assertCurrent?.();
   };
-  const account = async () => (await provider.request({ method: 'eth_accounts' }))[0];
+  const accounts = () => provider.request({ method: 'eth_accounts' });
   active();
   notify('walletConnect');
-  let selected: Address | undefined;
-  try {
-    selected = await account();
-    active();
-    if (!selected) selected = (await provider.request({ method: 'eth_requestAccounts' }))[0];
-  } catch (error) {
-    active();
-    if (walletErrorKind(error) !== 'pending') throw error;
-    notify('waitAccount');
-    selected = await waitForWallet(provider, 'accountsChanged', signal, account);
+  let [selected] = await readForConnection('walletAccountsUnavailable', accounts, active);
+  active();
+  if (!selected) {
+    try {
+      [selected] = await provider.request({ method: 'eth_requestAccounts' });
+    } catch (error) {
+      active();
+      if (walletErrorKind(error) !== 'unavailable') throw error;
+      notify('waitAccount');
+      selected = await waitForWallet(
+        provider,
+        'accountsChanged',
+        signal,
+        async () => (await accounts())[0],
+      );
+    }
   }
   active();
   if (!selected) throw Error('walletNoAccount');
   const address = getAddress(selected);
   notify('walletSwitch');
-  await beforeSwitch?.();
+  if (beforeSwitch) await readForConnection('rpcDeploymentUnavailable', beforeSwitch, active);
   try {
     await ensureWalletNetwork(provider, chain, active);
   } catch (error) {
     active();
-    if (walletErrorKind(error) !== 'pending') throw error;
+    if (error instanceof WalletReadError || walletErrorKind(error) !== 'unavailable') throw error;
     notify('waitNetwork');
     await waitForWallet(provider, 'chainChanged', signal, async () => {
       const id = await provider.request({ method: 'eth_chainId' });
