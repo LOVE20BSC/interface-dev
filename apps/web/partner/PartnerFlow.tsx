@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import { CheckCircle2, CircleAlert, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Address, Hex } from 'viem';
-import type { WriteRequest } from '../../../packages/chain/wallet';
+import { isWalletCheckError, type WriteRequest } from '../../../packages/chain/wallet';
 import { parseShares, percentOf, sameShares } from '../../../packages/protocol/partners';
 import { copy } from './copy';
 import { flowCopy, flowError, type FlowError } from './flowCopy';
@@ -320,6 +320,7 @@ function Flow(props: FlowProps) {
         setResult({ operation, hash, error: 'unverified' });
       } else setResult({ operation, hash });
     } catch (error) {
+      if (isWalletCheckError(error)) return;
       const code = flowError(error);
       setResult({ operation, error: hash ? 'unverified' : code, hash });
       if (hash || code === 'pending' || code === 'changed') {

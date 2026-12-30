@@ -1,12 +1,16 @@
 import {
+  encodeFunctionData,
   isAddressEqual,
+  isHash,
   numberToHex,
+  parseAbi,
+  zeroHash,
   type Address,
   type EIP1193Provider,
   type Hex,
   type ReplacementReturnType,
 } from 'viem';
-import { client, deployment, owner, verifyDeployment } from './deployment';
+import { addresses, client, deployment, owner, verifyDeployment } from './deployment';
 import { readForConnection, walletErrorKind, WalletReadError } from './walletNetwork';
 
 interface WriteCall {
@@ -89,7 +93,7 @@ async function verifySigner(identity: Identity) {
   }
   const provider = window.ethereum;
   if (!provider) throw Error('changed');
-  await verifyWalletAccount(provider, identity.account);
+  await verifyWalletBlock(provider, identity.account);
   return provider;
 }
 
@@ -130,63 +134,96 @@ export class WalletMismatch extends Error {
   }
 }
 
+export function isWalletCheckError(error: unknown): error is WalletMismatch | WalletReadError {
+  return error instanceof WalletMismatch || error instanceof WalletReadError;
+}
+
+// Browsing uses the app's verified RPC. Only a signer needs to prove its node
+// sees the same block, so an unavailable wallet block cannot hide a member NFT.
 export async function verifyWalletAccount(
   provider: EIP1193Provider,
   account: Address,
   assertActive?: () => void,
 ) {
-  const head = await readForConnection(
-    'rpcBlockUnavailable',
-    () => client.getBlock(),
-    assertActive,
-  );
+  const [chain, accounts] = await Promise.all([
+    readForConnection(
+      'walletChainUnavailable',
+      () => provider.request({ method: 'eth_chainId' }),
+      assertActive,
+    ),
+    readForConnection(
+      'walletAccountsUnavailable',
+      () => provider.request({ method: 'eth_accounts' }),
+      assertActive,
+    ),
+  ]);
+  assertActive?.();
+  if (Number(chain) !== deployment.chainId) throw new WalletMismatch('walletNetwork');
+  if (!accounts[0] || !isAddressEqual(accounts[0], account))
+    throw new WalletMismatch('walletAccountChanged');
+}
+
+const blockReader = parseAbi(['function getBlockHash(uint256 blockNumber) view returns (bytes32)']);
+
+// In the pending block, BLOCKHASH can return the latest mined block. A call
+// against that block itself would return zero. Always use the wallet's node.
+async function readHashViaMulticall(
+  provider: EIP1193Provider,
+  number: bigint,
+  unavailable: WalletReadError,
+) {
+  const data = encodeFunctionData({
+    abi: blockReader,
+    functionName: 'getBlockHash',
+    args: [number],
+  });
+  let hash;
+  try {
+    hash = await provider.request({
+      method: 'eth_call',
+      params: [{ to: addresses.Multicall3, data }, 'pending'],
+    });
+  } catch (error) {
+    if (walletErrorKind(error) === 'rejected') throw error;
+    throw unavailable;
+  }
+  if (typeof hash !== 'string' || !isHash(hash) || hash === zeroHash) throw unavailable;
+  return hash;
+}
+
+async function verifyWalletBlock(provider: EIP1193Provider, account: Address) {
+  const head = await readForConnection('rpcBlockUnavailable', () => client.getBlock());
   const height = numberToHex(head.number);
   async function readBlock(tag: Hex | 'latest') {
-    const [chain, accounts] = await Promise.all([
-      readForConnection(
-        'walletChainUnavailable',
-        () => provider.request({ method: 'eth_chainId' }),
-        assertActive,
-      ),
-      readForConnection(
-        'walletAccountsUnavailable',
-        () => provider.request({ method: 'eth_accounts' }),
-        assertActive,
-      ),
-    ]);
-    assertActive?.();
-    if (Number(chain) !== deployment.chainId) throw new WalletMismatch('walletNetwork');
-    if (!accounts[0] || !isAddressEqual(accounts[0], account))
-      throw new WalletMismatch('walletAccountChanged');
+    await verifyWalletAccount(provider, account);
     const block = await provider.request({
       method: 'eth_getBlockByNumber',
       params: [tag, false],
     });
-    return block?.hash ? block : null;
+    if (!block?.hash) return null;
+    if (block.number != null && BigInt(block.number) !== head.number) {
+      if (tag === 'latest') return null;
+      throw new WalletMismatch('walletBlockMismatch');
+    }
+    if (tag === 'latest' && block.number == null) return null;
+    return block.hash;
   }
-  // A newly switched provider may serve the head before numbered lookups work.
-  // A different height cannot establish that the two RPCs agree on this block.
-  let common;
+  let hash;
   try {
-    common = await readForConnection(
-      'walletBlockUnavailable',
-      () => readBlock(height),
-      assertActive,
-    );
+    hash = await readForConnection('walletBlockUnavailable', () => readBlock(height));
   } catch (error) {
     if (!(error instanceof WalletReadError) || error.reason !== 'walletBlockUnavailable')
       throw error;
     try {
-      common = await readBlock('latest');
+      hash = await readBlock('latest');
     } catch (fallback) {
       if (fallback instanceof WalletReadError || walletErrorKind(fallback) !== 'unavailable')
         throw fallback;
-      throw error;
     }
-    if (!common?.number || BigInt(common.number) !== head.number) throw error;
+    if (!hash) hash = await readHashViaMulticall(provider, head.number, error);
   }
-  if (!common?.hash) throw new WalletMismatch('walletMissingBlock');
-  if (common.hash.toLowerCase() !== head.hash.toLowerCase())
+  if (!hash) throw new WalletMismatch('walletMissingBlock');
+  if (hash.toLowerCase() !== head.hash.toLowerCase())
     throw new WalletMismatch('walletBlockMismatch');
 }
 
@@ -283,6 +320,8 @@ export async function sendWrite(
       );
     } else {
       if (!signer || signer !== window.ethereum) throw Error('changed');
+      await verifyWalletAccount(signer, identity.account);
+      if (!stillCurrent() || signer !== window.ethereum) throw Error('changed');
       hash = await signer.request({
         method: 'eth_sendTransaction',
         params: [transaction],

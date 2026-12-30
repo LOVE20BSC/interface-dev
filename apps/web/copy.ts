@@ -79,6 +79,7 @@ const zh = {
   walletError: '钱包连接失败，请检查钱包是否连接到当前网络。',
   walletConnect: '正在连接钱包…',
   walletSwitch: '正在确认钱包网络…',
+  transactionNotSent: '交易未发送',
   walletRejected: '已取消钱包请求，可以重新连接。',
   waitAccount: '等待钱包确认连接',
   waitNetwork: '等待钱包确认网络',
@@ -88,7 +89,7 @@ const zh = {
   walletAccountsUnavailable: '暂时无法读取钱包账户。请检查钱包连接后重试。',
   walletChainUnavailable: '暂时无法读取钱包网络。请在钱包中核对下方网络后重试。',
   walletBlockUnavailable:
-    '账户已授权。钱包节点无法读取区块，请核对钱包中该网络的默认 RPC 与下方地址是否一致。',
+    '钱包无法核对区块。请在钱包的网络设置里核对默认 RPC，确认与下方地址一致后重试。',
   rpcDeploymentUnavailable: '页面无法读取合约部署信息。请检查下方节点是否可用。',
   rpcIdentitiesUnavailable: '页面暂时无法读取成员 NFT 列表。请检查下方节点后重试。',
   rpcBlockUnavailable: '页面无法读取最新区块。请检查下方节点后重试。',
@@ -97,8 +98,7 @@ const zh = {
   walletAccountChanged: '钱包账户已切换或取消授权，请重新连接。',
   walletDisconnected: '钱包已断开，请重新连接。',
   walletMissingBlock: '钱包暂时读不到当前区块。请检查钱包中的 RPC，稍后重试。',
-  walletBlockMismatch:
-    '钱包与当前节点不一致。请在钱包的网络设置中将下方 RPC 设为默认，再重新连接。',
+  walletBlockMismatch: '钱包与当前节点不一致。请在钱包的网络设置中核对下方 RPC 后重试。',
   walletNoAccount: '钱包未返回授权账户，请在钱包中选择要连接的账户后重试。',
   walletChanged: '连接的钱包已更换，请重新连接。',
   localRpc: __LOCAL__ ? '请启动本机测试链，并允许浏览器访问本地网络。' : '',
@@ -191,6 +191,7 @@ const en: typeof zh = {
   walletError: 'Check your wallet connection and network.',
   walletConnect: 'Connecting wallet…',
   walletSwitch: 'Checking your wallet network…',
+  transactionNotSent: 'Transaction not sent',
   walletRejected: 'Wallet request cancelled. Try connecting again.',
   waitAccount: 'Waiting for wallet connection',
   waitNetwork: 'Waiting for network confirmation',
@@ -203,7 +204,7 @@ const en: typeof zh = {
   walletChainUnavailable:
     'Unable to read the network. Check the network below in your wallet and retry.',
   walletBlockUnavailable:
-    'Account authorized. Your wallet could not read the block. Check its default RPC and retry.',
+    'Your wallet could not verify the block. Check that its default RPC matches the address below and retry.',
   rpcDeploymentUnavailable:
     'The app could not read the contract deployment. Check the RPC below and retry.',
   rpcIdentitiesUnavailable: 'The app could not load member NFTs. Check the RPC below and retry.',
@@ -215,7 +216,7 @@ const en: typeof zh = {
   walletMissingBlock:
     'Your wallet cannot read the current block yet. Check its RPC and try again shortly.',
   walletBlockMismatch:
-    'Your wallet and the app see different blocks. Set the RPC below as the default in your wallet and reconnect.',
+    'Your wallet and the app see different blocks. Check the RPC below in your wallet settings and retry.',
   walletNoAccount: 'Select an account and grant access in your wallet, then try again.',
   walletChanged: 'The wallet provider changed. Please reconnect.',
   localRpc: __LOCAL__

@@ -4,7 +4,15 @@ import { copy, type Lang } from '../copy';
 
 export const short = (address: string) =>
   address.length > 17 ? address.slice(0, 7) + '…' + address.slice(-5) : address;
-export function AddressCopy({ value, lang }: { value: string; lang: Lang }) {
+export function AddressCopy({
+  value,
+  lang,
+  full = false,
+}: {
+  value: string;
+  lang: Lang;
+  full?: boolean;
+}) {
   const [result, setResult] = useState<'idle' | 'ok' | 'failed'>('idle');
   const t = copy[lang];
   useEffect(() => {
@@ -36,7 +44,7 @@ export function AddressCopy({ value, lang }: { value: string; lang: Lang }) {
         <span>{value}</span>
       ) : (
         <>
-          {short(value)}
+          {full ? value : short(value)}
           <Copy size={13} />
         </>
       )}

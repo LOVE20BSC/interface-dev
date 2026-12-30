@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronRight, Plus } from 'lucide-react';
 import { encodeFunctionData, erc20Abi, isAddressEqual, parseAbi, parseEventLogs } from 'viem';
 import { ensureAllowance } from '../../../packages/chain/allowance';
+import { isWalletCheckError } from '../../../packages/chain/wallet';
 import { identities, owner } from '../../../packages/chain/deployment';
 import { copy } from '../copy';
 import type { FeatureProps } from '../feature';
@@ -182,6 +183,7 @@ function Creation(ctx: Props) {
         throw Error('pending');
       setMinted(event.args.memberId);
     } catch (err) {
+      if (isWalletCheckError(err)) return;
       const code = err instanceof Error ? err.message : '';
       setError(
         code === 'cancelled'

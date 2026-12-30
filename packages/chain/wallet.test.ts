@@ -14,7 +14,13 @@ const { client, owner, verifyDeployment } = vi.hoisted(() => {
     verifyDeployment: vi.fn(),
   };
 });
-vi.mock('./deployment', () => ({ client, owner, verifyDeployment, deployment: { chainId: 56 } }));
+vi.mock('./deployment', () => ({
+  client,
+  owner,
+  verifyDeployment,
+  deployment: { chainId: 56 },
+  addresses: { Multicall3: '0xcA11bde05977b3631167028862bE2a173976CA11' },
+}));
 
 const identity = {
   id: 4n,
@@ -64,6 +70,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -213,3 +220,42 @@ it('never retries a signature rejected with resource unavailable', async () => {
   expect(provider.mock.calls.filter(([r]) => r.method === 'eth_sendTransaction')).toHaveLength(1);
   expect(broadcast).not.toHaveBeenCalled();
 });
+
+const headHash = '0x' + 'bc'.repeat(32);
+it.each([
+  ['matching', headHash, undefined],
+  ['different', '0x' + 'de'.repeat(32), 'walletBlockMismatch'],
+  ['missing', '0x' + '00'.repeat(32), 'walletBlockUnavailable'],
+  ['malformed', '0x1234', 'walletBlockUnavailable'],
+  ['unsupported', null, 'walletBlockUnavailable'],
+  ['switched account', headHash, 'walletAccountChanged'],
+] as const)(
+  'checks the pinned block through the wallet contract call: %s',
+  async (scenario, value, reason) => {
+    vi.useFakeTimers();
+    client.getBlock.mockResolvedValue({ number: 12n, hash: headHash });
+    let account: string = identity.account;
+    provider.mockImplementation(async ({ method }) => {
+      if (method === 'eth_chainId') return '0x38';
+      if (method === 'eth_accounts') return [account];
+      if (method === 'eth_getBlockByNumber') throw { code: -32002 };
+      if (method === 'eth_call') {
+        if (scenario === 'switched account') account = call.address;
+        if (!value) throw { code: -32601 };
+        return value;
+      }
+      if (method === 'eth_sendTransaction') return hash;
+      throw Error(method);
+    });
+    const result = send({ ...call, check: vi.fn() });
+    const assertion = reason
+      ? expect(result).rejects.toMatchObject({ reason })
+      : expect(result).resolves.toBe(hash);
+    await Promise.all([assertion, vi.runAllTimersAsync()]);
+    expect(provider.mock.calls.filter(([r]) => r.method === 'eth_call')).toHaveLength(1);
+    expect(provider.mock.calls.filter(([r]) => r.method === 'eth_sendTransaction')).toHaveLength(
+      reason ? 0 : 1,
+    );
+    expect(broadcast).toHaveBeenCalledTimes(reason ? 0 : 1);
+  },
+);

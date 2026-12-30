@@ -13,18 +13,21 @@ import {
   type Clock,
 } from '../../packages/chain/deployment';
 import {
+  isWalletCheckError,
   local,
   sendWrite,
   testingEnabled,
   watchWalletChanges,
   type Identity,
+  type WalletMismatch,
 } from '../../packages/chain/wallet';
+import type { WalletReadError } from '../../packages/chain/walletNetwork';
 import { copy, roles, type Lang, type Role, type Theme } from './copy';
 import { firstIdentity, language, save, saved, theme } from './preferences';
 import { Catalog, Navigation, currentPage, isDetail } from './ui/Catalog';
 import { Mine } from './ui/Mine';
 import { Appearance } from './ui/Appearance';
-import { IdentitySheet } from './ui/IdentitySheet';
+import { IdentitySheet, WalletCheckSheet } from './ui/IdentitySheet';
 import { Network } from './ui/Network';
 import { Load } from './ui/Shared';
 import type { FeatureProps } from './feature';
@@ -84,6 +87,7 @@ export default function App() {
   const [skin, setSkin] = useState<Theme>(theme);
   const [hash, setHash] = useState(location.hash);
   const [sheet, setSheet] = useState<'identity' | 'community'>();
+  const [walletIssue, setWalletIssue] = useState<WalletMismatch | WalletReadError>();
   const [identity, setIdentity] = useState<Identity | undefined>(firstIdentity);
   const [token, setToken] = useState(() => {
     const last = actionCommunity(hash) ?? saved('community');
@@ -129,6 +133,7 @@ export default function App() {
   }
   const openIdentity = () => setSheet('identity');
   function selectIdentity(item?: Identity) {
+    setWalletIssue(undefined);
     active.current = item;
     setIdentity(item);
     save('role', item?.role ?? 'none');
@@ -169,6 +174,7 @@ export default function App() {
         setToken(fromInvite);
       }
       setHash(location.hash);
+      setWalletIssue(undefined);
       setSheet(undefined);
       window.scrollTo(0, 0);
     };
@@ -229,12 +235,16 @@ export default function App() {
           longApproval: !!identity && saved('approve:' + identity.account.toLowerCase()) === 'yes',
           async send(request) {
             if (!identity) throw Error('changed');
-            return sendWrite(
-              identity,
-              request,
-              () => active.current === identity && selectedToken.current === community.address,
-              (tx, replaced) => remember(identity.account, tx, replaced),
-            );
+            const current = () =>
+              active.current === identity && selectedToken.current === community.address;
+            try {
+              return await sendWrite(identity, request, current, (tx, replaced) =>
+                remember(identity.account, tx, replaced),
+              );
+            } catch (error) {
+              if (current() && isWalletCheckError(error)) setWalletIssue(error);
+              throw error;
+            }
           },
         }
       : undefined;
@@ -452,6 +462,9 @@ export default function App() {
           close={() => setSheet(undefined)}
           select={selectIdentity}
         />
+      )}
+      {walletIssue && (
+        <WalletCheckSheet issue={walletIssue} lang={lang} close={() => setWalletIssue(undefined)} />
       )}
     </div>
   );

@@ -754,47 +754,77 @@ test('同时到账 · 批量转账按钱包列出真实差额', async ({ page })
 });
 
 test('钱包在授权后拒签 · 保留草稿和授权，重试只发送转账', async ({ page }) => {
+  type WalletCall = { method: string; params: unknown[]; code?: number; result?: Hex };
+  const walletCalls = () =>
+    page.evaluate(
+      () => (window.ethereum as typeof window.ethereum & { calls: WalletCall[] }).calls,
+    );
   const approve = encodeFunctionData({
     abi: erc20Abi,
     functionName: 'approve',
     args: [batch, unit],
   });
+  const transfer = encodeFunctionData({
+    abi: abi('BatchTransfer'),
+    functionName: 'batchTransferERC20',
+    args: [token, [provider], [unit], 100000n],
+  });
   await page.addInitScript(
-    ({ account, rpc, approve, token, batch }) => {
+    ({ account, rpc, approve, token, transfer, batch, multicall }) => {
+      const calls: WalletCall[] = [];
+      let declineNext = true;
       const ethereum = {
+        calls,
         on() {},
         removeListener() {},
-        async request({
-          method,
-          params,
-        }: {
-          method: string;
-          params?: { to?: string; data?: string }[];
-        }) {
+        async request({ method, params = [] }: { method: string; params?: unknown[] }) {
           if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
-          if (method === 'eth_sendTransaction') {
-            const request = params?.[0];
-            if (request?.to?.toLowerCase() === batch.toLowerCase()) {
-              sessionStorage.setItem('declined-batch', JSON.stringify(request));
-              throw Object.assign(Error('User rejected request'), { code: 4001 });
-            }
-            if (request?.data !== approve || request.to?.toLowerCase() !== token.toLowerCase())
+          const entry: WalletCall = { method, params };
+          if (method !== 'eth_chainId') calls.push(entry);
+          const request = params[0] as { to?: string; data?: string };
+          if (method === 'eth_getBlockByNumber') {
+            entry.code = -32002;
+            throw Object.assign(Error('Resource unavailable'), { code: entry.code });
+          }
+          if (method === 'eth_call') {
+            if (request.to?.toLowerCase() !== multicall.toLowerCase() || params[1] !== 'pending')
+              throw Error('Unexpected wallet verification');
+          } else if (method === 'eth_sendTransaction') {
+            if (request.to?.toLowerCase() === batch.toLowerCase()) {
+              if (request.data !== transfer) throw Error('Unexpected transfer');
+              if (declineNext) {
+                declineNext = false;
+                entry.code = 4001;
+                throw Object.assign(Error('User rejected request'), { code: entry.code });
+              }
+            } else if (
+              request.data !== approve ||
+              request.to?.toLowerCase() !== token.toLowerCase()
+            )
               throw Error('Unexpected approval');
-          } else if (method !== 'eth_chainId' && method !== 'eth_getBlockByNumber')
-            throw Error('Unexpected provider method');
+          } else if (method !== 'eth_chainId') throw Error('Unexpected provider method');
           const response = await fetch(rpc, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0', id: 10001, method, params: params ?? [] }),
+            body: JSON.stringify({ jsonrpc: '2.0', id: 10001, method, params }),
           });
           const result = await response.json();
           if (result.error) throw Error(result.error.message);
+          entry.result = result.result;
           return result.result;
         },
       };
       Object.assign(window, { ethereum });
     },
-    { account: member, rpc: endpoint.href, approve, token, batch },
+    {
+      account: member,
+      rpc: endpoint.href,
+      approve,
+      token,
+      transfer,
+      batch,
+      multicall: addr('Multicall3'),
+    },
   );
   await isolated(page, 'transfer', async () => {
     const { ui, button, submit } = controls(page);
@@ -802,6 +832,7 @@ test('钱包在授权后拒签 · 保留草稿和授权，重试只发送转账'
     await button('连接钱包').click();
     await button('#2 · ' + role('member').name).click();
     await expect(page.getByTestId('identity-switch')).toContainText(role('member').name);
+    expect(await walletCalls()).toEqual([]);
     const before = await balance(token, member);
     const nonce = await client.getTransactionCount({ address: member });
     await reject(
@@ -813,6 +844,7 @@ test('钱包在授权后拒签 · 保留草稿和授权，重试只发送转账'
     await button('批量转账').click();
     await ui('rows').fill(provider + ' 1');
     await ui('review').click();
+    const beforeApproval = await client.getBlock();
     await ui('submit').click();
     await expect(page.getByText(/钱包已取消签名/)).toBeVisible();
     await expect(ui('approval')).toContainText('授权交易已确认');
@@ -820,20 +852,59 @@ test('钱包在授权后拒签 · 保留草稿和授权，重试只发送转账'
     expect(await approved()).toBe(unit);
     expect(await balance(token, member)).toBe(before);
     expect(await client.getTransactionCount({ address: member })).toBe(nonce + 1);
-    const declined = JSON.parse(
-      (await page.evaluate(() => sessionStorage.getItem('declined-batch')))!,
-    );
+    const afterApproval = await client.getBlock();
+    const declined = (await walletCalls()).find((call) => call.code === 4001)!.params[0] as {
+      data: Hex;
+    };
     await evidence('declined', { declined, nonce, before, approved: await approved() });
     expect(decodeFunctionData({ abi: abi('BatchTransfer'), data: declined.data })).toEqual({
       functionName: 'batchTransferERC20',
       args: [token, [provider], [unit], 100000n],
     });
-    await choose(page, 'member');
     await ui('review').click();
     await expect(page.getByText(/先授权，再签名/)).toHaveCount(0);
-    await submit(token, [provider], [unit], 100000n);
+    const receipt = await submit(token, [provider], [unit], 100000n);
     expect(await approved()).toBe(0n);
     expect(await client.getTransactionCount({ address: member })).toBe(nonce + 2);
+    const calls = await walletCalls();
+    await evidence('wallet-block-fallback', calls);
+    const signatures = calls.filter((call) => call.method === 'eth_sendTransaction');
+    expect(signatures).toHaveLength(3);
+    expect(signatures[1].code).toBe(4001);
+    expect(signatures[2].params).toEqual(signatures[1].params);
+    const approval = await client.getTransactionReceipt({ hash: signatures[0].result! });
+    expect(approval.status).toBe('success');
+    expect(approval.blockHash).toBe(afterApproval.hash);
+    expect(
+      parseEventLogs({ abi: erc20Abi, logs: approval.logs, eventName: 'Approval' }),
+    ).toMatchObject([{ args: { owner: member, spender: batch, value: unit } }]);
+    expect(signatures[2].result).toBe(receipt.transactionHash);
+    let start = 0;
+    for (const [i, head] of [beforeApproval, afterApproval, afterApproval].entries()) {
+      const end = calls.indexOf(signatures[i]);
+      const reads = calls.slice(start, end);
+      expect(reads[0]).toMatchObject({
+        method: 'eth_getBlockByNumber',
+        params: [toHex(head.number), false],
+        code: -32002,
+      });
+      expect(reads.filter((call) => call.method === 'eth_call')).toHaveLength(1);
+      expect(reads.at(-1)).toMatchObject({
+        method: 'eth_call',
+        params: [
+          {
+            data: encodeFunctionData({
+              abi: abi('Multicall3'),
+              functionName: 'getBlockHash',
+              args: [head.number],
+            }),
+          },
+          'pending',
+        ],
+        result: head.hash,
+      });
+      start = end + 1;
+    }
   });
 });
 

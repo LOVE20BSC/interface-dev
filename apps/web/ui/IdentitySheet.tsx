@@ -10,10 +10,11 @@ import {
   verifyDeployment,
 } from '../../../packages/chain/deployment';
 import {
+  isWalletCheckError,
   local,
   verifyWalletAccount,
   watchWalletChanges,
-  WalletMismatch,
+  type WalletMismatch,
   type Identity,
 } from '../../../packages/chain/wallet';
 import {
@@ -28,6 +29,43 @@ import { NumberValue } from './NumberValue';
 import { AddressCopy, Sheet } from './Shared';
 
 const HostedTestAccess = __LOCAL__ ? lazy(() => import('../local/HostedTestAccess')) : null;
+
+function checkMessage(issue: WalletMismatch | WalletReadError, lang: Lang) {
+  const message = copy[lang][issue.reason];
+  return issue instanceof WalletReadError ? message + ' (RPC -32002)' : message;
+}
+
+function NetworkDetails({ showRpc, lang }: { showRpc: boolean; lang: Lang }) {
+  return (
+    <p className="subtext wallet-network">
+      {walletNetworkName(chain)} · {chain.id} · {chain.nativeCurrency.symbol}
+      {showRpc && (
+        <span>
+          <AddressCopy value={deployment.rpc} lang={lang} full />
+        </span>
+      )}
+    </p>
+  );
+}
+
+export function WalletCheckSheet({
+  issue,
+  lang,
+  close,
+}: {
+  issue: WalletMismatch | WalletReadError;
+  lang: Lang;
+  close: () => void;
+}) {
+  return (
+    <Sheet title={copy[lang].transactionNotSent} lang={lang} close={close}>
+      <p role="alert" className="error-msg">
+        {checkMessage(issue, lang)}
+      </p>
+      <NetworkDetails showRpc lang={lang} />
+    </Sheet>
+  );
+}
 
 export function IdentitySheet({
   current,
@@ -124,12 +162,8 @@ export function IdentitySheet({
     } catch (cause) {
       if (attempt.current !== controller) return;
       expectedAccount.current = undefined;
-      if (cause instanceof WalletReadError) {
-        setError(t[cause.reason] + ' (RPC -32002)');
-        return;
-      }
-      if (cause instanceof WalletMismatch) {
-        setError(t[cause.reason]);
+      if (isWalletCheckError(cause)) {
+        setError(checkMessage(cause, lang));
         return;
       }
       if (
@@ -234,10 +268,7 @@ export function IdentitySheet({
           <span>{t.walletWaitHint}</span>
         </div>
       )}
-      <p className="subtext wallet-network">
-        {walletNetworkName(chain)} · {chain.id} · {chain.nativeCurrency.symbol}
-        {(__LOCAL__ || error) && <span>{deployment.rpc}</span>}
-      </p>
+      <NetworkDetails showRpc={__LOCAL__ || !!error} lang={lang} />
       <button
         onClick={waiting ? stopWaiting : connect}
         disabled={!!pending && !waiting}

@@ -11,6 +11,7 @@ const { round, roles }: typeof __SCENARIOS__ = JSON.parse(
 );
 const partner = roles.find((role) => role.memberId === '4')!;
 const member = roles.find((role) => role.memberId === '2')!;
+const newcomer = '0x0000000000000000000000000000000000000404';
 
 type WalletMode =
   | 'connected'
@@ -21,6 +22,9 @@ type WalletMode =
   | 'pendingSwitch'
   | 'sameChain'
   | 'sameAccount'
+  | 'changedChain'
+  | 'changedAccount'
+  | 'noNft'
   | 'emptyAccounts'
   | 'unavailableBlock'
   | 'busyBlock'
@@ -56,10 +60,10 @@ async function installWallet(page: Page, mode: WalletMode) {
     await route.abort();
   });
   await page.addInitScript(
-    ({ account, rpc, mode }) => {
+    ({ account, alternative, rpc, mode }) => {
       type Listener = (value: string | string[]) => void;
       const listeners = new Map<string, Set<Listener>>();
-      const firstConnection = mode === 'newWallet' || mode === 'offlineWallet';
+      const firstConnection = ['newWallet', 'offlineWallet', 'noNft'].includes(mode);
       let accounts =
         mode === 'pendingAccount' || mode === 'emptyAccounts' || firstConnection ? [] : [account];
       let configured = mode !== 'unknown' && !firstConnection;
@@ -67,11 +71,13 @@ async function installWallet(page: Page, mode: WalletMode) {
         !configured || mode === 'cancel' || mode === 'pendingSwitch' ? '0x38' : '0x7a69';
       let cancel = mode === 'cancel';
       let firstBlock = true;
+      let accountReads = 0;
+      let chainReads = 0;
       const trace: WalletEvent[] = [];
       const ethereum = {
         trace,
         mismatch: mode === 'mismatch',
-        blockUnavailable: mode === 'unavailableBlock' || mode === 'offlineWallet',
+        blockUnavailable: ['unavailableBlock', 'offlineWallet', 'noNft'].includes(mode),
         async request({ method, params }: { method: string; params?: unknown[] }) {
           const entry: WalletEvent = { method, params };
           trace.push(entry);
@@ -84,6 +90,22 @@ async function installWallet(page: Page, mode: WalletMode) {
           }
           if (method === 'eth_requestAccounts' && firstConnection) {
             ethereum.emit('accountsChanged', [account]);
+          }
+          // During final account/network verification, a wallet may notify the page again.
+          if (method === 'eth_accounts' && ++accountReads === 2) {
+            if (mode === 'sameAccount' || mode === 'changedAccount')
+              queueMicrotask(() =>
+                ethereum.emit(
+                  'accountsChanged',
+                  mode === 'sameAccount' ? [...accounts] : [alternative],
+                ),
+              );
+          }
+          if (method === 'eth_chainId' && ++chainReads === 2) {
+            if (mode === 'sameChain' || mode === 'changedChain')
+              queueMicrotask(() =>
+                ethereum.emit('chainChanged', mode === 'sameChain' ? chainId : '0x38'),
+              );
           }
           if (method === 'eth_requestAccounts' || method === 'eth_accounts') return accounts;
           if (method === 'eth_chainId') return chainId;
@@ -100,6 +122,10 @@ async function installWallet(page: Page, mode: WalletMode) {
             // Adding a network need not make it the active network.
             configured = true;
             return null;
+          }
+          if (method === 'eth_call' && ethereum.blockUnavailable) {
+            entry.code = -32002;
+            throw Object.assign(Error('Resource unavailable'), { code: entry.code });
           }
           if (method === 'eth_getBlockByNumber') {
             const first = firstBlock;
@@ -122,13 +148,12 @@ async function installWallet(page: Page, mode: WalletMode) {
               body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
             });
             const { result } = await response.json();
-            if (first && mode === 'sameChain') ethereum.emit('chainChanged', chainId);
-            if (first && mode === 'sameAccount') ethereum.emit('accountsChanged', [...accounts]);
             if (ethereum.mismatch) result.hash = '0x' + 'f'.repeat(64);
             entry.hash = result.hash;
             return result;
           }
           if (method === 'eth_sendTransaction') {
+            entry.code = 4001;
             sessionStorage.setItem(
               'rejectedRequest',
               JSON.stringify({ method, params, code: 4001 }),
@@ -153,7 +178,12 @@ async function installWallet(page: Page, mode: WalletMode) {
       };
       Object.assign(window, { ethereum });
     },
-    { account: String(partner.address), rpc: endpoint.href, mode },
+    {
+      account: mode === 'noNft' ? newcomer : String(partner.address),
+      alternative: String(member.address),
+      rpc: endpoint.href,
+      mode,
+    },
   );
   return blocked;
 }
@@ -162,6 +192,14 @@ const switchCall = { method: 'wallet_switchEthereumChain', params: [{ chainId: '
 const changed = { method: 'chainChanged', params: ['0x7a69'] };
 const walletTrace = (page: Page) =>
   page.evaluate(() => (window.ethereum as typeof window.ethereum & TestWallet).trace);
+async function recordWallet(page: Page) {
+  const trace = await walletTrace(page);
+  await test.info().attach('wallet-network.json', {
+    contentType: 'application/json',
+    body: JSON.stringify(trace),
+  });
+  return trace;
+}
 const networkActions = (trace: WalletEvent[]) =>
   trace.filter(({ method }) => method.startsWith('wallet_') || method === 'chainChanged');
 
@@ -186,23 +224,30 @@ async function openWallet(page: Page, mode: WalletMode) {
   const sheet = page.getByRole('dialog', { name: '切换身份' });
   const connect = sheet.getByRole('button', { name: '连接钱包', exact: true });
   const nft = sheet.getByRole('button', { name: '#' + partner.memberId + ' · ' + partner.name });
-  await expect(sheet.getByText(endpoint.origin, { exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: '复制 ' + endpoint.origin })).toHaveText(
+    endpoint.origin,
+  );
   await connect.click();
   return { blocked, identity, sheet, connect, nft };
 }
 
-// Compare the wallet's actual block and selected NFT with the independent Anvil client.
+function verifyConnection(trace: WalletEvent[]) {
+  const methods = trace.map(({ method }) => method);
+  for (const read of ['eth_accounts', 'eth_chainId']) {
+    expect(methods.filter((method) => method === read).length).toBeGreaterThanOrEqual(2);
+  }
+  expect(methods).not.toContain('eth_sendTransaction');
+  expect(methods).not.toContain('eth_getBlockByNumber');
+  expect(methods).not.toContain('eth_call');
+}
+
+// The app RPC loads the owner's NFT. Only the write preflight needs a wallet block.
 async function verifyMember(trace: WalletEvent[]) {
-  const block = trace.findLast(({ method }) => method === 'eth_getBlockByNumber');
-  const pinned = trace.find(
-    ({ method, params }) => method === 'eth_getBlockByNumber' && params?.[0] !== 'latest',
-  );
-  expect(pinned?.params).toEqual([expect.stringMatching(/^0x[0-9a-f]+$/i), false]);
-  const blockNumber = BigInt(String(pinned!.params![0]));
+  verifyConnection(trace);
+  const blockNumber = await client.getBlockNumber();
   const nft = { address: address('MemberNFT'), abi: abi('MemberNFT') };
   const id = BigInt(partner.memberId);
-  const [reference, owner, name, minted] = await Promise.all([
-    client.getBlock({ blockNumber }),
+  const [owner, name, minted] = await Promise.all([
     client.readContract({ ...nft, blockNumber, functionName: 'ownerOf', args: [id] }),
     client.readContract({ ...nft, blockNumber, functionName: 'memberName', args: [id] }),
     client.getContractEvents({
@@ -214,7 +259,6 @@ async function verifyMember(trace: WalletEvent[]) {
       strict: true,
     }),
   ]);
-  expect(block?.hash).toBe(reference.hash);
   expect(owner).toBe(getAddress(partner.address));
   expect(name).toBe(partner.name);
   expect(minted).toMatchObject([{ args: { memberId: id, name } }]);
@@ -222,8 +266,6 @@ async function verifyMember(trace: WalletEvent[]) {
 
 for (const [mode, title] of [
   ['connected', '已授权的钱包通过 eth_accounts 加载 NFT，跳过授权请求'],
-  ['missingBlock', '钱包首次返回空区块，自动重试后加载 NFT'],
-  ['busyBlock', '钱包读区块短暂返回 -32002 时复查同一高度并加载 NFT'],
   ['pendingAccount', '授权返回 -32002，钱包确认账户后自动加载 NFT'],
   ['pendingSwitch', '切链返回 -32002，钱包确认网络后自动加载 NFT'],
   ['unknown', '4902 后按实际 RPC 添加一次本地链，切换并加载钱包 NFT'],
@@ -249,27 +291,10 @@ for (const [mode, title] of [
       expect(networkActions(await walletTrace(page))).toEqual([{ ...switchCall, code: 4001 }]);
       await connect.click();
     }
-    if (mode === 'busyBlock') {
-      await expect(sheet.getByRole('alert').or(nft)).toBeVisible();
-      expect(await sheet.innerText()).not.toContain('请查看钱包里的待处理请求');
-      const blocks = (await walletTrace(page)).filter((e) => e.method === 'eth_getBlockByNumber');
-      expect(blocks).toHaveLength(2);
-      expect(blocks[0].code).toBe(-32002);
-      expect(blocks[1].params).toEqual(blocks[0].params);
-    }
     await nft.click();
     await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
-    const trace = await walletTrace(page);
-    await test.info().attach('wallet-network.json', {
-      contentType: 'application/json',
-      body: JSON.stringify(trace),
-    });
+    const trace = await recordWallet(page);
     const actions = networkActions(trace);
-    if (mode === 'missingBlock') {
-      const blocks = trace.filter(({ method }) => method === 'eth_getBlockByNumber');
-      expect(blocks[0].hash).toBeNull();
-      expect(blocks[1].hash).toMatch(/^0x[0-9a-f]{64}$/i);
-    }
     if (mode === 'unknown') {
       expect(actions).toEqual([
         { ...switchCall, code: 4902 },
@@ -300,49 +325,139 @@ for (const [mode, title] of [
       expect(requests).toHaveLength(mode === 'pendingAccount' ? 1 : 0);
     }
     await verifyMember(trace);
-    expect(trace.some(({ method }) => method === 'eth_sendTransaction')).toBe(false);
     expect(blocked).toEqual([]);
   });
 }
 
-for (const mode of ['newWallet', 'offlineWallet'] as const) {
-  const scenario = mode === 'newWallet' ? '同高最新区块可核验' : '节点持续不可用后重试';
-  test('首次授权并添加网络后读区块返回 -32002 · ' + scenario, async ({ page }) => {
-    const { blocked, sheet, identity, nft, connect } = await openWallet(page, mode);
-    const alert = sheet.getByRole('alert');
-    await expect(alert.or(nft)).toBeVisible();
-    expect(await sheet.innerText()).not.toContain('待处理请求');
-    if (mode === 'offlineWallet') {
-      await expect(alert).toContainText('钱包');
-      await expect(alert).toContainText('区块');
-      await expect(alert).toContainText('-32002');
-      await expect(sheet.getByText(endpoint.origin)).toBeVisible();
-      await expect(nft).toHaveCount(0);
-      await page.evaluate(() => {
-        (window.ethereum as typeof window.ethereum & TestWallet).blockUnavailable = false;
-      });
-      await connect.click();
+function confirmFirstConnection(trace: WalletEvent[], account: string) {
+  expect(trace.filter(({ method }) => method === 'eth_requestAccounts')).toHaveLength(1);
+  expect(trace.filter(({ method }) => method === 'accountsChanged')).toEqual([
+    { method: 'accountsChanged', params: [[account]] },
+  ]);
+  expect(networkActions(trace).map(({ method }) => method)).toEqual([
+    switchCall.method,
+    'wallet_addEthereumChain',
+    switchCall.method,
+    'chainChanged',
+  ]);
+}
+
+test('首次授权并添加网络 · 钱包节点持续不可用时，无 NFT 账户可打开铸造页', async ({ page }) => {
+  const { blocked } = await openWallet(page, 'noNft');
+  await expect(page).toHaveURL(/#\/nft\?view=mint$/);
+  await expect(page.getByTestId('nft-name')).toBeVisible();
+  const trace = await recordWallet(page);
+  verifyConnection(trace);
+  confirmFirstConnection(trace, newcomer);
+  const nft = { address: address('MemberNFT'), abi: abi('MemberNFT') };
+  const blockNumber = await client.getBlockNumber();
+  const [count, minted] = await Promise.all([
+    client.readContract({ ...nft, functionName: 'balanceOf', args: [newcomer], blockNumber }),
+    client.getContractEvents({
+      ...nft,
+      eventName: 'MemberMinted',
+      args: { owner: newcomer },
+      fromBlock: 0n,
+      toBlock: blockNumber,
+      strict: true,
+    }),
+  ]);
+  expect(count).toBe(0n);
+  expect(minted).toEqual([]);
+  expect(blocked).toEqual([]);
+});
+
+for (const [mode, title] of [
+  ['busyBlock', '首次读区块返回 -32002，复查同一高度'],
+  ['missingBlock', '首次读区块为空，复查同一高度'],
+  ['newWallet', '首次授权并添加网络 · 以同高最新区块恢复'],
+  ['offlineWallet', '首次授权并添加网络 · 钱包持续 -32002 时拦截，恢复后重试'],
+  ['unavailableBlock', '连续空区块时拦截，恢复后重试'],
+  ['mismatch', '同链不同区块哈希时拦截，恢复后重试'],
+] as const) {
+  test('选择 NFT 后才在签名前核对钱包区块 · ' + title, async ({ page }) => {
+    const { blocked, sheet, identity, nft } = await openWallet(page, mode);
+    await expect(sheet.getByRole('alert').or(nft)).toBeVisible();
+    const connection = await walletTrace(page);
+    await verifyMember(connection);
+    if (mode === 'newWallet' || mode === 'offlineWallet') {
+      confirmFirstConnection(connection, partner.address);
+    } else {
+      expect(networkActions(connection)).toEqual([]);
+      expect(connection.map(({ method }) => method)).not.toContain('eth_requestAccounts');
     }
     await nft.click();
     await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
-    const trace = await walletTrace(page);
-    expect(trace.filter((entry) => entry.method === 'eth_requestAccounts')).toHaveLength(1);
-    expect(networkActions(trace).map((entry) => entry.method)).toEqual([
-      switchCall.method,
-      'wallet_addEthereumChain',
-      switchCall.method,
-      'chainChanged',
+    const mint = page.getByTestId('partner-mint-3');
+    await expect(mint).toBeEnabled();
+    verifyConnection(await walletTrace(page));
+    const head = await client.getBlock();
+    const pinned = ['0x' + head.number.toString(16), false];
+    const latest = ['latest', false];
+    const blockReads = (trace: WalletEvent[]) =>
+      trace.filter((e) => e.method === 'eth_getBlockByNumber');
+    await mint.click();
+    if (mode === 'offlineWallet' || mode === 'unavailableBlock' || mode === 'mismatch') {
+      const dialog = page.getByRole('dialog', { name: '交易未发送' });
+      await expect(dialog.getByRole('button', { name: '复制 ' + endpoint.origin })).toHaveText(
+        endpoint.origin,
+      );
+      const failed = await walletTrace(page);
+      expect(failed.map(({ method }) => method)).not.toContain('eth_sendTransaction');
+      const blocks = blockReads(failed);
+      const fallback = failed.filter((e) => e.method === 'eth_call');
+      if (mode === 'offlineWallet') {
+        await expect(dialog).toContainText('区块');
+        await expect(dialog).toContainText('-32002');
+        expect(blocks.map((e) => e.params)).toEqual([pinned, pinned, pinned, latest]);
+        expect(blocks.every(({ code }) => code === -32002)).toBe(true);
+        expect(fallback).toEqual([
+          expect.objectContaining({ code: -32002, params: [expect.anything(), 'pending'] }),
+        ]);
+      } else if (mode === 'unavailableBlock') {
+        expect(fallback).toEqual([]);
+        await expect(dialog).toContainText('读不到当前区块');
+        expect(blocks.map((e) => e.params)).toEqual([pinned, pinned, pinned]);
+        expect(blocks.every(({ hash }) => hash === null)).toBe(true);
+      } else {
+        expect(fallback).toEqual([]);
+        await expect(dialog).toContainText('节点不一致');
+        expect(blocks).toEqual([
+          { method: 'eth_getBlockByNumber', params: pinned, hash: '0x' + 'f'.repeat(64) },
+        ]);
+      }
+      await dialog.getByRole('button', { name: '关闭' }).click();
+      await page.evaluate(() => {
+        const wallet = window.ethereum as typeof window.ethereum & TestWallet;
+        wallet.mismatch = false;
+        wallet.blockUnavailable = false;
+      });
+      await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
+      await mint.click();
+    }
+    await expect(page.getByTestId('partner-error')).toHaveText('已取消签名。');
+    const trace = await recordWallet(page);
+    const blocks = blockReads(trace);
+    if (mode === 'newWallet') {
+      expect(blocks.map((e) => e.params)).toEqual([pinned, pinned, pinned, latest]);
+      expect(blocks.slice(0, 3).every(({ code }) => code === -32002)).toBe(true);
+    } else if (mode === 'missingBlock' || mode === 'busyBlock') {
+      expect(blocks.map((e) => e.params)).toEqual([pinned, pinned]);
+      if (mode === 'busyBlock') expect(blocks[0].code).toBe(-32002);
+      else expect(blocks[0].hash).toBeNull();
+    }
+    expect(blocks.at(-1)?.hash).toBe(head.hash);
+    expect(trace.findLastIndex((event) => event.method === 'eth_getBlockByNumber')).toBeLessThan(
+      trace.findIndex((event) => event.method === 'eth_sendTransaction'),
+    );
+    expect(trace.filter(({ method }) => method === 'eth_sendTransaction')).toEqual([
+      expect.objectContaining({ code: 4001 }),
     ]);
-    const blocks = trace.filter((entry) => entry.method === 'eth_getBlockByNumber');
-    expect(blocks[0].code).toBe(-32002);
-    expect(blocks.at(-1)?.params).toEqual(['latest', false]);
-    expect(trace.some(({ method }) => method === 'eth_sendTransaction')).toBe(false);
-    await verifyMember(trace);
+    expect(networkActions(trace)).toEqual(networkActions(connection));
+    expect(trace.slice(connection.length).map(({ method }) => method)).not.toContain(
+      'eth_requestAccounts',
+    );
     expect(blocked).toEqual([]);
-    await test.info().attach('wallet-network.json', {
-      contentType: 'application/json',
-      body: JSON.stringify(trace),
-    });
   });
 }
 
@@ -357,44 +472,29 @@ for (const [mode, event, value] of [
     await emitWalletEvent(page, event, typeof value === 'string' ? value : [...value]);
     await expect(page.getByTestId('partner-mint-3')).toBeEnabled();
     await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
-    const trace = await walletTrace(page);
+    const trace = await recordWallet(page);
     const duplicate = { method: event, params: [value] };
     expect(trace.filter(({ method }) => method === event)).toEqual([duplicate, duplicate]);
-    await test.info().attach('wallet-network.json', {
-      contentType: 'application/json',
-      body: JSON.stringify(trace),
-    });
     await verifyMember(trace);
     expect(blocked).toEqual([]);
   });
 }
 
-test('钱包连续返回空区块，只复查同一高度并提示核对 RPC', async ({ page }) => {
-  const { blocked, sheet, connect, nft } = await openWallet(page, 'unavailableBlock');
-  await expect(sheet.getByRole('alert')).toContainText('读不到当前区块');
-  await expect(sheet.getByText(endpoint.origin)).toBeVisible();
-  await expect(nft).toHaveCount(0);
-  await expect(connect).toBeEnabled();
-  const trace = await walletTrace(page);
-  const blocks = trace.filter(({ method }) => method === 'eth_getBlockByNumber');
-  expect(blocks).toHaveLength(3);
-  expect(
-    blocks.every(({ hash, params }) => hash === null && params?.[0] === blocks[0].params?.[0]),
-  ).toBe(true);
-  expect(networkActions(trace)).toEqual([]);
-  expect(
-    trace.some(
-      ({ method }) => method === 'eth_requestAccounts' || method === 'eth_sendTransaction',
-    ),
-  ).toBe(false);
-  await page.evaluate(() => {
-    (window.ethereum as typeof window.ethereum & TestWallet).blockUnavailable = false;
+for (const [mode, event, message] of [
+  ['changedAccount', 'accountsChanged', '钱包账户已切换'],
+  ['changedChain', 'chainChanged', '钱包未连接'],
+] as const) {
+  test('连接最终复核时发生真实 ' + event + '，清除旧身份', async ({ page }) => {
+    const { blocked, sheet, connect, nft } = await openWallet(page, mode);
+    await expect(sheet.getByRole('alert')).toContainText(message);
+    await expect(nft).toHaveCount(0);
+    await expect(connect).toBeEnabled();
+    const trace = await recordWallet(page);
+    expect(trace.filter(({ method }) => method === event)).toHaveLength(1);
+    await verifyMember(trace);
+    expect(blocked).toEqual([]);
   });
-  await connect.click();
-  await expect(nft).toBeVisible();
-  await verifyMember(await walletTrace(page));
-  expect(blocked).toEqual([]);
-});
+}
 
 test('钱包授权后账户为空，重新选择账户后原地连接', async ({ page }) => {
   const { blocked, sheet, connect, nft } = await openWallet(page, 'emptyAccounts');
@@ -404,39 +504,9 @@ test('钱包授权后账户为空，重新选择账户后原地连接', async ({
   await connect.click();
   await expect(nft).toBeVisible();
   await expect(sheet.getByRole('alert')).toHaveCount(0);
-  const trace = await walletTrace(page);
+  const trace = await recordWallet(page);
   expect(trace.filter(({ method }) => method === 'eth_requestAccounts')).toHaveLength(1);
   await verifyMember(trace);
-  expect(blocked).toEqual([]);
-});
-
-test('钱包链 ID 正确但区块不同，提示目标 RPC 并在签名前再次拦截', async ({ page }) => {
-  const { blocked, identity, sheet, connect, nft } = await openWallet(page, 'mismatch');
-  await expect(sheet.getByRole('alert')).toContainText('节点不一致');
-  await expect(sheet.getByText(endpoint.origin)).toBeVisible();
-  await expect(nft).toHaveCount(0);
-  const setMismatch = (value: boolean) =>
-    page.evaluate((mismatch) => {
-      (window.ethereum as typeof window.ethereum & TestWallet).mismatch = mismatch;
-    }, value);
-  await setMismatch(false);
-  await connect.click();
-  await nft.click();
-  await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
-  await verifyMember(await walletTrace(page));
-  await setMismatch(true);
-  await page.getByTestId('partner-mint-3').click();
-  await expect(page.getByTestId('partner-error')).toContainText('已变化');
-  const trace = await walletTrace(page);
-  await test.info().attach('wallet-block-mismatch.json', {
-    contentType: 'application/json',
-    body: JSON.stringify(trace),
-  });
-  const blocks = trace.filter(({ method }) => method === 'eth_getBlockByNumber');
-  expect(blocks[0].hash).toBe('0x' + 'f'.repeat(64));
-  expect(blocks.at(-1)?.hash).toBe(blocks[0].hash);
-  expect(networkActions(trace)).toEqual([]);
-  expect(trace.some(({ method }) => method === 'eth_sendTransaction')).toBe(false);
   expect(blocked).toEqual([]);
 });
 
@@ -494,6 +564,7 @@ test('钱包拒签后仍可铸造，切换账户或网络清除身份，社区�
   await page.goto('/#/partner?round=' + round, { waitUntil: 'domcontentloaded' });
   await expect(ui('community-switch')).toHaveText('TestLOVE20');
   await connect(partner);
+  await verifyMember(await walletTrace(page));
   const row = ui('partner-service-' + token.toLowerCase() + '-3');
   await expect(row).toContainText('163,174 TestLOVE20');
   await expect(row).toContainText('可铸造');
@@ -598,11 +669,7 @@ for (const persistent of [false, true]) {
     await nft.click();
     expect(attempts).toBe(failureLimit + 1);
     await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
-    const trace = await walletTrace(page);
-    await test.info().attach('wallet-network.json', {
-      contentType: 'application/json',
-      body: JSON.stringify(trace),
-    });
+    const trace = await recordWallet(page);
     expect(networkActions(trace)).toEqual([]);
     expect(trace.map(({ method }) => method)).not.toContain('eth_requestAccounts');
     expect(trace.map(({ method }) => method)).not.toContain('eth_sendTransaction');
