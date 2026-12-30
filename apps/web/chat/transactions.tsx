@@ -24,6 +24,9 @@ export function request(
 ): WriteRequest {
   const address = ctx.addresses[contract];
   const memberId = ctx.memberId;
+  const walletOnly =
+    functionName === 'activate' ||
+    (contract === 'GovVotedBanSource' && functionName === 'refreshVotesByTargetSenderId');
   const data = encodeFunctionData({ abi: abis[contract] as Abi, functionName, args });
   const call = { address, data, memberId };
   return Object.freeze({
@@ -34,7 +37,7 @@ export function request(
         !isAddressEqual(candidate.address, address) ||
         candidate.memberId !== memberId ||
         candidate.value ||
-        (!memberId && functionName !== 'activate')
+        (!memberId && !walletOnly)
       )
         throw Error('changed');
       const latest = { ...ctx, blockNumber: await ctx.client.getBlockNumber({ cacheTime: 0 }) };

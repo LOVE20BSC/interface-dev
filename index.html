@@ -7,7 +7,44 @@
     <title>LOVE20</title>
   </head>
   <body style="margin: 0">
-    <div id="root"></div>
+    <div id="root">
+      <section
+        id="love20-boot"
+        hidden
+        role="status"
+        aria-live="polite"
+        style="
+          box-sizing: border-box;
+          min-height: 100dvh;
+          padding: 48px 24px;
+          background: #101319;
+          color: #f1f4f8;
+          font:
+            16px/1.6 system-ui,
+            sans-serif;
+        "
+      >
+        <h1 style="font-size: 20px">LOVE20</h1>
+        <p id="love20-boot-status">正在检查最新版本 / Checking for the latest release…</p>
+        <p id="love20-boot-detail"></p>
+        <button
+          id="love20-boot-retry"
+          type="button"
+          hidden
+          style="
+            padding: 10px 16px;
+            border: 1px solid #f6c745;
+            border-radius: 8px;
+            background: #191e26;
+            color: #f1f4f8;
+            font: inherit;
+          "
+        >
+          重试 / Retry
+        </button>
+      </section>
+      <noscript>请启用 JavaScript 后重试。 / Enable JavaScript and retry.</noscript>
+    </div>
     <script type="module" src="/apps/web/main.tsx"></script>
   </body>
 </html>

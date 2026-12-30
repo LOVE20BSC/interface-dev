@@ -46,7 +46,7 @@ export function useFollowing(ctx: FeatureProps) {
   return {
     ids,
     toggle: (id: bigint) => {
-      if (!ctx.memberId) return ctx.pick();
+      if (!ctx.account) return ctx.pick();
       store(key, (ids.includes(id) ? ids.filter((room) => room !== id) : [id, ...ids]).join(','));
     },
   };
@@ -59,30 +59,32 @@ function readPosition(ctx: FeatureProps, id: bigint) {
   return positiveId(saved(positionKey(ctx, id))) ?? 0n;
 }
 export function markRead(ctx: FeatureProps, id: bigint, message: bigint, count: bigint) {
-  if (!ctx.memberId) return;
+  if (!ctx.account) return;
   const previous = readPosition(ctx, id);
   if (message > previous || previous > count) store(positionKey(ctx, id), String(message));
 }
 
 async function readPreview(ctx: FeatureProps, id: bigint) {
   const read = reader(ctx);
-  const [info, [last, count], [personal], [everyone]] = await Promise.all([
+  const [info, [last, count], personal, [everyone]] = await Promise.all([
     read<ChatInfo>('GroupChat', 'chatInfo', [id]),
     read<Page<Message>>('GroupChat', 'messages', [id, 0n, 1n, true]),
-    read<Page<Message>>('GroupChat', 'messagesByMentionedSenderId', [
-      id,
-      ctx.memberId,
-      0n,
-      1n,
-      true,
-    ]),
+    ctx.memberId
+      ? read<Page<Message>>('GroupChat', 'messagesByMentionedSenderId', [
+          id,
+          ctx.memberId,
+          0n,
+          1n,
+          true,
+        ])
+      : undefined,
     read<Page<Message>>('GroupChat', 'mentionAllMessages', [id, 0n, 1n, true]),
   ]);
   return {
     room: await roomFor(ctx, id, info),
     last: last[0],
     count,
-    personal: personal[0],
+    personal: personal?.[0][0],
     everyone: everyone[0],
   };
 }
@@ -257,7 +259,7 @@ export function Followed({
     if (previous) window.scrollTo(0, previous.scroll);
     positions.delete(key);
   }, [pending, full, key]);
-  if (!ctx.memberId) return null;
+  if (!ctx.account) return null;
   return (
     <section className="chat-group">
       <h2 className="section-title">

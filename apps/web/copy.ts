@@ -65,6 +65,8 @@ const zh = {
   disconnect: '断开钱包',
   switch: '切换身份',
   select: '选择 NFT',
+  selectIdentityHint: '钱包已连接。参与行动、治理或合伙分账时请选择成员 NFT。',
+  mintIdentity: '铸造新的 NFT',
   lookup: '查询中…',
   retry: '重试',
   account: '钱包地址',
@@ -176,6 +178,9 @@ const en: typeof zh = {
   disconnect: 'Disconnect wallet',
   switch: 'Change identity',
   select: 'Select an NFT',
+  selectIdentityHint:
+    'Wallet connected. Select a member NFT for actions, governance or partner payouts.',
+  mintIdentity: 'Mint new NFT',
   lookup: 'Loading…',
   retry: 'Retry',
   account: 'Wallet address',

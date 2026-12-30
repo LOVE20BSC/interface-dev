@@ -17,7 +17,7 @@ async function readBallot(ctx: FeatureProps, state: RoomState, target: bigint, s
   const [
     [banned, support, oppose],
     [ids, yes, no, count],
-    [mineFor, mineAgainst],
+    mine,
     weight,
     total,
     multiplier,
@@ -32,12 +32,14 @@ async function readBallot(ctx: FeatureProps, state: RoomState, target: bigint, s
       BigInt(size),
       true,
     ]),
-    read<[bigint[], bigint[]]>(source, 'voteWeightsBySenderIdsByVoterId', [
-      id,
-      [target],
-      ctx.memberId,
-    ]),
-    read<bigint>(manager, 'voteWeight', [id, ctx.memberId]),
+    ctx.memberId
+      ? read<[bigint[], bigint[]]>(source, 'voteWeightsBySenderIdsByVoterId', [
+          id,
+          [target],
+          ctx.memberId,
+        ])
+      : undefined,
+    ctx.memberId ? read<bigint>(manager, 'voteWeight', [id, ctx.memberId]) : undefined,
     read<bigint>(manager, 'totalVoteWeight', [id]),
     read<bigint>(source, 'MIN_SUPPORT_TO_OPPOSE_MULTIPLIER'),
     read<bigint>(source, 'BAN_THRESHOLD_RATIO'),
@@ -53,8 +55,8 @@ async function readBallot(ctx: FeatureProps, state: RoomState, target: bigint, s
     yes,
     no,
     count,
-    mineFor: mineFor[0],
-    mineAgainst: mineAgainst[0],
+    mineFor: mine?.[0][0],
+    mineAgainst: mine?.[1][0],
     weight,
     total,
     multiplier,
@@ -110,10 +112,12 @@ export function Ballot({
           <span>{t.totalPower}</span>
           <NumberValue value={data.total} lang={ctx.lang} />
         </div>
-        <div>
-          <span>{t.votePower}</span>
-          <NumberValue value={data.weight} lang={ctx.lang} />
-        </div>
+        {data.weight !== undefined && (
+          <div>
+            <span>{t.votePower}</span>
+            <NumberValue value={data.weight} lang={ctx.lang} />
+          </div>
+        )}
       </div>
       <small>
         {t.requirements} · {t.support} &gt; {compactNumber(data.multiplier, 0)} × {t.against}{' '}
@@ -165,7 +169,7 @@ export function Ballot({
                     {compactNumber(data.yes[index] || data.no[index])}
                   </small>
                 </span>
-                {!!ctx.memberId && (
+                {ctx.account && (
                   <input
                     type="checkbox"
                     checked={selected.includes(id)}
@@ -182,7 +186,7 @@ export function Ballot({
             ))}
           </div>
           {data.count > size && <More label={t.more} load={() => setSize(size + 6)} />}
-          {!!ctx.memberId && (
+          {ctx.account && (
             <button
               className="cta outline"
               disabled={tx.busy || !selected.length}

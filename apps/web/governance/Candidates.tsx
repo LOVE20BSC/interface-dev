@@ -64,11 +64,9 @@ function Details({
 }: Props & { person: Candidate; round: bigint; duties?: Duties }) {
   const t = copy[ctx.lang];
   const [showPower, setShowPower] = useState(false);
-  const sources = useQuery({
-    queryKey: [...scope(ctx), 'sources', String(id), String(round), String(person.id)],
-    queryFn: () => voteSources(ctx, round, id, person.id),
-    staleTime: Infinity,
-  });
+  const sources = useSnapshot(ctx, ['gov-sources', round, id, person.id], () =>
+    voteSources(ctx, round, id, person.id),
+  );
   const joined = useQuery({
     queryKey: [...scope(ctx), 'joined', String(id), String(round), String(person.id)],
     queryFn: ({ signal }) => joinedRound(ctx, id, person.id, round, signal),
@@ -163,11 +161,9 @@ function Comparison({
 }: Context & { people: Candidate[]; roster: Roster; duties: Duties }) {
   const t = copy[ctx.lang];
   const ids = people.map((person) => person.id);
-  const query = useQuery({
-    queryKey: [...scope(ctx), 'workload', ...ids.map(String)],
-    queryFn: () => workload(ctx, data.round, ids),
-    staleTime: Infinity,
-  });
+  const query = useSnapshot(ctx, ['gov-workload', data.round, ...ids], () =>
+    workload(ctx, data.round, ids),
+  );
   const load = query.data;
   const history = ids.map((id) => record(duties, id));
   function metric(label: string, value: (person: Candidate, index: number) => ReactNode) {
@@ -227,12 +223,12 @@ function RosterView(
   const [compare, setCompare] = useState<bigint[]>([]);
   const [profile, setProfile] = useState<bigint>();
   const compared = roster.candidates.filter((c) => compare.includes(c.id));
-  const duties = useQuery({
-    queryKey: [...scope(ctx), 'duties', String(id), String(round)],
-    queryFn: () => recentDuties(ctx, round, id),
-    enabled: current && !!roster.candidates.length,
-    staleTime: Infinity,
-  });
+  const duties = useSnapshot(
+    ctx,
+    ['gov-duties', round, id],
+    () => recentDuties(ctx, round, id),
+    current && !!roster.candidates.length,
+  );
   return (
     <>
       {!current && (

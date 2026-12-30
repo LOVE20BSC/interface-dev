@@ -4,12 +4,13 @@ import { Check, ChevronRight, Plus } from 'lucide-react';
 import { encodeFunctionData, erc20Abi, isAddressEqual, parseAbi, parseEventLogs } from 'viem';
 import { ensureAllowance } from '../../../packages/chain/allowance';
 import { isWalletCheckError } from '../../../packages/chain/wallet';
-import { identities, owner } from '../../../packages/chain/deployment';
+import { owner } from '../../../packages/chain/deployment';
 import { copy } from '../copy';
 import type { FeatureProps } from '../feature';
 import { exactNumber } from '../../../packages/protocol/numbers';
 import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
+import { useWalletNfts } from './useWalletNfts';
 import './identity.css';
 
 const abi = parseAbi([
@@ -23,7 +24,6 @@ const abi = parseAbi([
 ]);
 const labels = {
   zh: {
-    title: '铸造新的 NFT',
     name: '成员名称',
     used: '该名称已被使用',
     bad: '名称含空格或无效字符',
@@ -48,7 +48,6 @@ const labels = {
     network: '回执待核对，请到交易记录查看进度。',
   },
   en: {
-    title: 'Mint new NFT',
     name: 'Member name',
     used: 'Name is already taken',
     bad: 'Remove whitespace or invisible characters',
@@ -203,7 +202,7 @@ function Creation(ctx: Props) {
     return <Load lang={lang} retry={summary.isError ? () => void summary.refetch() : undefined} />;
   return (
     <div className="nft-page">
-      <h2>{t.title}</h2>
+      <h2>{copy[lang].mintIdentity}</h2>
       {minted ? (
         <section className="card nft-result">
           <b role="status" data-testid="nft-result">
@@ -311,18 +310,15 @@ function Creation(ctx: Props) {
 export default function Nft(props: Props) {
   const { account, memberId, lang } = props;
   const t = labels[lang];
-  const list = useQuery({
-    queryKey: ['wallet-nfts', account, props.blockHash],
-    queryFn: () => identities(account!),
-    enabled: !!account,
-  });
+  const creating = props.params.get('view') === 'mint';
+  const list = useWalletNfts(creating ? undefined : account, props.blockHash);
   if (!account)
     return (
       <button className="cta" onClick={props.pick}>
         {copy[lang].connect}
       </button>
     );
-  if (props.params.get('view') === 'mint') return <Creation {...props} />;
+  if (creating) return <Creation {...props} />;
   return (
     <div className="nft-page">
       <div className="current-wallet">
@@ -358,7 +354,7 @@ export default function Nft(props: Props) {
       )}
       <a className="cta" href="#/nft?view=mint" data-testid="nft-create">
         <Plus size={18} />
-        {t.title}
+        {copy[lang].mintIdentity}
       </a>
     </div>
   );

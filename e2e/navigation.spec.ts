@@ -11,6 +11,62 @@ const { contracts } = JSON.parse(
   readFileSync(new URL('../networks/dev/manifest.json', import.meta.url), 'utf8'),
 );
 
+test('恢复旧标签时检查版本，保留输入和原始链接，手动重试后可切到新发布', async ({ page }) => {
+  const client = createPublicClient({
+    transport: http(endpoint.href, { fetchFn: recordedFetch }),
+  });
+  const supply = await client.readContract({
+    address: getAddress(contracts.MemberNFT.address),
+    abi: parseAbi(['function totalSupply() view returns (uint256)']),
+    functionName: 'totalSupply',
+  });
+  // The build injects these two values. Supply them in Vite dev to model a deployment
+  // between visits without rebuilding the application during this test.
+  await page.addInitScript(() => {
+    function release() {
+      const id = sessionStorage.getItem('published') ?? 'first';
+      const commit = (id === 'first' ? 'a' : 'b').repeat(40);
+      return { id, commit, builtAt: '2026-12-30T11:00:00.000Z' };
+    }
+    Object.defineProperties(window, {
+      __LOVE20_RELEASE__: { value: release() },
+      __LOVE20_CHECK_RELEASE__: {
+        value: async () => {
+          if (sessionStorage.getItem('offline')) throw Error('offline');
+          return release();
+        },
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/?invite=keep#/nft?view=mint');
+  const name = page.getByTestId('nft-name');
+  await name.fill('待确认名称');
+  await expect(page.getByTestId('nft-stats')).toContainText(String(supply));
+  await page.evaluate(() => {
+    sessionStorage.setItem('published', 'second');
+    sessionStorage.setItem('offline', '1');
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  const notice = page.getByTestId('release-notice');
+  await expect(notice).toContainText('版本检查失败', { timeout: 3500 });
+  await page.evaluate(() => sessionStorage.removeItem('offline'));
+  await notice.getByRole('button', { name: '重试' }).click();
+  await expect(notice).toContainText('发现新版本');
+  await expect(name).toHaveValue('待确认名称');
+  expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(320);
+  await page.getByTestId('nav-apps').click();
+  await page.getByTestId('open-network').click();
+  await expect(page.getByTestId('release-current')).toContainText('aaaaaaa');
+  const url = page.url();
+  await notice.getByRole('button', { name: '刷新更新' }).click();
+  await expect(page.getByTestId('release-current')).toContainText('bbbbbbb');
+  await expect(page).toHaveURL(url);
+  await expect(notice).toHaveCount(0);
+  await page.getByRole('button', { name: '检查更新' }).click();
+  await expect(page.getByText('已是最新版本')).toBeVisible();
+});
+
 test('320 像素下切换六个身份、查看链上记录并保存外观偏好', async ({ page }) => {
   test.setTimeout(90_000);
   page.setDefaultTimeout(10_000);
@@ -184,7 +240,9 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   await identity.click();
   await page.getByRole('button', { name: 'Disconnect wallet' }).click();
   await control('nav-mine').click();
-  await expect(page.getByRole('button', { name: 'Select identity' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Connect wallet' }),
+  ).toBeVisible();
   await control('nav-actions').click();
   const action = proposal('社群内容共创');
   await control('action-row-1').click();

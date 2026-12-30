@@ -1,6 +1,8 @@
+import { isAddress } from 'viem';
 import { themes, type Lang, type Theme } from './copy';
 import { deployment } from '../../packages/chain/deployment';
-import { local } from '../../packages/chain/wallet';
+import { local, type Identity } from '../../packages/chain/wallet';
+import { positiveId } from '../../packages/protocol/action';
 const scope = [
   'love20',
   deployment.target,
@@ -40,4 +42,27 @@ export function getRole(id: string, testInstance?: string) {
 }
 export function firstIdentity() {
   return getRole(saved('role') ?? 'member');
+}
+
+// A refresh may restore a wallet only in this tab, for this deployment and site.
+// The wallet still has to confirm the account and chain before we use this hint.
+const walletKey =
+  scope + 'wallet:' + deployment.digest + ':' + new URL('./', location.href).pathname;
+
+export function saveWalletHint(identity?: Identity) {
+  try {
+    if (!identity || identity.role) sessionStorage.removeItem(walletKey);
+    else sessionStorage.setItem(walletKey, identity.account + ':' + identity.id);
+  } catch {
+    // Connecting still works if the wallet browser disables session storage.
+  }
+}
+
+export function walletHint() {
+  try {
+    const [account, id] = sessionStorage.getItem(walletKey)?.split(':') ?? [];
+    if (account && isAddress(account)) return { account, id: positiveId(id) ?? 0n };
+  } catch {
+    return undefined;
+  }
 }

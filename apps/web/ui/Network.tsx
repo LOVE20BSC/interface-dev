@@ -2,16 +2,19 @@ import { useQuery } from '@tanstack/react-query';
 import { addresses, client, deployment } from '../../../packages/chain/deployment';
 import { type Lang, copy } from '../copy';
 import { AddressCopy } from './Shared';
+import { ReleaseDetails, type useReleaseCheck } from './Release';
 import { saved } from '../preferences';
 import { isHash } from 'viem';
 export function Network({
   lang,
   blockNumber,
   account,
+  release,
 }: {
   lang: Lang;
   blockNumber?: bigint;
   account?: string;
+  release: ReturnType<typeof useReleaseCheck>;
 }) {
   const t = copy[lang];
   const hash = account ? saved('tx:' + account) : null;
@@ -39,6 +42,7 @@ export function Network({
           </div>
         ))}
       </div>
+      <ReleaseDetails lang={lang} release={release} />
       {hash && (
         <>
           <h2 className="section-title">{t.activity}</h2>

@@ -100,16 +100,24 @@ export function Mine(ctx: FeatureProps & { testing: boolean }) {
       <Catalog compact lang={lang} member={memberId} testing={ctx.testing} />
       {!account ? (
         <button className="cta" onClick={ctx.pick}>
-          {t.viewRoles}
+          {t.connect}
         </button>
       ) : (
         <>
           <section className="my-tasks">
             <h2 className="section-title">{t.pending}</h2>
             {!memberId && (
-              <a className="cta" href="#/nft?view=mint">
-                {lang === 'zh' ? '铸造新的 NFT' : 'Mint new NFT'}
-              </a>
+              <div className="card">
+                <p>{t.selectIdentityHint}</p>
+                <div className="current-wallet">
+                  <button className="link" data-testid="mine-select-nft" onClick={ctx.pick}>
+                    {t.select}
+                  </button>
+                  <a className="link" data-testid="mine-mint-nft" href="#/nft?view=mint">
+                    {t.mintIdentity}
+                  </a>
+                </div>
+              </div>
             )}
             <RewardTasks {...ctx} />
             {!!memberId && (
@@ -119,14 +127,12 @@ export function Mine(ctx: FeatureProps & { testing: boolean }) {
               </>
             )}
           </section>
+          <ChatMentions {...ctx} />
           {!!memberId && (
-            <>
-              <ChatMentions {...ctx} />
-              <section>
-                <h2 className="section-title">{t.joined}</h2>
-                <Joined {...ctx} />
-              </section>
-            </>
+            <section>
+              <h2 className="section-title">{t.joined}</h2>
+              <Joined {...ctx} />
+            </section>
           )}
         </>
       )}

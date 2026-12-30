@@ -4,6 +4,7 @@ import {
   BaseError,
   ContractFunctionRevertedError,
   createPublicClient,
+  encodeFunctionData,
   formatUnits,
   getAddress,
   http,
@@ -75,6 +76,45 @@ async function select(page: Page, role: string) {
   await page.getByTestId('identity-switch').click();
   await page.getByTestId('identity-' + role).click();
   await expect(dialog(page)).toHaveCount(0);
+}
+async function connectWithoutNft(page: Page, id: bigint) {
+  await page.getByTestId('identity-switch').click();
+  await button(page, '连接钱包').click();
+  await expect(
+    dialog(page).getByRole('button', { name: new RegExp('^#' + id + ' · ') }),
+  ).toBeVisible();
+  await close(page);
+  await expect(page.getByTestId('identity-switch')).toHaveText('选择 NFT');
+}
+async function injectWallet(page: Page, account: Address, refreshData?: Hex) {
+  await page.evaluate(
+    ({ account, rpc, source, refreshData }) => {
+      const ethereum = {
+        async request({ method, params }: { method: string; params: unknown[] }) {
+          if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [account];
+          if (method === 'eth_chainId') return '0x7a69';
+          if (method === 'eth_sendTransaction') {
+            if (!refreshData) throw Object.assign(Error('Signature rejected'), { code: 4001 });
+            const tx = params[0] as { from: string; to: string; data: string; value?: string };
+            if (tx.from !== account || tx.to !== source || tx.data !== refreshData || tx.value)
+              throw Error('Unexpected transaction');
+          } else if (method !== 'eth_getBlockByNumber') throw Error(method);
+          const response = await fetch(rpc, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+          });
+          const result = await response.json();
+          if (result.error) throw Error(result.error.message);
+          return result.result;
+        },
+        on() {},
+        removeListener() {},
+      };
+      Object.assign(window, { ethereum });
+    },
+    { account, rpc: endpoint.href, source: address(voteSource), refreshData },
+  );
 }
 async function width(page: Page) {
   expect(
@@ -721,6 +761,38 @@ test('社区共治群费用、禁言表决的支持和反对门槛、撤回与�
       await width(page);
       await close(page);
     });
+    await test.step('未选身份的钱包可以刷新权重，不能投票或发言', async () => {
+      const account = await holder(target);
+      const refreshData = encodeFunctionData({
+        abi: abi(voteSource),
+        functionName: 'refreshVotesByTargetSenderId',
+        args: [group, target, [governor]],
+      });
+      await injectWallet(page, account, refreshData);
+      await connectWithoutNft(page, target);
+      await control(page, 'message-1').locator('.chat-portrait').click();
+      await expect(control(page, 'vote-status')).toHaveText('已禁言');
+      await expect(dialog(page).getByText('我的当前权重')).toHaveCount(0);
+      await expect(
+        dialog(page).getByRole('button', { name: /支持禁言|反对禁言|撤回表决/ }),
+      ).toHaveCount(0);
+      await dialog(page).getByRole('checkbox').check();
+      const before = await client.getBlockNumber();
+      await button(page, '刷新权重 (1)').click();
+      await expect(control(page, 'tx')).toContainText('交易已确认');
+      await expect(button(page, '刷新权重 (0)')).toBeDisabled();
+      const hash = (await control(page, 'tx').getByRole('button').getAttribute('title')) as Hex;
+      const receipt = await client.getTransactionReceipt({ hash });
+      expect(receipt).toMatchObject({ blockNumber: before + 1n, status: 'success' });
+      expect(getAddress(receipt.from)).toBe(account);
+      expect(getAddress(receipt.to!)).toBe(address(voteSource));
+      expect((await client.getTransaction({ hash })).input).toBe(refreshData);
+      expect(receipt.logs).toHaveLength(0);
+      expect(await status()).toEqual([true, powers[4], 0n]);
+      await close(page);
+      await expect(control(page, 'content')).toHaveCount(0);
+      await expect(button(page, '选择身份')).toBeVisible();
+    });
     await test.step('另一身份反对后解除，按目标多选刷新，再分别撤回', async () => {
       await select(page, 'owner');
       await control(page, 'message-1').locator('.chat-portrait').click();
@@ -1038,32 +1110,8 @@ test('发言资格来源、插件回退恢复与两种语言五套主题下的�
 
 test('普通未读、全体和个人提及去重定位第 7 条，拒签后从草稿恢复', async ({ page }) => {
   const owner = await holder(1n);
-  await page.addInitScript(
-    ({ account, rpc }) => {
-      const ethereum = {
-        async request({ method, params }: { method: string; params: unknown[] }) {
-          if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [account];
-          if (method === 'eth_chainId') return '0x7a69';
-          if (method === 'eth_getBlockByNumber') {
-            const result = await fetch(rpc, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-            });
-            return (await result.json()).result;
-          }
-          if (method === 'eth_sendTransaction')
-            throw Object.assign(Error('Signature rejected'), { code: 4001 });
-          throw Error(method);
-        },
-        on() {},
-        removeListener() {},
-      };
-      Object.assign(window, { ethereum });
-    },
-    { account: owner, rpc: endpoint.href },
-  );
   await scenario(page, async () => {
+    await injectWallet(page, owner);
     const start = (await client.getBlockNumber()) + 1n;
     const room = control(page, 'room-1');
     const badge = control(page, 'badge');
@@ -1083,9 +1131,16 @@ test('普通未读、全体和个人提及去重定位第 7 条，拒签后从�
     await test.step('钱包拒签不产生消息，身份和群相同的草稿可再次提交', async () => {
       await open(page, 'member');
       await button(page, '关注').click();
+      await connectWithoutNft(page, 1n);
+      await button(page, '关注').click();
+      await expect(button(page, '取消关注')).toBeVisible();
+      await expect(control(page, 'content')).toHaveCount(0);
+      await control(page, 'settings').click();
+      await expect(control(page, 'toggle-post')).toHaveCount(0);
+      await close(page);
       await page.getByTestId('identity-switch').click();
-      await button(page, '连接钱包').click();
       await button(page, '#1 · Testdev-member-0').click();
+      await expect(button(page, '关注')).toBeVisible();
       await control(page, 'content').fill('签名前保留草稿');
       const nonce = await client.getTransactionCount({ address: owner });
       await control(page, 'send').click();
@@ -1155,6 +1210,24 @@ test('普通未读、全体和个人提及去重定位第 7 条，拒签后从�
       await expect(badge).toHaveCount(0);
       await page.getByTestId('nav-mine').click();
       await expect(page.getByText('已关注群聊暂无未读提及')).toBeVisible();
+    });
+    await test.step('同一钱包未选择 NFT 的关注与已读位置独立，只定位全体提及', async () => {
+      await connectWithoutNft(page, 1n);
+      await expect(badge).toHaveText('@所有人');
+      await expect(badge).toHaveAttribute('aria-label', '@所有人 · 未读 5');
+      await expect(room).toContainText('#5 · 所有人请查看更新');
+      await room.click();
+      await expect(control(page, 'message-5')).toHaveAttribute('aria-current', 'true');
+      await expect(badge).toHaveText('3');
+      await button(page, '最新消息').click();
+      await expect(badge).toHaveCount(0);
+      await page.getByTestId('nav-chats').click();
+      await expect(room).toContainText('下一条不含提及');
+      await room.click();
+      await button(page, '取消关注').click();
+      await page.getByTestId('nav-chats').click();
+      await expect(page.getByText('还没有关注群聊')).toBeVisible();
+      await expect(room).toHaveCount(0);
     });
   });
 });

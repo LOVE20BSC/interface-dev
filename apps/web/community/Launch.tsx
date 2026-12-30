@@ -96,10 +96,10 @@ async function eligibility(ctx: FeatureProps) {
   const { token, memberId } = ctx;
   const [rights, issued, limit, credit, max, supply, ratio, initial, length, decimals] =
     await Promise.all([
-      memberId ? read<bigint>('Launch', 'remainingLaunchCount', [token, memberId]) : 0n,
+      memberId ? read<bigint>('Launch', 'remainingLaunchCount', [token, memberId]) : undefined,
       read<bigint>('Launch', 'issuedLaunchCount', [token]),
       read<bigint>('Launch', 'MAX_LAUNCH_COUNT'),
-      memberId ? read<bigint>('Mint', 'launchCredit', [token, memberId]) : 0n,
+      memberId ? read<bigint>('Mint', 'launchCredit', [token, memberId]) : undefined,
       read<bigint>('LOVE20Token', 'MAX_SUPPLY', [], token),
       read<bigint>('LOVE20Token', 'totalSupply', [], token),
       read<bigint>('Launch', 'LAUNCH_COUNT_THRESHOLD_RATIO'),
@@ -285,22 +285,31 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
   return (
     <div className="community-flow">
       <section className="card data-card">
-        <div>
-          <span>{t.rights}</span>
-          <b data-testid="launch-count">{String(data.rights)}</b>
-        </div>
+        {data.rights !== undefined && (
+          <div>
+            <span>{t.rights}</span>
+            <b data-testid="launch-count">{String(data.rights)}</b>
+          </div>
+        )}
         <div>
           <span>{t.issued}</span>
           <b>
             {String(data.issued)} / {String(data.limit)}
           </b>
         </div>
-        <div>
-          <span>{t.credit}</span>
-          <b>
-            <NumberValue value={data.credit} decimals={data.decimals} symbol={symbol} lang={lang} />
-          </b>
-        </div>
+        {data.credit !== undefined && (
+          <div>
+            <span>{t.credit}</span>
+            <b>
+              <NumberValue
+                value={data.credit}
+                decimals={data.decimals}
+                symbol={symbol}
+                lang={lang}
+              />
+            </b>
+          </div>
+        )}
         <div>
           <span>{t.threshold}</span>
           <b>
@@ -315,7 +324,7 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
       </section>
       {!memberId ? (
         <button className="cta" onClick={ctx.pick}>
-          {copy[lang].viewRoles}
+          {ctx.account ? copy[lang].select : copy[lang].connect}
         </button>
       ) : !data.rights && !review ? (
         <section className="card community-input">

@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { releaseBoot } from './tooling/release-build';
 
 const { catalog } = createRequire(import.meta.url)('./tooling/catalog.mjs') as {
   catalog: () => {
@@ -67,7 +68,7 @@ export default defineConfig(() => {
       process.env.E2E_PORT && /^[0-9]+$/.test(process.env.E2E_PORT)
         ? 'node_modules/.vite-e2e-' + process.env.E2E_PORT
         : undefined,
-    plugins: [react(), lockedAbis(abis), !local && publicBundle],
+    plugins: [react(), lockedAbis(abis), !local && publicBundle, releaseBoot()],
     define: {
       __LOCAL__: local,
       __DEPLOYMENT__: JSON.stringify(deployment),

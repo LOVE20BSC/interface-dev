@@ -15,7 +15,7 @@ pnpm local:start
 
 ### 从 Pages 连接钱包或测试身份
 
-在运行 Anvil 的电脑上打开 [Pages 开发版](https://love20bsc.github.io/interface-dev/)，允许浏览器访问本地网络，点右上角的钱包图标。
+在运行 Anvil 的电脑上打开 [Pages 开发版](https://love20bsc.github.io/interface-dev/)，允许浏览器访问本地网络，点右上角的钱包图标。连接后可直接查看或铸造成员 NFT、转账、兑换和管理授权。参与行动或治理时再选择身份。同一标签刷新后会重新核验账户、网络和已选 NFT 的归属。
 
 - **连接钱包**。在 MetaMask 中确认账户。前端会请求切换网络，钱包缺少目标网络时会自动填好添加参数。开发版使用 LOVE20 Anvil、链 ID `31337`、币种 ETH。若钱包已有同链 ID 的其他节点，在钱包的网络设置里将 RPC 切到 `http://127.0.0.1:8571` 后重连。
 - **启用本机测试**。通过部署及六个身份的核验后，选择测试账户可以直接发交易，在「应用 → 阶段控制」调节出块。刷新页面后需重新启用。
@@ -85,6 +85,8 @@ Playwright 在 5191 启动前端，串行运行用例。写入前创建快照，
 | 页面与错误 | 用 `pnpm exec playwright show-trace <trace.zip 路径>` 回放操作，对照 `routes` 和 `pageErrors` |
 
 ## 构建与发布
+
+收藏 Pages 首页即可。打开或刷新时，页面会获取当前发布的 `release.json` 并核验启动资源。已打开的标签发现新版后会提示「刷新更新」，可先完成手头操作。在「应用 → 社区与数据 → 前端版本」可手动检查更新。
 
 同一版本依次发布到开发、公测和正式环境。各仓将 Pages 来源设为 GitHub Actions，推送 `main` 后由 [Pages 工作流](.github/workflows/deploy.yml)按仓名选择目标、检查并构建。其他仓库需设置变量 `LOVE20_TARGET`。
 

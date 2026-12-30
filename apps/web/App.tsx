@@ -1,13 +1,15 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, Wallet, WifiOff } from 'lucide-react';
-import { getAddress, isAddress } from 'viem';
+import { getAddress, isAddress, isAddressEqual, type Address } from 'viem';
 import { readCommunity, type Community } from '../../packages/chain/community';
 import {
   addresses,
   client,
   deployment,
   identities,
+  nftAbi,
+  owner,
   readClock,
   verifyDeployment,
   type Clock,
@@ -17,18 +19,28 @@ import {
   local,
   sendWrite,
   testingEnabled,
+  verifyWalletAccount,
   watchWalletChanges,
   type Identity,
   type WalletMismatch,
 } from '../../packages/chain/wallet';
 import type { WalletReadError } from '../../packages/chain/walletNetwork';
 import { copy, roles, type Lang, type Role, type Theme } from './copy';
-import { firstIdentity, language, save, saved, theme } from './preferences';
+import {
+  firstIdentity,
+  language,
+  save,
+  saved,
+  saveWalletHint,
+  theme,
+  walletHint,
+} from './preferences';
 import { Catalog, Navigation, currentPage, isDetail } from './ui/Catalog';
 import { Mine } from './ui/Mine';
 import { Appearance } from './ui/Appearance';
 import { IdentitySheet, WalletCheckSheet } from './ui/IdentitySheet';
 import { Network } from './ui/Network';
+import { ReleaseNotice, useReleaseCheck } from './ui/Release';
 import { Load } from './ui/Shared';
 import type { FeatureProps } from './feature';
 import { remember } from './receipts';
@@ -82,13 +94,30 @@ function actionCommunity(hash: string) {
   if (address && isAddress(address)) return getAddress(address);
 }
 
+async function restoredMember(account: Address, id: bigint, blockNumber: bigint) {
+  if (!id || !isAddressEqual(await owner(id, blockNumber), account)) return;
+  const name = await client.readContract({
+    address: addresses.MemberNFT,
+    abi: nftAbi,
+    functionName: 'memberName',
+    args: [id],
+    blockNumber,
+  });
+  return { account, id, name };
+}
+
 export default function App() {
   const [lang, setLanguage] = useState<Lang>(language);
   const [skin, setSkin] = useState<Theme>(theme);
   const [hash, setHash] = useState(location.hash);
   const [sheet, setSheet] = useState<'identity' | 'community'>();
   const [walletIssue, setWalletIssue] = useState<WalletMismatch | WalletReadError>();
-  const [identity, setIdentity] = useState<Identity | undefined>(firstIdentity);
+  const [writes, setWrites] = useState(0);
+  const release = useReleaseCheck();
+  const [remembered, setRemembered] = useState(walletHint);
+  const [identity, setIdentity] = useState<Identity | undefined>(() =>
+    remembered ? undefined : firstIdentity(),
+  );
   const [token, setToken] = useState(() => {
     const last = actionCommunity(hash) ?? saved('community');
     return getAddress(last && isAddress(last) ? last : addresses.LOVE20Token);
@@ -131,15 +160,59 @@ export default function App() {
     save('community', next.address);
     if (next.address !== token && hash.includes('?')) location.hash = '/' + page;
   }
-  const openIdentity = () => setSheet('identity');
-  function selectIdentity(item?: Identity) {
+  function openIdentity() {
+    setRemembered(undefined);
+    setSheet('identity');
+  }
+  function setSession(item?: Identity) {
+    setRemembered(undefined);
     setWalletIssue(undefined);
     active.current = item;
     setIdentity(item);
+    saveWalletHint(item);
     save('role', item?.role ?? 'none');
     if (item?.role) save('member:' + item.role, String(item.id));
+  }
+  function walletConnected(account: Address) {
+    const current = active.current;
+    if (current && !current.role && isAddressEqual(account, current.account)) return;
+    setSession({ account, id: 0n, name: '' });
+  }
+  function selectIdentity(item?: Identity) {
+    setSession(item);
     setSheet(undefined);
   }
+  useEffect(() => {
+    const provider = window.ethereum;
+    if (!remembered || !provider || !connected || !clock) return;
+    const { account, id } = remembered;
+    let cancelled = false;
+    const stopWatching = watchWalletChanges(
+      provider,
+      () => account,
+      () => {
+        cancelled = true;
+        setSession();
+      },
+    );
+    // A refresh never requests access or switches networks. A missing or transferred
+    // NFT only clears the selection, not a wallet that is still connected.
+    const member = restoredMember(account, id, clock.blockNumber).catch(() => undefined);
+    void member.then(async (entry) => {
+      if (cancelled) return;
+      try {
+        await verifyWalletAccount(provider, account);
+        if (!cancelled && provider === window.ethereum)
+          setSession(entry ?? { account, id: 0n, name: '' });
+      } catch {
+        if (!cancelled) setSession();
+      }
+    });
+    return () => {
+      cancelled = true;
+      stopWatching();
+    };
+  }, [connected, remembered]);
   useEffect(() => {
     if (!__LOCAL__ || !restore?.role || !connected || active.current !== restore) return;
     const id = saved('member:' + restore.role);
@@ -186,9 +259,7 @@ export default function App() {
     if (!provider || identity?.role || !identity) return;
     const changed = () => {
       if (active.current !== identity) return;
-      active.current = undefined;
-      setIdentity(undefined);
-      save('role', 'none');
+      setSession();
     };
     return watchWalletChanges(provider, () => identity.account, changed);
   }, [identity]);
@@ -237,6 +308,7 @@ export default function App() {
             if (!identity) throw Error('changed');
             const current = () =>
               active.current === identity && selectedToken.current === community.address;
+            setWrites((count) => count + 1);
             try {
               return await sendWrite(identity, request, current, (tx, replaced) =>
                 remember(identity.account, tx, replaced),
@@ -244,6 +316,8 @@ export default function App() {
             } catch (error) {
               if (current() && isWalletCheckError(error)) setWalletIssue(error);
               throw error;
+            } finally {
+              setWrites((count) => count - 1);
             }
           },
         }
@@ -267,7 +341,14 @@ export default function App() {
         />
       );
     if (page === 'network')
-      return <Network lang={lang} blockNumber={clock?.blockNumber} account={identity?.account} />;
+      return (
+        <Network
+          lang={lang}
+          blockNumber={clock?.blockNumber}
+          account={identity?.account}
+          release={release}
+        />
+      );
     if (!connected || !clock) {
       if (network.isError || clockRead.isError)
         return (
@@ -356,9 +437,9 @@ export default function App() {
         return (
           <div className="card offline">
             <Wallet size={26} />
-            <p>{t.noAccount}</p>
+            <p>{identity ? t.selectIdentityHint : t.noAccount}</p>
             <button className="cta" onClick={openIdentity}>
-              {t.viewRoles}
+              {identity ? t.viewRoles : t.connect}
             </button>
           </div>
         );
@@ -435,6 +516,7 @@ export default function App() {
           </button>
         </div>
       </header>
+      <ReleaseNotice lang={lang} release={release} busy={writes > 0} />
       {deployment.target === 'test' && (
         <div className="test-channel">
           {t.test} · {deployment.network}
@@ -458,6 +540,8 @@ export default function App() {
       {sheet === 'identity' && (
         <IdentitySheet
           current={identity}
+          blockHash={clock?.hash}
+          connected={walletConnected}
           lang={lang}
           close={() => setSheet(undefined)}
           select={selectIdentity}

@@ -236,6 +236,29 @@ h3 {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.release-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 0 16px;
+  min-height: 44px;
+  font-size: 13px;
+  background: var(--panel);
+  border-block: 1px solid var(--line);
+}
+.release-notice button {
+  min-height: 42px;
+}
+.release-notice small {
+  color: var(--muted);
+}
+.phone:has(.release-notice) .chat-room {
+  max-height: calc(100dvh - 194px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.phone:has(.release-notice):has(.test-channel) .chat-room {
+  max-height: calc(100dvh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
 html:lang(en) .app-header:has(.back) .identity-switch:has(b) span {
   display: none;
 }
@@ -442,7 +465,6 @@ main > .section-title:first-child,
 .data-card b {
   font-weight: 550;
 }
-.data-card > div > span,
 .wallet-network {
   text-align: center;
   margin-bottom: 10px;
@@ -462,6 +484,7 @@ main > .section-title:first-child,
   overflow-wrap: anywhere;
   user-select: all;
 }
+.data-card > div > span,
 .current-wallet > span {
   color: var(--muted);
 }

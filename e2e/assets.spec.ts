@@ -418,6 +418,128 @@ test('资产 · 六种 NFT 的钱包、治理和链群质押及自有与体验�
   });
 });
 
+test('钱包已持有 NFT 但未选择身份 · 账户资产、转账与交易历史独立可用', async ({ page }) => {
+  const data = encodeFunctionData({
+    abi: erc20Abi,
+    functionName: 'transfer',
+    args: [provider, unit],
+  });
+  await page.addInitScript(
+    ({ account, rpc, token, data }) => {
+      const ethereum = {
+        sent: undefined as Hex | undefined,
+        on() {},
+        removeListener() {},
+        async request({ method, params = [] }: { method: string; params?: unknown[] }) {
+          if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [account];
+          if (method === 'eth_sendTransaction') {
+            const tx = params[0] as { from: string; to: string; data: string; value?: string };
+            if (
+              ethereum.sent ||
+              tx.from !== account ||
+              tx.to !== token ||
+              tx.data !== data ||
+              tx.value
+            )
+              throw Error('Unexpected transfer');
+          } else if (method !== 'eth_chainId' && method !== 'eth_getBlockByNumber')
+            throw Error('Unexpected wallet method: ' + method);
+          const response = await fetch(rpc, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 10002, method, params }),
+          });
+          const result = await response.json();
+          if (result.error) throw Error(result.error.message);
+          if (method === 'eth_sendTransaction') ethereum.sent = result.result;
+          return result.result;
+        },
+      };
+      Object.assign(window, { ethereum });
+    },
+    { account: member, rpc: endpoint.href, token, data },
+  );
+  await isolated(page, 'assets', async () => {
+    const { ui, button, submit } = controls(page);
+    const identity = page.getByTestId('identity-switch');
+    const main = page.locator('main');
+    const id = BigInt(role('member').memberId);
+    const block = await client.getBlockNumber();
+    const [holder, funds, lp, airdrop, nonce] = await Promise.all([
+      read<Address>('MemberNFT', 'ownerOf', [id], block),
+      balance(token, member, block),
+      balance(pair, member, block),
+      read('AirdropDistributor', 'claimedAmount', [token, member], block),
+      client.getTransactionCount({ address: member, blockNumber: block }),
+    ]);
+    expect(holder).toBe(member);
+    expect(airdrop).toBeGreaterThan(0n);
+    await expect(page.getByTestId('asset-liquidity')).toBeVisible();
+    await identity.click();
+    await button('连接钱包').click();
+    await expect(button('#' + id + ' · ' + role('member').name)).toBeVisible();
+    await button('关闭').click();
+    await expect(identity).toHaveText('选择 NFT');
+    await expect(page.getByTestId('asset-wallet-' + token).locator('strong')).toHaveText(
+      expectedNumber(funds),
+    );
+    await expect(main.getByRole('button', { name: '选择 NFT' })).toBeVisible();
+    await expect(main.getByText(/治理质押资产|链群行动质押资产|行动参与/)).toHaveCount(0);
+    await page.goto('/#/history');
+    await expect(main).toContainText('此钱包在这台设备上还没有交易记录');
+    await page.goto('/#/approval');
+    await expect(main.getByRole('switch')).toBeEnabled();
+    await expect(main.getByTitle(member)).toBeVisible();
+    await page.goto('/#/swap');
+    await expect(page.getByTestId('dex-balance-pay')).toContainText(expectedNumber(funds));
+    await page.getByTestId('dex-pay').fill('1');
+    await expect(page.getByTestId('dex-review')).toHaveText('兑换');
+    await expect(page.getByTestId('dex-review')).toBeEnabled();
+    await page.goto('/#/pools');
+    await expect(page.getByTestId('dex-position')).toContainText(expectedNumber(lp) + ' LP');
+    await page.goto('/#/airdrop');
+    await expect(page.getByTestId('airdrop-received')).toHaveText(compactToken(airdrop));
+    await page.goto('/#/maintain');
+    await page.getByTestId('maintain-Phase-sync').click();
+    await expect(page.getByTestId('maintain-send')).toHaveText('发起交易');
+    await expect(page.getByTestId('maintain-send')).toBeEnabled();
+    await page.goto('/#/launch');
+    await expect(main).toContainText('社区已发放次数');
+    await expect(main.getByText(/可发射次数|待折算的治理激励/)).toHaveCount(0);
+    await expect(page.getByTestId('launch-symbol')).toHaveCount(0);
+    await expect(main.getByRole('button', { name: '选择 NFT' })).toBeVisible();
+    await page.goto('/#/transfer');
+    await ui('to').fill(provider);
+    await ui('amount').fill('1');
+    await ui('review').click();
+    const receipt = await submit(token, [provider], [unit]);
+    expect(
+      await page.evaluate(() => (window.ethereum as typeof window.ethereum & { sent?: Hex }).sent),
+    ).toBe(receipt.transactionHash);
+    expect(await client.getTransactionCount({ address: member })).toBe(nonce + 1);
+    expect(await balance(token, member, receipt.blockNumber)).toBe(funds - unit);
+    await page.goto('/#/history');
+    await expect(identity).toHaveText('选择 NFT');
+    await expect(main.locator('.tx-item')).toHaveCount(1);
+    await expect(main.getByTitle(receipt.transactionHash)).toBeVisible();
+    await main.getByRole('button', { name: /LOVE20Token.*已确认/ }).click();
+    await expect(main.getByText('transfer', { exact: true })).toBeVisible();
+    await main.getByText('LOVE20Token.Transfer').click();
+    await expect(main.locator('pre')).toContainText(member);
+    await expect(main.locator('pre')).toContainText(provider);
+    await expect(main.locator('pre')).toContainText(String(unit));
+    await identity.click();
+    await expect(page.getByTestId('identity-mint')).toBeVisible();
+    const native = await balance(zeroAddress, member, receipt.blockNumber);
+    await expect(page.getByTestId('identity-balance')).toHaveText(expectedNumber(native) + ' ETH');
+    await button('#' + id + ' · ' + role('member').name).click();
+    await expect(main.getByTitle(receipt.transactionHash)).toBeVisible();
+    await page.goto('/#/launch');
+    const count = await read('Launch', 'remainingLaunchCount', [token, id]);
+    await expect(page.getByTestId('launch-count')).toHaveText(String(count));
+  });
+});
+
 test('按 NFT 和名称单笔转账 · 变更持有人后退回重查，确认地址、回执和草稿', async ({ page }) => {
   await isolated(page, 'assets', async () => {
     await page.getByRole('link', { name: '转账', exact: true }).click();

@@ -180,10 +180,21 @@ it.each(['test', 'prod'])(
       },
     );
     const html = read(join(root, 'dist/index.html'));
-    expect(html).toContain('src="./assets/');
-    for (const [, path] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
-      expect(path).toMatch(/^\.\/assets\//);
+    expect(html).toContain('release.json');
+    expect(html).not.toMatch(/(?:src|href)="\.\/assets\//);
+    const release = JSON.parse(read(join(root, 'dist/release.json')));
+    expect(release).toMatchObject({ schema: 1, commit: 'unknown' });
+    expect(release.entry).toMatch(/^assets\/.+\.js$/);
+    expect(release.css.length).toBeGreaterThan(0);
+    for (const { path, integrity } of release.resources) {
+      expect(path).toMatch(/^assets\//);
       expect(existsSync(join(root, 'dist', path))).toBe(true);
+      expect(integrity).toBe(
+        'sha256-' +
+          createHash('sha256')
+            .update(read(join(root, 'dist', path)))
+            .digest('base64'),
+      );
     }
     const assets = join(root, 'dist/assets');
     const code = readdirSync(assets)

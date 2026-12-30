@@ -1,14 +1,8 @@
-import { Check, PlugZap, Wallet, ChevronRight } from 'lucide-react';
+import { Check, PlugZap, Wallet, ChevronRight, Plus } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { connectWallet, type WalletStage } from '../../../packages/chain/walletConnection';
-import {
-  identities,
-  deployment,
-  chain,
-  client,
-  verifyDeployment,
-} from '../../../packages/chain/deployment';
+import { deployment, chain, client, verifyDeployment } from '../../../packages/chain/deployment';
 import {
   isWalletCheckError,
   local,
@@ -18,12 +12,12 @@ import {
   type Identity,
 } from '../../../packages/chain/wallet';
 import {
-  readForConnection,
   walletErrorKind,
   walletNetworkName,
   WalletReadError,
 } from '../../../packages/chain/walletNetwork';
 import { copy, roles, type Lang, type Role } from '../copy';
+import { useWalletNfts } from '../identity/useWalletNfts';
 import { rolesForTesting, getRole } from '../preferences';
 import { NumberValue } from './NumberValue';
 import { AddressCopy, Sheet } from './Shared';
@@ -69,29 +63,45 @@ export function WalletCheckSheet({
 
 export function IdentitySheet({
   current,
+  connected,
+  blockHash,
   select,
   close,
   lang,
 }: {
   current?: Identity;
+  connected: (account: Identity['account']) => void;
+  blockHash?: string;
   select: (item?: Identity) => void;
   close: () => void;
   lang: Lang;
 }) {
   const t = copy[lang];
   const [error, setError] = useState('');
-  const [pending, setPending] = useState<WalletStage | 'lookup'>();
+  const [pending, setPending] = useState<WalletStage>();
   const waiting = pending === 'waitAccount' || pending === 'waitNetwork';
   const [testInstance, setTestInstance] = useState(current?.testInstance);
   const testRoles = rolesForTesting(testInstance);
-  const [entries, setEntries] = useState<Identity[]>();
+  const account = current?.role ? undefined : current?.account;
+  const entries = useWalletNfts(account, blockHash);
+  const firstConnection = useRef(false);
   const attempt = useRef<AbortController | null>(null);
-  const expectedAccount = useRef<Identity['account'] | undefined>(undefined);
+  const expectedAccount = useRef(account);
   const balance = useQuery({
-    queryKey: ['native', deployment.digest, current?.account],
+    queryKey: ['native', deployment.digest, current?.account, blockHash],
     enabled: !!current,
     queryFn: () => client.getBalance({ address: current!.account }),
   });
+  // An empty wallet goes straight to minting only on the first successful connection.
+  useEffect(() => {
+    if (!firstConnection.current || !account || expectedAccount.current !== account) return;
+    if (!entries.data || entries.isFetching || entries.isError) return;
+    firstConnection.current = false;
+    if (!entries.data.length) {
+      close();
+      location.hash = '/nft?view=mint';
+    }
+  }, [account, entries.data, entries.isFetching, entries.isError, close]);
   useEffect(() => {
     const provider = window.ethereum;
     const unsubscribe =
@@ -104,7 +114,7 @@ export function IdentitySheet({
           attempt.current?.abort();
           attempt.current = null;
           expectedAccount.current = undefined;
-          setEntries(undefined);
+          firstConnection.current = false;
           setPending(undefined);
           setError(t[reason]);
         },
@@ -132,7 +142,6 @@ export function IdentitySheet({
       if (attempt.current !== controller || provider !== window.ethereum) throw Error('changed');
     }
     setError('');
-    setEntries(undefined);
     try {
       const account = await connectWallet(
         provider,
@@ -144,21 +153,10 @@ export function IdentitySheet({
       );
       assertActive();
       expectedAccount.current = account;
-      setPending('lookup');
-      const nfts = await readForConnection(
-        'rpcIdentitiesUnavailable',
-        () => identities(account),
-        assertActive,
-      );
-      assertActive();
       await verifyWalletAccount(provider, account, assertActive);
       assertActive();
-      if (!nfts.length) {
-        select({ account, id: 0n, name: t.none });
-        location.hash = '/nft?view=mint';
-        return;
-      }
-      setEntries(nfts.map((nft) => ({ ...nft, account })));
+      firstConnection.current = true;
+      connected(account);
     } catch (cause) {
       if (attempt.current !== controller) return;
       expectedAccount.current = undefined;
@@ -200,7 +198,7 @@ export function IdentitySheet({
           </div>
           <div className="current-wallet">
             <span>{t.native}</span>
-            <b>
+            <b data-testid="identity-balance">
               {balance.data === undefined ? (
                 '—'
               ) : (
@@ -214,6 +212,55 @@ export function IdentitySheet({
             </b>
           </div>
         </>
+      )}
+      {account && (
+        <>
+          <h3>{t.select}</h3>
+          {entries.isError ? (
+            <p className="error-msg" role="alert">
+              {entries.error instanceof WalletReadError
+                ? checkMessage(entries.error, lang)
+                : t.rpcIdentitiesUnavailable}{' '}
+              <button
+                className="link"
+                data-testid="identity-retry"
+                onClick={() => void entries.refetch()}
+                disabled={entries.isFetching}
+              >
+                {t.retry}
+              </button>
+            </p>
+          ) : entries.data?.length ? (
+            <div className="sheet-list">
+              {entries.data.map((item) => (
+                <button
+                  className="sheet-row"
+                  key={item.id}
+                  aria-pressed={current?.id === item.id}
+                  onClick={() => select({ ...item, account })}
+                >
+                  #{item.id} · {item.name}
+                  {current?.id === item.id ? <Check size={16} /> : <ChevronRight size={16} />}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="subtext" role="status">
+              {entries.isPending ? t.lookup : t.none}
+            </p>
+          )}
+        </>
+      )}
+      {current && !pending && (
+        <a
+          className="cta outline"
+          href="#/nft?view=mint"
+          data-testid="identity-mint"
+          onClick={close}
+        >
+          <Plus size={17} />
+          {t.mintIdentity}
+        </a>
       )}
       {__LOCAL__ && testRoles.length > 0 && (
         <>
@@ -244,19 +291,6 @@ export function IdentitySheet({
           <p className="subtext">{t.devNote}</p>
         </>
       )}
-      {entries && (
-        <>
-          <h3>{t.select}</h3>
-          {entries.length === 0
-            ? t.none
-            : entries.map((item) => (
-                <button className="sheet-row" key={item.id} onClick={() => select(item)}>
-                  #{item.id} · {item.name}
-                  <ChevronRight size={16} />
-                </button>
-              ))}
-        </>
-      )}
       {error && (
         <p role="alert" className="error-msg">
           {error}
@@ -268,16 +302,18 @@ export function IdentitySheet({
           <span>{t.walletWaitHint}</span>
         </div>
       )}
-      <NetworkDetails showRpc={__LOCAL__ || !!error} lang={lang} />
-      <button
-        onClick={waiting ? stopWaiting : connect}
-        disabled={!!pending && !waiting}
-        className={testRoles.length || waiting ? 'cta outline' : 'cta'}
-      >
-        {!waiting && <Wallet size={17} />}
-        {waiting ? t.stopWaiting : pending ? t[pending] : t.connect}
-      </button>
-      {HostedTestAccess && !local && !testInstance && !pending && !entries && (
+      <NetworkDetails showRpc={__LOCAL__ || !!error || entries.isError} lang={lang} />
+      {!account && (
+        <button
+          onClick={waiting ? stopWaiting : connect}
+          disabled={!!pending && !waiting}
+          className={testRoles.length || waiting ? 'cta outline' : 'cta'}
+        >
+          {!waiting && <Wallet size={17} />}
+          {waiting ? t.stopWaiting : pending ? t[pending] : t.connect}
+        </button>
+      )}
+      {HostedTestAccess && !local && !testInstance && !pending && (
         <Suspense fallback={null}>
           <HostedTestAccess
             lang={lang}

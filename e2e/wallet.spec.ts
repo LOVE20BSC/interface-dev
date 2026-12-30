@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './evidence';
-import { decodeFunctionData, erc20Abi, getAddress, parseUnits } from 'viem';
+import { decodeFunctionData, encodeFunctionData, erc20Abi, getAddress, parseUnits } from 'viem';
+import { expectedNumber } from './numbers';
 import { partnerPayout } from './chain';
 import { endpoint } from './endpoint';
-import { abi, address, client, token } from './launchFixture';
+import { abi, address, client, read, token } from './launchFixture';
 
 const { round, roles }: typeof __SCENARIOS__ = JSON.parse(
   readFileSync(new URL('../networks/dev/scenarios.json', import.meta.url), 'utf8'),
@@ -24,6 +25,7 @@ type WalletMode =
   | 'sameAccount'
   | 'changedChain'
   | 'changedAccount'
+  | 'switchOnRestore'
   | 'noNft'
   | 'emptyAccounts'
   | 'unavailableBlock'
@@ -34,18 +36,19 @@ type WalletMode =
 type WalletEvent = { method: string; params?: unknown[]; code?: number; hash?: string | null };
 type TestWallet = { trace: WalletEvent[]; mismatch: boolean; blockUnavailable: boolean };
 
+const reads = new Set([
+  'eth_call',
+  'anvil_getIntervalMining',
+  'eth_getBalance',
+  'eth_getCode',
+  'eth_getBlockByNumber',
+  'eth_getLogs',
+  'eth_blockNumber',
+  'eth_chainId',
+]);
+
 async function installWallet(page: Page, mode: WalletMode) {
   const blocked: string[] = [];
-  const reads = new Set([
-    'eth_call',
-    'anvil_getIntervalMining',
-    'eth_getBalance',
-    'eth_getCode',
-    'eth_getBlockByNumber',
-    'eth_getLogs',
-    'eth_blockNumber',
-    'eth_chainId',
-  ]);
   await page.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -92,6 +95,14 @@ async function installWallet(page: Page, mode: WalletMode) {
             ethereum.emit('accountsChanged', [account]);
           }
           // During final account/network verification, a wallet may notify the page again.
+          if (
+            method === 'eth_accounts' &&
+            mode === 'switchOnRestore' &&
+            (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).type ===
+              'reload'
+          ) {
+            queueMicrotask(() => ethereum.emit('accountsChanged', [alternative]));
+          }
           if (method === 'eth_accounts' && ++accountReads === 2) {
             if (mode === 'sameAccount' || mode === 'changedAccount')
               queueMicrotask(() =>
@@ -215,15 +226,20 @@ async function emitWalletEvent(page: Page, event: string, value: string | string
   );
 }
 
+function walletElements(page: Page) {
+  const identity = page.getByTestId('identity-switch');
+  const sheet = page.getByRole('dialog', { name: '切换身份' });
+  const connect = sheet.getByRole('button', { name: '连接钱包', exact: true });
+  const nft = sheet.getByRole('button', { name: '#' + partner.memberId + ' · ' + partner.name });
+  return { identity, sheet, connect, nft };
+}
+
 async function openWallet(page: Page, mode: WalletMode) {
   const blocked = await installWallet(page, mode);
   await page.goto('/#/partner?round=' + round, { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('community-switch')).toHaveText('TestLOVE20');
-  const identity = page.getByTestId('identity-switch');
+  const { identity, sheet, connect, nft } = walletElements(page);
   await identity.click();
-  const sheet = page.getByRole('dialog', { name: '切换身份' });
-  const connect = sheet.getByRole('button', { name: '连接钱包', exact: true });
-  const nft = sheet.getByRole('button', { name: '#' + partner.memberId + ' · ' + partner.name });
   await expect(sheet.getByRole('button', { name: '复制 ' + endpoint.origin })).toHaveText(
     endpoint.origin,
   );
@@ -341,6 +357,181 @@ function confirmFirstConnection(trace: WalletEvent[], account: string) {
     'chainChanged',
   ]);
 }
+
+test('连接后未选 NFT 就关闭面板，重开时保留钱包并可直接选择或铸造', async ({ page }) => {
+  const blocked = await installWallet(page, 'connected');
+  await page.goto('/#/mine');
+  await expect(page.getByTestId('community-switch')).toHaveText('TestLOVE20');
+  const { identity, sheet, connect, nft } = walletElements(page);
+  const close = sheet.getByRole('button', { name: '关闭' });
+  // Start without the development scenario's default member.
+  await identity.click();
+  await sheet.getByRole('button', { name: '断开钱包' }).click();
+  await expect(identity).toHaveText('');
+  await identity.click();
+  await connect.click();
+  await expect(nft).toBeVisible();
+  await close.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(identity).toHaveText('选择 NFT');
+  await expect(page.getByTestId('mine-mint-nft')).toHaveAttribute('href', '#/nft?view=mint');
+  const initial = await walletTrace(page);
+  await page.getByTestId('mine-select-nft').click();
+  await expect(connect).toHaveCount(0);
+  await expect(
+    sheet.getByRole('button', { name: '复制 ' + getAddress(partner.address) }),
+  ).toBeVisible();
+  const balance = await client.getBalance({ address: partner.address });
+  await expect(sheet.getByTestId('identity-balance')).toHaveText(expectedNumber(balance) + ' ETH');
+  await expect(nft).toBeVisible();
+  await sheet.getByTestId('identity-mint').click();
+  const name = 'walletUnselected';
+  await page.getByTestId('nft-name').fill(name);
+  const cost = await read('MemberNFT', 'calculateMintCost', [name]);
+  await expect(page.getByTestId('nft-cost')).toHaveText(expectedNumber(cost) + ' TestLOVE20');
+  await expect(identity).toHaveText('选择 NFT');
+  await identity.click();
+  await nft.click();
+  await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
+  await identity.click();
+  await expect(nft).toHaveAttribute('aria-pressed', 'true');
+  await close.click();
+  await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
+  const trace = await recordWallet(page);
+  await verifyMember(trace);
+  expect(trace).toEqual(initial);
+  expect(networkActions(trace)).toEqual([]);
+  expect(trace.map(({ method }) => method)).not.toContain('eth_requestAccounts');
+  await identity.click();
+  await sheet.getByTestId('identity-member').click();
+  await expect(identity).toHaveText('行动者#2');
+  await identity.click();
+  await expect(sheet.getByTestId('identity-mint')).toBeVisible();
+  await expect(nft).toHaveCount(0);
+  await expect(connect).toBeVisible();
+  expect(blocked).toEqual([]);
+});
+
+test('同一标签刷新可恢复钱包与已选 NFT，主动断开后刷新不再连接', async ({ page }) => {
+  const { blocked, identity, sheet, nft } = await openWallet(page, 'connected');
+  await expect(nft).toBeVisible();
+  await sheet.getByRole('button', { name: '关闭' }).click();
+  await expect(identity).toHaveText('选择 NFT');
+  await verifyMember(await walletTrace(page));
+  await page.reload();
+  await expect(identity).toHaveText('选择 NFT');
+  await page.getByTestId('nav-apps').click();
+  await page.getByTestId('open-nft').click();
+  await expect(page.getByTestId('nft-create')).toHaveAttribute('href', '#/nft?view=mint');
+  const memberRow = page.getByRole('button', { name: partner.name + ' #' + partner.memberId });
+  await expect(memberRow).toHaveAttribute('aria-pressed', 'false');
+  await memberRow.click();
+  const selected = partner.name + '#' + partner.memberId;
+  await expect(identity).toHaveText(selected);
+  const unselected = await walletTrace(page);
+  await page.reload();
+  await expect(identity).toHaveText(selected);
+  await identity.click();
+  await expect(nft).toHaveAttribute('aria-pressed', 'true');
+  const restored = await recordWallet(page);
+  for (const trace of [unselected, restored]) {
+    const methods = trace.map(({ method }) => method);
+    expect(methods).toContain('eth_accounts');
+    expect(methods).toContain('eth_chainId');
+    expect(methods.every((method) => method === 'eth_accounts' || method === 'eth_chainId')).toBe(
+      true,
+    );
+  }
+  await sheet.getByRole('button', { name: '断开钱包' }).click();
+  await page.reload();
+  await expect(page.getByRole('main').getByRole('button', { name: '连接钱包' })).toBeVisible();
+  await expect(identity).toHaveText('');
+  expect(await walletTrace(page)).toEqual([]);
+  expect(blocked).toEqual([]);
+});
+
+test('刷新验证期间切换账户，旧账户的校验结果不能恢复连接', async ({ page }) => {
+  const { blocked, identity, nft } = await openWallet(page, 'switchOnRestore');
+  await nft.click();
+  await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
+  await verifyMember(await walletTrace(page));
+  await page.reload();
+  await expect
+    .poll(async () => (await walletTrace(page)).map((item) => item.method))
+    .toContain('accountsChanged');
+  await expect(page.getByRole('main').getByRole('button', { name: '连接钱包' })).toBeVisible();
+  await expect(identity).toHaveText('');
+  const switched = await recordWallet(page);
+  expect(switched.find((item) => item.method === 'accountsChanged')?.params).toEqual([
+    [member.address],
+  ]);
+  expect(
+    switched.every(({ method }) =>
+      ['eth_accounts', 'eth_chainId', 'accountsChanged'].includes(method),
+    ),
+  ).toBe(true);
+  await page.reload();
+  await expect(page.getByRole('main').getByRole('button', { name: '连接钱包' })).toBeVisible();
+  expect(await walletTrace(page)).toEqual([]);
+  expect(blocked).toEqual([]);
+});
+
+test('钱包已连接但 NFT 名单加载失败，原地重试不重复授权，真实账户变化会清空名单', async ({
+  page,
+}) => {
+  const blocked = await installWallet(page, 'newWallet');
+  await page.goto('/#/partner?round=' + round);
+  await expect(page.getByTestId('community-switch')).toHaveText('TestLOVE20');
+  const { identity, sheet, connect, nft } = walletElements(page);
+  await identity.click();
+  const query = encodeFunctionData({
+    abi: abi('MemberNFT'),
+    functionName: 'tokenOfOwnerByIndex',
+    args: [partner.address, 0n],
+  });
+  let failures = 0;
+  let restored = false;
+  await page.route(endpoint.href, async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST' || restored) return route.fallback();
+    const calls = [request.postDataJSON()].flat();
+    if (!calls.every(({ method }) => reads.has(method))) return route.fallback();
+    // viem may wrap this query in an aggregate with other reads on the same block.
+    const target = calls.find(
+      ({ method, params }) => method === 'eth_call' && params[0].data.includes(query.slice(2)),
+    );
+    if (!target) return route.fallback();
+    const response = await route.fetch();
+    const json = await response.json();
+    const binding = [json].flat().find(({ id }) => id === target.id);
+    delete binding.result;
+    binding.error = { code: -32002, message: 'Resource unavailable' };
+    failures++;
+    await route.fulfill({ response, json });
+  });
+  await connect.click();
+  await expect(sheet.getByRole('alert')).toContainText('NFT');
+  await expect(connect).toHaveCount(0);
+  await expect(nft).toHaveCount(0);
+  await expect(identity).toHaveText('选择 NFT');
+  await expect(sheet.getByTestId('identity-mint')).toBeVisible();
+  const initial = await walletTrace(page);
+  confirmFirstConnection(initial, partner.address);
+  expect(failures).toBeGreaterThan(0);
+  restored = true;
+  await sheet.getByTestId('identity-retry').click();
+  await expect(nft).toBeVisible();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  const trace = await recordWallet(page);
+  await verifyMember(trace);
+  expect(trace).toEqual(initial);
+  await emitWalletEvent(page, 'accountsChanged', [member.address]);
+  await expect(nft).toHaveCount(0);
+  await expect(identity).toHaveText('');
+  await expect(connect).toBeVisible();
+  await expect(sheet.getByRole('alert')).toContainText('钱包账户已切换');
+  expect(blocked).toEqual([]);
+});
 
 test('首次授权并添加网络 · 钱包节点持续不可用时，无 NFT 账户可打开铸造页', async ({ page }) => {
   const { blocked } = await openWallet(page, 'noNft');
@@ -551,7 +742,10 @@ test('钱包拒签后仍可铸造，切换账户或网络清除身份，社区�
   const identity = ui('identity-switch');
   async function connect(role: typeof partner) {
     await identity.click();
-    await page.getByRole('button', { name: '连接钱包', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: '切换身份' })
+      .getByRole('button', { name: '连接钱包', exact: true })
+      .click();
     await page.getByRole('button', { name: '#' + role.memberId + ' · ' + role.name }).click();
     await expect(identity).toContainText(role.name + '#' + role.memberId);
   }
@@ -620,11 +814,8 @@ for (const persistent of [false, true]) {
     const blocked = await installWallet(page, 'connected');
     await page.goto('/#/partner?round=' + round, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('community-switch')).toHaveText('TestLOVE20');
-    const identity = page.getByTestId('identity-switch');
+    const { identity, sheet, connect, nft } = walletElements(page);
     await identity.click();
-    const sheet = page.getByRole('dialog', { name: '切换身份' });
-    const connect = sheet.getByRole('button', { name: '连接钱包', exact: true });
-    const nft = sheet.getByRole('button', { name: '#' + partner.memberId + ' · ' + partner.name });
     const launch = { address: address('Launch'), abi: abi('Launch') };
     const functionName = 'MEMBER_NFT_ADDRESS';
     let attempts = 0;
