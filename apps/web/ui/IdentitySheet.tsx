@@ -9,7 +9,13 @@ import {
   client,
   verifyDeployment,
 } from '../../../packages/chain/deployment';
-import { local, verifyWalletAccount, type Identity } from '../../../packages/chain/wallet';
+import {
+  local,
+  verifyWalletAccount,
+  watchWalletChanges,
+  WalletMismatch,
+  type Identity,
+} from '../../../packages/chain/wallet';
 import { walletErrorKind, walletNetworkName } from '../../../packages/chain/walletNetwork';
 import { copy, roles, type Lang, type Role } from '../copy';
 import { rolesForTesting, getRole } from '../preferences';
@@ -37,7 +43,7 @@ export function IdentitySheet({
   const testRoles = rolesForTesting(testInstance);
   const [entries, setEntries] = useState<Identity[]>();
   const attempt = useRef<AbortController | null>(null);
-  const revision = useRef(0);
+  const expectedAccount = useRef<Identity['account'] | undefined>(undefined);
   const balance = useQuery({
     queryKey: ['native', deployment.digest, current?.account],
     enabled: !!current,
@@ -45,28 +51,26 @@ export function IdentitySheet({
   });
   useEffect(() => {
     const provider = window.ethereum;
-    function reset() {
-      revision.current++;
-      setEntries(undefined);
-      setError('');
-    }
-    function disconnect() {
-      attempt.current?.abort();
-      attempt.current = null;
-      reset();
-      setPending(undefined);
-      setError(t.walletChanged);
-    }
-    provider?.on('accountsChanged', reset);
-    provider?.on('chainChanged', reset);
-    provider?.on('disconnect', disconnect);
+    const unsubscribe =
+      provider &&
+      watchWalletChanges(
+        provider,
+        () => expectedAccount.current,
+        (reason) => {
+          if (!expectedAccount.current && !attempt.current) return;
+          attempt.current?.abort();
+          attempt.current = null;
+          expectedAccount.current = undefined;
+          setEntries(undefined);
+          setPending(undefined);
+          setError(t[reason]);
+        },
+      );
     return () => {
       attempt.current?.abort();
       attempt.current = null;
-      revision.current++;
-      provider?.removeListener('accountsChanged', reset);
-      provider?.removeListener('chainChanged', reset);
-      provider?.removeListener('disconnect', disconnect);
+      expectedAccount.current = undefined;
+      unsubscribe?.();
     };
   }, [t]);
   function stopWaiting() {
@@ -80,6 +84,7 @@ export function IdentitySheet({
     if (!provider) return setError(t.noWallet);
     const controller = new AbortController();
     attempt.current = controller;
+    expectedAccount.current = undefined;
     function assertActive() {
       if (attempt.current !== controller || provider !== window.ethereum) throw Error('changed');
     }
@@ -95,14 +100,12 @@ export function IdentitySheet({
         assertActive,
       );
       assertActive();
-      // Switching may emit chainChanged. Only invalidate lookups started after the switch.
-      const request = revision.current;
+      expectedAccount.current = account;
       setPending('lookup');
       const nfts = await identities(account);
       assertActive();
       await verifyWalletAccount(provider, account);
       assertActive();
-      if (request !== revision.current) throw Error('changed');
       if (!nfts.length) {
         select({ account, id: 0n, name: t.none });
         location.hash = '/nft?view=mint';
@@ -111,8 +114,16 @@ export function IdentitySheet({
       setEntries(nfts.map((nft) => ({ ...nft, account })));
     } catch (cause) {
       if (attempt.current !== controller) return;
-      if (cause instanceof Error && cause.message === 'walletTimeout') {
-        setError(t.walletTimeout);
+      expectedAccount.current = undefined;
+      if (cause instanceof WalletMismatch) {
+        setError(t[cause.reason]);
+        return;
+      }
+      if (
+        cause instanceof Error &&
+        (cause.message === 'walletTimeout' || cause.message === 'walletNoAccount')
+      ) {
+        setError(t[cause.message]);
         return;
       }
       const reason = walletErrorKind(cause);
@@ -212,8 +223,9 @@ export function IdentitySheet({
       )}
       <p className="subtext wallet-network">
         {walletNetworkName(chain)} · {chain.id} · {chain.nativeCurrency.symbol}
-        {(error === t.walletChanged ||
-          error === t.walletNetwork ||
+        {(error === t.walletNetwork ||
+          error === t.walletBlockMismatch ||
+          error === t.walletMissingBlock ||
           error === t.walletUnsupported ||
           error === t.walletError) && <span>{deployment.rpc}</span>}
       </p>

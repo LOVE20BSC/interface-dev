@@ -87,8 +87,14 @@ const zh = {
   walletTimeout: '60 秒内未检测到确认。请在钱包中处理已有请求，再点「连接钱包」。',
   walletPending: '请查看钱包里的待处理请求，完成后重新连接。',
   walletUnsupported: '钱包不支持自动配置，请用下方参数手动添加或切换网络。',
-  walletNetwork: '钱包与当前节点不一致。请核对钱包里的网络和 RPC 后重试。',
-  walletChanged: '账户或网络已变更，请重新连接。',
+  walletNetwork: '钱包未连接到下方网络，请切换后重试。',
+  walletAccountChanged: '钱包账户已切换或取消授权，请重新连接。',
+  walletDisconnected: '钱包已断开，请重新连接。',
+  walletMissingBlock: '钱包暂时读不到当前区块。请检查钱包中的 RPC，稍后重试。',
+  walletBlockMismatch:
+    '钱包与当前节点不一致。请在钱包的网络设置中将下方 RPC 设为默认，再重新连接。',
+  walletNoAccount: '钱包未返回授权账户，请在钱包中选择要连接的账户后重试。',
+  walletChanged: '连接的钱包已更换，请重新连接。',
   localRpc: __LOCAL__ ? '请启动本机测试链，并允许浏览器访问本地网络。' : '',
   noWallet: '请在支持钱包的浏览器中打开。',
   offline: '暂时无法读取这套合约',
@@ -189,9 +195,15 @@ const en: typeof zh = {
     'No confirmation detected in 60 seconds. Check the request in your wallet, then select Connect wallet again.',
   walletPending: 'Finish the pending request in your wallet, then reconnect.',
   walletUnsupported: 'Use the settings below to add or switch networks manually in your wallet.',
-  walletNetwork:
-    'Your wallet and the app are on different networks. Check the network and RPC in your wallet.',
-  walletChanged: 'The account or network changed. Please reconnect.',
+  walletNetwork: 'Switch your wallet to the network below and try again.',
+  walletAccountChanged: 'The account changed or access was revoked. Please reconnect.',
+  walletDisconnected: 'Your wallet disconnected. Please reconnect.',
+  walletMissingBlock:
+    'Your wallet cannot read the current block yet. Check its RPC and try again shortly.',
+  walletBlockMismatch:
+    'Your wallet and the app see different blocks. Set the RPC below as the default in your wallet and reconnect.',
+  walletNoAccount: 'Select an account and grant access in your wallet, then try again.',
+  walletChanged: 'The wallet provider changed. Please reconnect.',
   localRpc: __LOCAL__
     ? 'Start your local chain and allow local network access in this browser.'
     : '',

@@ -12,7 +12,13 @@ import {
   verifyDeployment,
   type Clock,
 } from '../../packages/chain/deployment';
-import { local, sendWrite, testingEnabled, type Identity } from '../../packages/chain/wallet';
+import {
+  local,
+  sendWrite,
+  testingEnabled,
+  watchWalletChanges,
+  type Identity,
+} from '../../packages/chain/wallet';
 import { copy, roles, type Lang, type Role, type Theme } from './copy';
 import { firstIdentity, language, save, saved, theme } from './preferences';
 import { Catalog, Navigation, currentPage, isDetail } from './ui/Catalog';
@@ -178,14 +184,7 @@ export default function App() {
       setIdentity(undefined);
       save('role', 'none');
     };
-    provider.on('accountsChanged', changed);
-    provider.on('chainChanged', changed);
-    provider.on('disconnect', changed);
-    return () => {
-      provider.removeListener('accountsChanged', changed);
-      provider.removeListener('chainChanged', changed);
-      provider.removeListener('disconnect', changed);
-    };
+    return watchWalletChanges(provider, () => identity.account, changed);
   }, [identity]);
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';

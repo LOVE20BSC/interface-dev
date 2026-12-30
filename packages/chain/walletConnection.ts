@@ -79,7 +79,7 @@ export async function connectWallet(
     selected = await waitForWallet(provider, 'accountsChanged', signal, account);
   }
   active();
-  if (!selected) throw Error('changed');
+  if (!selected) throw Error('walletNoAccount');
   const address = getAddress(selected);
   notify('walletSwitch');
   await beforeSwitch?.();

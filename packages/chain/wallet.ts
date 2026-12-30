@@ -92,19 +92,65 @@ async function verifySigner(identity: Identity) {
   return provider;
 }
 
+type WalletChange = 'walletAccountChanged' | 'walletNetwork' | 'walletDisconnected';
+
+// A switch or permission prompt can resolve before the matching event arrives.
+export function watchWalletChanges(
+  provider: EIP1193Provider,
+  account: () => Address | undefined,
+  invalidate: (reason: WalletChange) => void,
+) {
+  function accountsChanged(accounts: string[]) {
+    const expected = account();
+    if (expected && accounts[0]?.toLowerCase() !== expected.toLowerCase())
+      invalidate('walletAccountChanged');
+  }
+  function chainChanged(chainId: string) {
+    if (account() && Number(chainId) !== deployment.chainId) invalidate('walletNetwork');
+  }
+  const disconnect = () => invalidate('walletDisconnected');
+  provider.on('accountsChanged', accountsChanged);
+  provider.on('chainChanged', chainChanged);
+  provider.on('disconnect', disconnect);
+  return () => {
+    provider.removeListener('accountsChanged', accountsChanged);
+    provider.removeListener('chainChanged', chainChanged);
+    provider.removeListener('disconnect', disconnect);
+  };
+}
+
+export class WalletMismatch extends Error {
+  constructor(
+    readonly reason:
+      'walletAccountChanged' | 'walletNetwork' | 'walletMissingBlock' | 'walletBlockMismatch',
+  ) {
+    // Write flows already treat a changed signer or chain as a stale request.
+    super('changed');
+  }
+}
+
 export async function verifyWalletAccount(provider: EIP1193Provider, account: Address) {
-  const [chain, accounts, head] = await Promise.all([
-    provider.request({ method: 'eth_chainId' }),
-    provider.request({ method: 'eth_accounts' }),
-    client.getBlock(),
-  ]);
-  if (Number(chain) !== deployment.chainId || !accounts[0] || !isAddressEqual(accounts[0], account))
-    throw Error('changed');
-  const common = await provider.request({
-    method: 'eth_getBlockByNumber',
-    params: [numberToHex(head.number), false],
-  });
-  if (!common || common.hash !== head.hash) throw Error('changed');
+  const head = await client.getBlock();
+  // Pin the height while a newly switched wallet catches up. Retry read-only calls only.
+  for (const delay of [0, 150, 400]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    const [chain, accounts] = await Promise.all([
+      provider.request({ method: 'eth_chainId' }),
+      provider.request({ method: 'eth_accounts' }),
+    ]);
+    if (Number(chain) !== deployment.chainId) throw new WalletMismatch('walletNetwork');
+    if (!accounts[0] || !isAddressEqual(accounts[0], account))
+      throw new WalletMismatch('walletAccountChanged');
+    const common = await provider.request({
+      method: 'eth_getBlockByNumber',
+      params: [numberToHex(head.number), false],
+    });
+    if (!common?.hash) continue;
+    if (common.hash.toLowerCase() !== head.hash.toLowerCase())
+      throw new WalletMismatch('walletBlockMismatch');
+    return;
+  }
+  throw new WalletMismatch('walletMissingBlock');
 }
 
 type RecordHash = (hash: Hex, replaced?: Hex) => void;

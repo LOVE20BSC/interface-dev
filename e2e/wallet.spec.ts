@@ -13,9 +13,19 @@ const partner = roles.find((role) => role.memberId === '4')!;
 const member = roles.find((role) => role.memberId === '2')!;
 
 type WalletMode =
-  'connected' | 'unknown' | 'cancel' | 'mismatch' | 'pendingAccount' | 'pendingSwitch';
-type WalletEvent = { method: string; params?: unknown[]; code?: number; hash?: string };
-type TestWallet = { trace: WalletEvent[]; mismatch: boolean };
+  | 'connected'
+  | 'unknown'
+  | 'cancel'
+  | 'mismatch'
+  | 'pendingAccount'
+  | 'pendingSwitch'
+  | 'sameChain'
+  | 'sameAccount'
+  | 'emptyAccounts'
+  | 'unavailableBlock'
+  | 'missingBlock';
+type WalletEvent = { method: string; params?: unknown[]; code?: number; hash?: string | null };
+type TestWallet = { trace: WalletEvent[]; mismatch: boolean; blockUnavailable: boolean };
 
 async function installWallet(page: Page, mode: WalletMode) {
   const blocked: string[] = [];
@@ -46,14 +56,16 @@ async function installWallet(page: Page, mode: WalletMode) {
     ({ account, rpc, mode }) => {
       type Listener = (value: string | string[]) => void;
       const listeners = new Map<string, Set<Listener>>();
-      let accounts = mode === 'pendingAccount' ? [] : [account];
+      let accounts = mode === 'pendingAccount' || mode === 'emptyAccounts' ? [] : [account];
       let chainId = ['unknown', 'cancel', 'pendingSwitch'].includes(mode) ? '0x38' : '0x7a69';
       let configured = mode !== 'unknown';
       let cancel = mode === 'cancel';
+      let firstBlock = true;
       const trace: WalletEvent[] = [];
       const ethereum = {
         trace,
         mismatch: mode === 'mismatch',
+        blockUnavailable: mode === 'unavailableBlock',
         async request({ method, params }: { method: string; params?: unknown[] }) {
           const entry: WalletEvent = { method, params };
           trace.push(entry);
@@ -81,12 +93,20 @@ async function installWallet(page: Page, mode: WalletMode) {
             return null;
           }
           if (method === 'eth_getBlockByNumber') {
+            const first = firstBlock;
+            firstBlock = false;
+            if ((first && mode === 'missingBlock') || ethereum.blockUnavailable) {
+              entry.hash = null;
+              return null;
+            }
             const response = await fetch(rpc, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
             });
             const { result } = await response.json();
+            if (first && mode === 'sameChain') ethereum.emit('chainChanged', chainId);
+            if (first && mode === 'sameAccount') ethereum.emit('accountsChanged', [...accounts]);
             if (ethereum.mismatch) result.hash = '0x' + 'f'.repeat(64);
             entry.hash = result.hash;
             return result;
@@ -181,6 +201,7 @@ async function verifyMember(trace: WalletEvent[]) {
 
 for (const [mode, title] of [
   ['connected', '已授权的钱包通过 eth_accounts 加载 NFT，跳过授权请求'],
+  ['missingBlock', '钱包首次返回空区块，自动重试后加载 NFT'],
   ['pendingAccount', '授权返回 -32002，钱包确认账户后自动加载 NFT'],
   ['pendingSwitch', '切链返回 -32002，钱包确认网络后自动加载 NFT'],
   ['unknown', '4902 后按实际 RPC 添加一次本地链，切换并加载钱包 NFT'],
@@ -214,6 +235,11 @@ for (const [mode, title] of [
       body: JSON.stringify(trace),
     });
     const actions = networkActions(trace);
+    if (mode === 'missingBlock') {
+      const blocks = trace.filter(({ method }) => method === 'eth_getBlockByNumber');
+      expect(blocks[0].hash).toBeNull();
+      expect(blocks[1].hash).toMatch(/^0x[0-9a-f]{64}$/i);
+    }
     if (mode === 'unknown') {
       expect(actions).toEqual([
         { ...switchCall, code: 4902 },
@@ -249,9 +275,73 @@ for (const [mode, title] of [
   });
 }
 
+for (const [mode, event, value] of [
+  ['sameChain', 'chainChanged', '0x7a69'],
+  ['sameAccount', 'accountsChanged', [partner.address]],
+] as const) {
+  test('重复 ' + event + ' 仍可加载和保留已选 NFT', async ({ page }) => {
+    const { blocked, identity, nft } = await openWallet(page, mode);
+    await nft.click();
+    await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
+    await emitWalletEvent(page, event, typeof value === 'string' ? value : [...value]);
+    await expect(page.getByTestId('partner-mint-3')).toBeEnabled();
+    await expect(identity).toHaveText(partner.name + '#' + partner.memberId);
+    const trace = await walletTrace(page);
+    const duplicate = { method: event, params: [value] };
+    expect(trace.filter(({ method }) => method === event)).toEqual([duplicate, duplicate]);
+    await test.info().attach('wallet-network.json', {
+      contentType: 'application/json',
+      body: JSON.stringify(trace),
+    });
+    await verifyMember(trace);
+    expect(blocked).toEqual([]);
+  });
+}
+
+test('钱包连续返回空区块，只复查同一高度并提示核对 RPC', async ({ page }) => {
+  const { blocked, sheet, connect, nft } = await openWallet(page, 'unavailableBlock');
+  await expect(sheet.getByRole('alert')).toContainText('读不到当前区块');
+  await expect(sheet.getByText(endpoint.origin)).toBeVisible();
+  await expect(nft).toHaveCount(0);
+  await expect(connect).toBeEnabled();
+  const trace = await walletTrace(page);
+  const blocks = trace.filter(({ method }) => method === 'eth_getBlockByNumber');
+  expect(blocks).toHaveLength(3);
+  expect(
+    blocks.every(({ hash, params }) => hash === null && params?.[0] === blocks[0].params?.[0]),
+  ).toBe(true);
+  expect(networkActions(trace)).toEqual([]);
+  expect(
+    trace.some(
+      ({ method }) => method === 'eth_requestAccounts' || method === 'eth_sendTransaction',
+    ),
+  ).toBe(false);
+  await page.evaluate(() => {
+    (window.ethereum as typeof window.ethereum & TestWallet).blockUnavailable = false;
+  });
+  await connect.click();
+  await expect(nft).toBeVisible();
+  await verifyMember(await walletTrace(page));
+  expect(blocked).toEqual([]);
+});
+
+test('钱包授权后账户为空，重新选择账户后原地连接', async ({ page }) => {
+  const { blocked, sheet, connect, nft } = await openWallet(page, 'emptyAccounts');
+  await expect(sheet.getByRole('alert')).toContainText('未返回授权账户');
+  await expect(nft).toHaveCount(0);
+  await emitWalletEvent(page, 'accountsChanged', [partner.address]);
+  await connect.click();
+  await expect(nft).toBeVisible();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  const trace = await walletTrace(page);
+  expect(trace.filter(({ method }) => method === 'eth_requestAccounts')).toHaveLength(1);
+  await verifyMember(trace);
+  expect(blocked).toEqual([]);
+});
+
 test('钱包链 ID 正确但区块不同，提示目标 RPC 并在签名前再次拦截', async ({ page }) => {
   const { blocked, identity, sheet, connect, nft } = await openWallet(page, 'mismatch');
-  await expect(sheet.getByRole('alert')).toContainText(/网络已变更|节点不一致/);
+  await expect(sheet.getByRole('alert')).toContainText('节点不一致');
   await expect(sheet.getByText(endpoint.origin)).toBeVisible();
   await expect(nft).toHaveCount(0);
   const setMismatch = (value: boolean) =>
