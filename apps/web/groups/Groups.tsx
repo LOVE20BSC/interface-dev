@@ -127,7 +127,7 @@ function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
     if (!edit) return;
     const { kind, description } = edit;
     void tx.send(
-      () => submitGroup(ctx, edit.state, kind, description),
+      () => submitGroup(ctx, { ...edit.state, asset }, kind, description),
       (result) => {
         setReceipt({ result, kind });
         setEdit(undefined);

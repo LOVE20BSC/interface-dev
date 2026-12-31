@@ -9,6 +9,7 @@ import {
   validField,
 } from '../../../packages/protocol/action';
 import type { FeatureProps } from '../feature';
+import { ApprovalPreview } from '../ui/ApprovalPreview';
 import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
@@ -503,15 +504,14 @@ export default function Participation({ ctx, action }: Props) {
               <Fact label={t.after}>{exactAmount(0n)}</Fact>
             </div>
           )}
-          {needsApproval && !invalid && !warning && (
-            <div className="act-inset">
-              <strong>{t.approve}</strong>
-              <Fact label={t.spender}>
-                {lp ? 'LpExecutor' : 'GroupJoin'}{' '}
-                <AddressCopy value={action.spender} lang={ctx.lang} />
-              </Fact>
-              <small>{ctx.longApproval ? t.indefinite : t.exact}</small>
-            </div>
+          {joining && !provider && !invalid && !warning && (
+            <ApprovalPreview
+              ctx={ctx}
+              contract={lp ? 'LpExecutor' : 'GroupJoin'}
+              asset={action}
+              amount={preview}
+              allowance={action.allowance}
+            />
           )}
           <button
             className="cta"

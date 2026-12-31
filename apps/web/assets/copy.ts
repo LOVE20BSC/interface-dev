@@ -18,7 +18,11 @@ const zh = {
   sponsored: '已用体验代币',
   token: '选择资产',
   balance: '可用余额',
-  indefiniteHint: '开启后，新授权使用最大额度。关闭后按本次所需数量授权，已有授权仍然有效。',
+  indefiniteHint: '默认按本次所需数量授权。关闭开关后，已有授权仍然有效，可在下方逐项撤销。',
+  confirmUnlimited: '确认开启无限额度授权',
+  unlimitedRisk:
+    '此设置适用于当前账户在本部署中的所有代币。之后每次新授权都将请求最大额度。确认授权后，该合约可持续使用你持有及以后收到的这种代币，直至你撤销授权。',
+  keepExact: '保留按需授权',
   allowanceTitle: '已有授权',
   noApproval: '当前资产没有授予本应用合约的额度。',
   revoke: '撤销授权',
@@ -62,7 +66,6 @@ const zh = {
   recipientChanged: 'NFT 持有人已变更，请核对新的收款地址后重新确认。',
   changed: '身份、余额或授权已变化，请重新核对。',
   callFailed: '转账调用失败，请核对收款地址和每笔调用的 Gas 上限。',
-  approvalNeeded: '先授权，再签名转账',
   approved: '授权交易已确认',
 };
 const en: typeof zh = {
@@ -84,7 +87,11 @@ const en: typeof zh = {
   token: 'Asset',
   balance: 'Available',
   indefiniteHint:
-    'When enabled, new approvals are unlimited. When off, each new approval covers the amount needed. Existing approvals stay active.',
+    'Approvals default to the amount needed. Turning this off leaves existing approvals active. Revoke them individually below.',
+  confirmUnlimited: 'Enable unlimited approvals',
+  unlimitedRisk:
+    'This setting covers all tokens for this account on this deployment. Each new approval will request the maximum amount. Once approved, the contract can spend your current and future balance of that token until you revoke the approval.',
+  keepExact: 'Keep amount-specific approvals',
   allowanceTitle: 'Active approvals',
   noApproval: 'No active approvals for this asset in the app.',
   revoke: 'Revoke approval',
@@ -128,7 +135,6 @@ const en: typeof zh = {
   recipientChanged: 'NFT ownership changed. Check the new recipient address and confirm again.',
   changed: 'Your identity, balance or allowance changed. Review the latest details.',
   callFailed: 'Transfer failed. Check the recipient and gas limit per call.',
-  approvalNeeded: 'Approve, then sign to transfer',
   approved: 'Approval confirmed',
 };
 export const copy = { zh, en };

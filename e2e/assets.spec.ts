@@ -699,7 +699,7 @@ test('原生币单笔与批量按地址 · 调用参数、交易费、余额与�
 test('钱包授权开关 · 最大授权、关闭保留、按合约清零', async ({ page }) => {
   await isolated(page, 'approval', async () => {
     const { ui, button, submit, asset } = controls(page);
-    const toggle = page.getByRole('switch', { name: '长期授权' });
+    const toggle = page.getByRole('switch', { name: '无限额度授权' });
     await reject(
       'approve',
       [zeroAddress, unit],
@@ -709,6 +709,12 @@ test('钱包授权开关 · 最大授权、关闭保留、按合约清零', asyn
     );
     await expect(toggle).not.toBeChecked();
     await toggle.click();
+    const dialog = page.getByRole('dialog', { name: '无限额度授权' });
+    await expect(dialog).toContainText('以后收到');
+    await dialog.getByRole('button', { name: '保留按需授权' }).click();
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await dialog.getByRole('button', { name: '确认开启无限额度授权' }).click();
     await expect(toggle).toBeChecked();
     await choose(page, 'owner');
     await expect(toggle).not.toBeChecked();
@@ -718,7 +724,12 @@ test('钱包授权开关 · 最大授权、关闭保留、按合约清零', asyn
     await button('批量转账').click();
     await ui('rows').fill(owner + ' 0.125');
     await ui('review').click();
-    await expect(page.getByText(/先授权，再签名转账.*长期授权/)).toBeVisible();
+    const preview = page.getByTestId('approval-preview');
+    await expect(preview).toContainText('无限额度授权');
+    await expect(preview).toContainText('0.125 TestLOVE20');
+    await expect(preview).toContainText(batch);
+    await expect(preview).toContainText(token);
+    await expect(preview).toContainText('直至撤销授权');
     const receipt = await submit(token, [owner], [unit / 8n], 100000n);
     const approvals = await client.getContractEvents({
       address: token,
@@ -738,7 +749,7 @@ test('钱包授权开关 · 最大授权、关闭保留、按合约清零', asyn
     await toggle.click();
     expect(await approved()).toBe(maxUint256);
     const item = page.getByTestId('approval-BatchTransfer');
-    await expect(item).toContainText('长期授权');
+    await expect(item).toContainText('无限额度授权');
     await asset.selectOption(wrapped);
     await expect(item).toHaveCount(0);
     await asset.selectOption(token);
@@ -984,7 +995,7 @@ test('钱包在授权后拒签 · 保留草稿和授权，重试只发送转账'
       args: [token, [provider], [unit], 100000n],
     });
     await ui('review').click();
-    await expect(page.getByText(/先授权，再签名/)).toHaveCount(0);
+    await expect(page.getByTestId('approval-preview')).toContainText('沿用已有额度');
     const receipt = await submit(token, [provider], [unit], 100000n);
     expect(await approved()).toBe(0n);
     expect(await client.getTransactionCount({ address: member })).toBe(nonce + 2);
@@ -1080,7 +1091,7 @@ test('治理质押 · 解锁阶段的前一块与首块，五种主题和中英�
       await expect(page.getByTestId('transfer-recipient')).toContainText(provider);
       await width(page);
       await page.goto('/#/approval');
-      await expect(page.getByRole('switch')).toHaveText(en ? 'Unlimited approval' : '长期授权');
+      await expect(page.getByRole('switch')).toHaveText(en ? 'Unlimited approval' : '无限额度授权');
       await width(page);
     }
   });

@@ -542,6 +542,35 @@ button.number-value {
   min-height: 30px;
   font-size: 12px;
 }
+.approval-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.approval-preview > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.approval-preview > div > span,
+.approval-preview small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.approval-preview .address-copy {
+  text-align: left;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.approval-preview .unlimited {
+  color: var(--bad);
+}
 .data-card .address-copy {
   margin-left: auto;
 }

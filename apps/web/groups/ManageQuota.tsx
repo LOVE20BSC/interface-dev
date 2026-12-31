@@ -90,11 +90,11 @@ export function ManageQuota({ ctx, group, asset, grant, busy, submit, cancel, su
     setInput('');
   }
   function confirm() {
-    if (!canSubmit || !amount) return;
+    if (!canSubmit || !amount || !wallet) return;
     submit(
       {
         kind: mode,
-        asset,
+        asset: wallet,
         groupId: group.id,
         rows: [{ memberId: grant.memberId, amount }],
         prior: [grant],

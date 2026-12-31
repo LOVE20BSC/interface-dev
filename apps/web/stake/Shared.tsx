@@ -2,11 +2,12 @@ import { useRef, useState, type ReactNode } from 'react';
 import { formatUnits, type Hex } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
 import type { FeatureProps } from '../feature';
+import { useApprovalReview } from '../ui/ApprovalPreview';
 import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy } from '../ui/Shared';
 import { copy } from './copy';
 import type { Dashboard, MemberStake } from './read';
-import { confirmed, submit, stakeFailure, type Operation } from './transactions';
+import { confirmed, submit, stakeFailure, stakePayments, type Operation } from './transactions';
 
 export interface Context {
   ctx: FeatureProps;
@@ -97,14 +98,14 @@ export function useStakeSend(ctx: FeatureProps, data: Dashboard) {
   const [error, setError] = useState<keyof typeof t>();
   const [approvals, setApprovals] = useState<{ symbol: string; hash: Hex }[]>([]);
   const [result, setResult] = useState<{ hash: Hex; event?: ReturnType<typeof confirmed> }>();
-  async function send(op: Operation) {
+  async function send(op: Operation, allowances: bigint[]) {
     if (lock.current || result) return;
     lock.current = true;
     setBusy(true);
     setError(undefined);
     let hash: Hex | undefined;
     try {
-      hash = await submit(ctx, data, op, (hash, symbol) =>
+      hash = await submit(ctx, data, op, allowances, (hash, symbol) =>
         setApprovals((list) => [...list, { symbol, hash }]),
       );
       const receipt = await ctx.client.getTransactionReceipt({ hash });
@@ -227,7 +228,7 @@ export function useStakeSend(ctx: FeatureProps, data: Dashboard) {
       )}
     </>
   );
-  return { send, busy, feedback, done: !!result, next: () => setResult(undefined) };
+  return { ctx, data, send, busy, feedback, done: !!result, next: () => setResult(undefined) };
 }
 
 export function Confirm({
@@ -241,14 +242,19 @@ export function Confirm({
   label: string;
   danger?: boolean;
 }) {
+  const { ctx, data } = action;
+  const { allowances, preview } = useApprovalReview(ctx, stakePayments(ctx, data, op));
   return (
-    <button
-      className={'cta' + (danger ? ' stake-danger' : '')}
-      data-testid="stake-confirm"
-      disabled={action.busy || !op}
-      onClick={() => op && void action.send(op)}
-    >
-      {label}
-    </button>
+    <>
+      {preview}
+      <button
+        className={'cta' + (danger ? ' stake-danger' : '')}
+        data-testid="stake-confirm"
+        disabled={action.busy || !op || !allowances}
+        onClick={() => op && allowances && void action.send(op, allowances)}
+      >
+        {label}
+      </button>
+    </>
   );
 }

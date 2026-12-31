@@ -215,38 +215,54 @@ function encodeStake(ctx: FeatureProps, op: Operation, period: bigint, deadline:
   }
 }
 
+export function stakePayments(ctx: FeatureProps, data: Dashboard, op?: Operation) {
+  const contract = op?.type === 'liquidity' && op.route !== 'direct' ? 'LOVE20Hub' : 'Stake';
+  const payments = [];
+  if ((op?.type === 'liquidity' || op?.type === 'boost') && op.amount > 0n) {
+    const asset = { address: ctx.token, symbol: ctx.symbol, decimals: data.decimals };
+    payments.push({ asset, amount: op.amount });
+  }
+  if (op?.type === 'liquidity' && op.route !== 'native' && op.parentAmount > 0n) {
+    const asset = {
+      address: data.parent,
+      symbol: data.parentSymbol,
+      decimals: data.parentDecimals,
+    };
+    payments.push({ asset, amount: op.parentAmount });
+  }
+  return { contract, payments };
+}
+
 export async function submit(
   ctx: FeatureProps,
   original: Dashboard,
   op: Operation,
+  allowances: bigint[],
   onApproval: (hash: Hex, symbol: string) => void,
 ) {
   const { addresses, memberId, client } = ctx;
   if (!memberId || !original.member) throw Error('changed');
-  const hub = op.type === 'liquidity' && op.route !== 'direct';
-  const address = hub ? addresses.LOVE20Hub : addresses.Stake;
+  const { contract, payments } = stakePayments(ctx, original, op);
+  const address = addresses[contract];
   const validate = () => recheck(ctx, original, op);
-  async function approve(token: Address, symbol: string, amount: bigint) {
+  for (const [index, { asset, amount }] of payments.entries()) {
     await ensureAllowance(
       {
         ...ctx,
         async send(request) {
           const hash = await ctx.send(request);
-          onApproval(hash, symbol);
+          onApproval(hash, asset.symbol);
           await ctx.refresh();
           return hash;
         },
       },
-      token,
+      asset.address,
       address,
       amount,
+      allowances[index],
       validate,
     );
   }
-  if (op.type === 'liquidity' || op.type === 'boost')
-    await approve(ctx.token, ctx.symbol, op.amount);
-  if (op.type === 'liquidity' && op.route !== 'native')
-    await approve(original.parent, original.parentSymbol, op.parentAmount);
   const value = op.type === 'liquidity' && op.route === 'native' ? op.parentAmount : undefined;
   const deadline = (await client.getBlock({ blockTag: 'latest' })).timestamp + 1200n;
   const data = encodeStake(ctx, op, original.member.period, deadline);

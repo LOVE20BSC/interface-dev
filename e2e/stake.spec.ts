@@ -455,6 +455,10 @@ async function boost(page: Page, id: bigint, amount: bigint, phase: bigint) {
     [token, id, cap - used + 1n, cap - used],
   );
   await ui(page, 'boost-input').fill(fmt(amount));
+  const preview = page.getByTestId('approval-preview');
+  await expect(preview).toContainText(token);
+  await expect(preview).toContainText(addr('Stake'));
+  await expect(preview).toContainText(fmt(amount) + ' TestLOVE20');
   const result = await send(page, id, 'BoostStaked');
   expect(result.call.args).toEqual([token, amount, period, id, result.deadline]);
   expect(result.args).toMatchObject({
@@ -834,12 +838,17 @@ test('公共验证者 #6 在授权后取消签名，保留输入与最低份额�
     );
     const minimum = (quote.liquiditySharesAdded * 9963n) / 10000n;
     await expect(ui(page, 'minimum')).toHaveText(expectedNumber(minimum));
+    const preview = page.getByTestId('approval-preview');
+    await expect(preview).toContainText(addr(hub));
+    await expect(preview).toContainText('10 TestLOVE20');
+    await expect(preview).toContainText('按本次数量授权');
     await ui(page, 'confirm').click();
     await expect(page.getByRole('alert')).toContainText('签名已取消');
     await expect(ui(page, 'token')).toHaveValue('10');
     await expect(ui(page, 'period')).toHaveValue('4');
     await expect(ui(page, 'minimum')).toHaveText(expectedNumber(minimum));
     await expect(page.getByText('TestLOVE20 · 授权交易已确认')).toBeVisible();
+    await expect(preview).toContainText('沿用已有额度');
     expect(await allowance()).toBe(amount);
     expect(await client.getTransactionCount({ address: account })).toBe(count + 1);
     expect((await position(id))[0]).toBe(0n);

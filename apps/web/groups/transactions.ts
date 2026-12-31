@@ -1,11 +1,4 @@
-import {
-  encodeFunctionData,
-  isAddressEqual,
-  parseEventLogs,
-  type Abi,
-  type Address,
-  type Hex,
-} from 'viem';
+import { encodeFunctionData, isAddressEqual, parseEventLogs, type Abi, type Hex } from 'viem';
 import GroupManager from '../../../networks/abis/GroupManager.json';
 import GroupJoin from '../../../networks/abis/GroupJoin.json';
 import { ensureAllowance } from '../../../packages/chain/allowance';
@@ -39,7 +32,7 @@ interface Plan {
   contract: 'GroupManager' | 'GroupJoin';
   functionName: GroupOperation | QuotaOperation;
   args: unknown[];
-  asset: Address;
+  asset: Asset & { allowance: bigint };
   deposit: bigint;
   validate: (now: FeatureProps) => Promise<void>;
   confirm: (now: FeatureProps, events: Event[]) => Promise<Omit<Confirmation, 'hash'>>;
@@ -62,7 +55,8 @@ async function execute(ctx: FeatureProps, plan: Plan): Promise<Confirmation> {
     if (phase !== ctx.phase || blockNumber + 1n >= next) throw Error('roundChanged');
     await validate(latest);
   }
-  if (deposit) await ensureAllowance(ctx, asset, address, deposit, recheck);
+  if (deposit)
+    await ensureAllowance(ctx, asset.address, address, deposit, asset.allowance, recheck);
   const hash = await ctx.send({
     address,
     memberId,
@@ -119,7 +113,7 @@ export async function submitGroup(
     contract: 'GroupManager',
     functionName: kind,
     args,
-    asset: token,
+    asset: state.asset,
     deposit,
     async validate(now) {
       const latest = await ownerState(now, id);
@@ -173,7 +167,7 @@ export async function submitGroup(
 
 export interface AllocationRequest {
   kind: QuotaOperation;
-  asset: Asset;
+  asset: Asset & { allowance: bigint };
   groupId: bigint;
   rows: Allocation[];
   prior: Grant[];
@@ -204,7 +198,7 @@ export async function submitQuota(ctx: FeatureProps, request: AllocationRequest)
     contract: 'GroupJoin',
     functionName: kind,
     args,
-    asset: address,
+    asset,
     deposit,
     async validate(now) {
       const [wallet, grants, recipients] = await Promise.all([

@@ -255,7 +255,11 @@ function Recipients({
         className="cta gf-confirm"
         disabled={!canSubmit}
         onClick={() =>
-          submit({ kind: 'addProviderQuotas', asset, groupId: group.id, rows, prior: [] }, group)
+          wallet.data &&
+          submit(
+            { kind: 'addProviderQuotas', asset: wallet.data, groupId: group.id, rows, prior: [] },
+            group,
+          )
         }
       >
         {needsApproval ? t.approval : t.provide}

@@ -4,12 +4,21 @@ import type { Order } from '../../../packages/protocol/dex';
 import type { WalletAsset } from '../assets/read';
 import { copy, type Lang } from '../copy';
 import type { FeatureProps } from '../feature';
+import { useApprovalReview } from '../ui/ApprovalPreview';
 import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Sheet } from '../ui/Shared';
 import { dex } from './copy';
 import { amountText, Fact, underlying } from './Shared';
 import type { Market } from './read';
-import { destination, payments, result, submit, type Result, type Review } from './transactions';
+import {
+  approvalPayments,
+  destination,
+  payments,
+  result,
+  submit,
+  type Result,
+  type Review,
+} from './transactions';
 
 function action({ order, data }: Review, lang: Lang) {
   const t = dex[lang];
@@ -158,14 +167,13 @@ export function Trade({
   if (account && debits.some(({ asset, amount }) => asset.native && amount === asset.balance))
     error = t.gas;
   const label = draft ? action(draft, lang) : t.review;
-  const authorizations =
-    review && !review.data.wrap ? payments(review).filter(({ asset }) => !asset.native) : [];
+  const { allowances, preview } = useApprovalReview(ctx, review && approvalPayments(review));
   async function sign() {
-    if (!review || pending) return;
+    if (!review || pending || !allowances) return;
     setPending(true);
     let sent = false;
     try {
-      const { hash, before } = await submit(ctx, review, (hash, symbol) =>
+      const { hash, before } = await submit(ctx, review, allowances, (hash, symbol) =>
         setApprovals((current) => [...current, { hash, symbol }]),
       );
       sent = true;
@@ -250,15 +258,7 @@ export function Trade({
                 <Fact label={t.deadline}>{t.duration}</Fact>
               </>
             )}
-            {authorizations.length > 0 && (
-              <Fact label={ctx.longApproval ? t.unlimited : t.approve}>
-                {authorizations.map(({ amount, asset }) => (
-                  <div key={asset.address}>
-                    {ctx.longApproval ? asset.symbol : amountText(amount, asset)}
-                  </div>
-                ))}
-              </Fact>
-            )}
+            {preview}
             <Fact label={t.contract}>
               {destination(review)}
               <br />
@@ -271,7 +271,7 @@ export function Trade({
             <button
               className="cta"
               data-testid="dex-confirm"
-              disabled={pending}
+              disabled={pending || !allowances}
               onClick={() => void sign()}
             >
               {pending ? t.waiting : t.confirm}

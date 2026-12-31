@@ -9,6 +9,7 @@ import { copy } from '../copy';
 import type { FeatureProps } from '../feature';
 import { exactNumber } from '../../../packages/protocol/numbers';
 import { NumberValue } from '../ui/NumberValue';
+import { ApprovalPreview } from '../ui/ApprovalPreview';
 import { AddressCopy, Load } from '../ui/Shared';
 import { useWalletNfts } from './useWalletNfts';
 import './identity.css';
@@ -144,7 +145,7 @@ function Creation(ctx: Props) {
         ? t.low
         : '');
   async function mint() {
-    if (!account || !name || busy || reason || cost === undefined) return;
+    if (!account || !stats || !name || busy || reason || cost === undefined) return;
     setBusy(true);
     setError('');
     try {
@@ -152,7 +153,7 @@ function Creation(ctx: Props) {
         const next = await quote();
         if (next.existing || next.cost !== cost) throw Error('changed');
       }
-      await ensureAllowance(ctx, first.address, base.address, cost, checkPrice);
+      await ensureAllowance(ctx, first.address, base.address, cost, stats.allowance, checkPrice);
       const data = encodeFunctionData({ abi, functionName: 'mint', args: [name] });
       const hash = await ctx.send({
         memberId,
@@ -271,6 +272,15 @@ function Creation(ctx: Props) {
               )}
             </strong>
           </div>
+          {cost !== undefined && !reason && (
+            <ApprovalPreview
+              ctx={ctx}
+              contract="MemberNFT"
+              asset={{ address: first.address, symbol: stats.symbol, decimals: stats.decimals }}
+              amount={cost}
+              allowance={stats.allowance}
+            />
+          )}
           {error && (
             <p role="alert" className="error-msg">
               {error}

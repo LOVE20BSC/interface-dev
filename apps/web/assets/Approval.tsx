@@ -6,7 +6,7 @@ import { Amount, useSnapshot } from '../actions/shared';
 import type { FeatureProps } from '../feature';
 import { reader } from '../overview/read';
 import { save, saved } from '../preferences';
-import { AddressCopy, Load } from '../ui/Shared';
+import { AddressCopy, Load, Sheet } from '../ui/Shared';
 import { copy } from './copy';
 import type { WalletAsset } from './read';
 import { AssetPicker, Wallet, useTransaction } from './Shared';
@@ -59,6 +59,7 @@ function Approvals({ ctx, assets }: { ctx: FeatureProps; assets: WalletAsset[] }
   const t = copy[lang];
   const [selected, setSelected] = useState(ctx.token);
   const [long, setLong] = useState(ctx.longApproval);
+  const [confirming, setConfirming] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [result, setResult] = useState<{ hash: Hex; entry: ApprovalEntry; token: Address }>();
   const tx = useTransaction(ctx);
@@ -80,22 +81,39 @@ function Approvals({ ctx, assets }: { ctx: FeatureProps; assets: WalletAsset[] }
     enabled: !!result,
     staleTime: Infinity,
   });
-  function toggle() {
+  function savePreference(unlimited: boolean) {
     const key = 'approve:' + account!.toLowerCase();
-    const next = long ? 'no' : 'yes';
+    const next = unlimited ? 'yes' : 'no';
     save(key, next);
     const stored = saved(key);
     setLong(stored === 'yes');
     setSaveError(stored !== next);
+    setConfirming(false);
   }
   return (
     <>
       <section className="card act-stack">
-        <button role="switch" aria-checked={long} className="asset-switch" onClick={toggle}>
+        <button
+          role="switch"
+          aria-checked={long}
+          className="asset-switch"
+          onClick={() => (long ? savePreference(false) : setConfirming(true))}
+        >
           {t.indefinite}
           <span />
         </button>
         <small>{t.indefiniteHint}</small>
+        {confirming && (
+          <Sheet lang={lang} title={t.indefinite} close={() => setConfirming(false)}>
+            <p>{t.unlimitedRisk}</p>
+            <button className="cta outline" onClick={() => savePreference(true)}>
+              {t.confirmUnlimited}
+            </button>
+            <button className="cta clear" onClick={() => setConfirming(false)}>
+              {t.keepExact}
+            </button>
+          </Sheet>
+        )}
         {saveError && <p role="alert">{t.saveFailed}</p>}
       </section>
       <section className="card act-stack">

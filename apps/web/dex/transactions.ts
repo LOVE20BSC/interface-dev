@@ -32,6 +32,13 @@ export function destination({ data, order }: Review) {
   return order.kind === 'add' && order.smart ? 'LOVE20Hub' : 'UniswapV2Router02';
 }
 
+export function approvalPayments(review: Review) {
+  return {
+    contract: destination(review),
+    payments: review.data.wrap ? [] : payments(review).filter(({ asset }) => !asset.native),
+  };
+}
+
 function encode(review: Review, to: Address, deadline: bigint) {
   const { data, order } = review;
   const { token, other, path, wrap } = data;
@@ -126,31 +133,31 @@ async function recheck(ctx: FeatureProps, review: Review, deadline?: bigint) {
 export async function submit(
   ctx: FeatureProps,
   review: Review,
+  allowances: bigint[],
   approved: (hash: Hex, symbol: string) => void,
 ) {
   const { account, addresses, memberId, client } = ctx;
   if (!account) throw Error('changed');
-  const address = addresses[destination(review)];
-  if (!review.data.wrap) {
-    for (const { asset, amount } of payments(review)) {
-      if (asset.native) continue;
-      await ensureAllowance(
-        {
-          ...ctx,
-          async send(request) {
-            const hash = await ctx.send(request);
-            approved(hash, asset.symbol);
-            return hash;
-          },
+  const plan = approvalPayments(review);
+  const address = addresses[plan.contract];
+  for (const [index, { asset, amount }] of plan.payments.entries()) {
+    await ensureAllowance(
+      {
+        ...ctx,
+        async send(request) {
+          const hash = await ctx.send(request);
+          approved(hash, asset.symbol);
+          return hash;
         },
-        asset.address,
-        address,
-        amount,
-        async () => {
-          await recheck(ctx, review);
-        },
-      );
-    }
+      },
+      asset.address,
+      address,
+      amount,
+      allowances[index],
+      async () => {
+        await recheck(ctx, review);
+      },
+    );
   }
   const deadline = (await client.getBlock({ blockTag: 'latest' })).timestamp + 1200n;
   const { data, value } = encode(review, account, deadline);

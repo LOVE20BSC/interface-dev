@@ -159,12 +159,11 @@ export async function sendTransfer(
     before = values;
   }
   if (gas && !asset.native) {
+    if (order.approved === undefined) throw Error('changed');
     await ensureAllowance(
       {
         ...ctx,
         async send(request) {
-          // A spender may use an existing allowance while this review is open.
-          if (order.approved === undefined || order.approved >= total) throw Error('changed');
           const hash = await ctx.send(request);
           onApproval(hash);
           await ctx.refresh();
@@ -174,6 +173,7 @@ export async function sendTransfer(
       asset.address,
       call.address,
       total,
+      order.approved,
       recheck,
     );
   }

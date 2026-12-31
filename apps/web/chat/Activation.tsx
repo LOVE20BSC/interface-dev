@@ -1,6 +1,7 @@
 import { isAddressEqual, zeroAddress, type Address } from 'viem';
 import { ensureAllowance } from '../../../packages/chain/allowance';
 import type { FeatureProps } from '../feature';
+import { ApprovalPreview } from '../ui/ApprovalPreview';
 import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
@@ -78,8 +79,14 @@ export function Activation({ ctx, room }: { ctx: FeatureProps; room: Room }) {
           if (assigned || fee.cost !== data!.cost || fee.balance < fee.cost) throw Error('changed');
         }
         try {
-          await ensureAllowance(ctx, data.token, ctx.addresses[manager], data.cost, async () =>
-            check({ ...ctx, blockNumber: await ctx.client.getBlockNumber({ cacheTime: 0 }) }),
+          await ensureAllowance(
+            ctx,
+            data.token,
+            ctx.addresses[manager],
+            data.cost,
+            data.allowance,
+            async () =>
+              check({ ...ctx, blockNumber: await ctx.client.getBlockNumber({ cacheTime: 0 }) }),
           );
         } finally {
           if (needsApproval) await ctx.refresh();
@@ -123,23 +130,20 @@ export function Activation({ ctx, room }: { ctx: FeatureProps; room: Room }) {
               />
             </b>
           </div>
-          <div>
-            <span>{t.allowance}</span>
-            <b>
-              <NumberValue
-                value={data.allowance}
-                decimals={data.decimals}
-                lang={ctx.lang}
-                symbol={data.symbol}
-              />
-            </b>
-          </div>
-          {needsApproval && ctx.longApproval && <div>{t.unlimited}</div>}
         </div>
       ) : (
         <p>
           {t.everyoneScope} · {t.adminSource}
         </p>
+      )}
+      {manager && data && (
+        <ApprovalPreview
+          ctx={ctx}
+          contract={manager}
+          asset={{ address: data.token, symbol: data.symbol, decimals: data.decimals }}
+          amount={data.cost}
+          allowance={data.allowance}
+        />
       )}
       {tx.status}
       <button

@@ -9,6 +9,7 @@ import {
 } from '../../../packages/protocol/asset';
 import { Amount, Fact, useSnapshot } from '../actions/shared';
 import type { FeatureProps } from '../feature';
+import { ApprovalPreview } from '../ui/ApprovalPreview';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import type { WalletAsset } from './read';
@@ -166,17 +167,13 @@ function TransferForm({ ctx, assets }: { ctx: FeatureProps; assets: WalletAsset[
         <h2>{t.review}</h2>
         <Summary ctx={ctx} order={review} />
         {review.approved !== undefined && (
-          <div className="act-inset">
-            <div className="asset-line">
-              <span>BatchTransfer</span>
-              <AddressCopy value={ctx.addresses.BatchTransfer} lang={lang} />
-            </div>
-            {review.approved < review.total && (
-              <small>
-                {t.approvalNeeded} · {ctx.longApproval ? t.indefinite : t.exact}
-              </small>
-            )}
-          </div>
+          <ApprovalPreview
+            ctx={ctx}
+            contract="BatchTransfer"
+            asset={review.asset}
+            amount={review.total}
+            allowance={review.approved}
+          />
         )}
         {approvalReceipts}
         {tx.status}

@@ -102,7 +102,7 @@ export async function submitAction(
   const data = encodeFunctionData({ abi, functionName: op.kind, args: argumentsFor(action, op) });
   const recheck = () => validate(ctx, action, op);
   if (op.kind === 'join' && !op.providerId) {
-    await ensureAllowance(ctx, address, spender, op.amount, recheck);
+    await ensureAllowance(ctx, address, spender, op.amount, action.allowance, recheck);
   }
   signing();
   const hash = await ctx.send({

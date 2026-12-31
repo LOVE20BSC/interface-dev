@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { actionError } from '../actions/transactions';
 import { Fact, Amount } from '../actions/shared';
+import { ApprovalPreview } from '../ui/ApprovalPreview';
 import { AddressCopy } from '../ui/Shared';
 import type { FeatureProps } from '../feature';
 import type { Asset } from './read';
@@ -44,21 +45,13 @@ export function Approval({
       <Fact label={t.wallet}>
         <Amount value={asset.balance} asset={asset} lang={ctx.lang} />
       </Fact>
-      {amount > 0n && (
-        <>
-          <Fact label={t.allowance}>
-            <Amount value={asset.allowance} asset={asset} lang={ctx.lang} />
-          </Fact>
-          {asset.allowance < amount && (
-            <>
-              <Fact label={t.spender}>
-                {contract} <AddressCopy value={ctx.addresses[contract]} lang={ctx.lang} />
-              </Fact>
-              <small>{ctx.longApproval ? t.indefinite : t.exact}</small>
-            </>
-          )}
-        </>
-      )}
+      <ApprovalPreview
+        ctx={ctx}
+        contract={contract}
+        asset={asset}
+        amount={amount}
+        allowance={asset.allowance}
+      />
       {amount > asset.balance && <p role="alert">{t.insufficient}</p>}
     </div>
   );

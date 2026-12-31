@@ -5,6 +5,7 @@ import { ensureAllowance } from '../../../packages/chain/allowance';
 import { byteLength } from '../../../packages/protocol/voteProposal';
 import { useSnapshot } from '../actions/shared';
 import type { FeatureProps } from '../feature';
+import { ApprovalPreview } from '../ui/ApprovalPreview';
 import { NumberValue, VoteValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
@@ -36,7 +37,6 @@ const messages = {
     insufficient: '社区代币余额不足',
     done: '已确认',
     manage: '管理参选资格',
-    authorizing: '授权并质押',
     next: '下轮参选说明',
     penalty: '失职轮次',
     resumeNote: '沿用本轮参选说明和已获指定票，重新质押后继续接票。',
@@ -57,7 +57,6 @@ const messages = {
     insufficient: 'Insufficient community tokens',
     done: 'Confirmed',
     manage: 'Manage candidacy',
-    authorizing: 'Approve and stake',
     next: 'Statement for next round',
     penalty: 'Missed duties',
     resumeNote:
@@ -78,31 +77,47 @@ interface Status {
 async function registration(ctx: FeatureProps, id: bigint) {
   const read = reader(ctx);
   const key = [ctx.token, id, ctx.memberId];
-  const [round, status, required, balance, [listed, description], [, next], [amount]] =
-    await Promise.all([
-      read<bigint>('Vote', 'currentRound'),
-      read<Status>('GroupActionExecutor', 'verifierStakeWithdrawalStatus', key),
-      read<bigint>('GroupActionExecutor', 'requiredVerifierStake', [ctx.token, id]),
-      read<bigint>('LOVE20Token', 'balanceOf', [ctx.account], ctx.token),
-      read<[boolean, string]>('GroupActionExecutor', 'verifierCandidateByRound', [
-        ctx.token,
-        ctx.phase,
-        id,
-        ctx.memberId,
-      ]),
-      read<[boolean, string]>('GroupActionExecutor', 'verifierCandidateByRound', [
-        ctx.token,
-        ctx.phase + 1n,
-        id,
-        ctx.memberId,
-      ]),
-      read<bigint[]>('GroupActionExecutor', 'voteAmountsByVerifierIds', [
-        ctx.token,
-        ctx.phase,
-        id,
-        [ctx.memberId],
-      ]),
-    ]);
+  const [
+    round,
+    status,
+    required,
+    balance,
+    decimals,
+    allowance,
+    [listed, description],
+    [, next],
+    [amount],
+  ] = await Promise.all([
+    read<bigint>('Vote', 'currentRound'),
+    read<Status>('GroupActionExecutor', 'verifierStakeWithdrawalStatus', key),
+    read<bigint>('GroupActionExecutor', 'requiredVerifierStake', [ctx.token, id]),
+    read<bigint>('LOVE20Token', 'balanceOf', [ctx.account], ctx.token),
+    read<number>('LOVE20Token', 'decimals', [], ctx.token),
+    read<bigint>(
+      'LOVE20Token',
+      'allowance',
+      [ctx.account, ctx.addresses.GroupActionExecutor],
+      ctx.token,
+    ),
+    read<[boolean, string]>('GroupActionExecutor', 'verifierCandidateByRound', [
+      ctx.token,
+      ctx.phase,
+      id,
+      ctx.memberId,
+    ]),
+    read<[boolean, string]>('GroupActionExecutor', 'verifierCandidateByRound', [
+      ctx.token,
+      ctx.phase + 1n,
+      id,
+      ctx.memberId,
+    ]),
+    read<bigint[]>('GroupActionExecutor', 'voteAmountsByVerifierIds', [
+      ctx.token,
+      ctx.phase,
+      id,
+      [ctx.memberId],
+    ]),
+  ]);
   const action: Action = listed
     ? 'exit'
     : status.stakeStartRound
@@ -110,7 +125,19 @@ async function registration(ctx: FeatureProps, id: bigint) {
       : amount
         ? 'resume'
         : 'join';
-  return { round, status, required, balance, listed, description, next, amount, action };
+  return {
+    round,
+    status,
+    required,
+    balance,
+    decimals,
+    allowance,
+    listed,
+    description,
+    next,
+    amount,
+    action,
+  };
 }
 
 export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
@@ -134,7 +161,7 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
   const current = query.data;
   if (!current)
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
-  const { action, status, required, balance, listed, next } = current;
+  const { action, status, required, balance, decimals, allowance, listed, next } = current;
   const statement = input ?? (listed ? next : '');
   const depositing = action === 'join' || action === 'resume';
   const canUpdate = listed && !status.failedRounds.length;
@@ -175,7 +202,7 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
         )
           throw Error('changed');
       };
-      if (depositing) await ensureAllowance(ctx, token, address, required, recheck);
+      if (depositing) await ensureAllowance(ctx, token, address, required, allowance, recheck);
       hash = await ctx.send({
         address,
         data,
@@ -246,12 +273,12 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
         {listed || status.stakeStartRound ? m.manage : m[action]} · #{String(ctx.memberId)}
       </h3>
       <Fact label={t.deposit}>
-        <NumberValue value={required} lang={ctx.lang} symbol={ctx.symbol} />
+        <NumberValue value={required} decimals={decimals} lang={ctx.lang} symbol={ctx.symbol} />
       </Fact>
       {depositing && (
         <>
           <Fact label={m.balance}>
-            <NumberValue value={balance} lang={ctx.lang} symbol={ctx.symbol} />
+            <NumberValue value={balance} decimals={decimals} lang={ctx.lang} symbol={ctx.symbol} />
           </Fact>
           {balance < required && <p role="alert">{m.insufficient}</p>}
         </>
@@ -305,6 +332,15 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
         </button>
       )}
       {listed && <p className="gov-dim">{m.exitNote}</p>}
+      {depositing && (
+        <ApprovalPreview
+          ctx={ctx}
+          contract="GroupActionExecutor"
+          asset={{ address: ctx.token, symbol: ctx.symbol, decimals }}
+          amount={required}
+          allowance={allowance}
+        />
+      )}
       <button
         className={listed ? 'gov-outline' : 'gov-action'}
         data-testid={'gov-' + action + '-' + id}
