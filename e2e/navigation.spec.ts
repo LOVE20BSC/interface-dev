@@ -1,8 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { recordedFetch, expect, test } from './evidence';
-import { createPublicClient, formatUnits, getAddress, http, parseAbi } from 'viem';
+import {
+  createPublicClient,
+  formatUnits,
+  getAddress,
+  http,
+  parseAbi,
+  toHex,
+  toFunctionSelector,
+} from 'viem';
 import { partnerPayout, events } from './chain';
 import { endpoint } from './endpoint';
+import { expectedNumber } from './numbers';
 
 const { round } = JSON.parse(
   readFileSync(new URL('../networks/dev/scenarios.json', import.meta.url), 'utf8'),
@@ -10,6 +19,55 @@ const { round } = JSON.parse(
 const { contracts } = JSON.parse(
   readFileSync(new URL('../networks/dev/manifest.json', import.meta.url), 'utf8'),
 );
+
+test('新区块刷新时保留铸造表单焦点和报价', async ({ page }) => {
+  const client = createPublicClient({ transport: http(endpoint.href, { fetchFn: recordedFetch }) });
+  const head = await client.getBlockNumber();
+  const name = '刷新验证';
+  const cost = await client.readContract({
+    address: getAddress(contracts.MemberNFT.address),
+    abi: parseAbi(['function calculateMintCost(string) view returns (uint256)']),
+    functionName: 'calculateMintCost',
+    args: [name],
+    blockNumber: head,
+  });
+  // Replay consecutive blocks without mining on the test chain.
+  let height = head - 1n;
+  await page.route(endpoint.href, async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.continue();
+    const body = request.postDataJSON();
+    for (const call of [body].flat()) {
+      if (call.method === 'eth_getBlockByNumber' && call.params[0] === 'latest')
+        call.params[0] = toHex(height);
+    }
+    await route.continue({ postData: JSON.stringify(body) });
+  });
+  await page.goto('/#/nft?view=mint');
+  const input = page.getByTestId('nft-name');
+  const price = page.getByTestId('nft-cost');
+  await input.fill(name);
+  await expect(price).toContainText('TestLOVE20');
+  const original = await price.elementHandle();
+  const selector = toFunctionSelector('calculateMintCost(string)').slice(2);
+  height = head;
+  await page.waitForResponse((response) => {
+    const request = response.request();
+    return (
+      request.url() === endpoint.href &&
+      request.method() === 'POST' &&
+      [request.postDataJSON()]
+        .flat()
+        .some(
+          ({ method, params }) =>
+            method === 'eth_call' && params[1] === toHex(head) && params[0].data.includes(selector),
+        )
+    );
+  });
+  await expect(input).toBeFocused();
+  expect(await original.evaluate((node) => node.isConnected)).toBe(true);
+  await expect(price).toHaveText(expectedNumber(cost) + ' TestLOVE20');
+});
 
 test('恢复旧标签时检查版本，保留输入和原始链接，手动重试后可切到新发布', async ({ page }) => {
   const client = createPublicClient({

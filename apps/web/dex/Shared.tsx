@@ -10,18 +10,6 @@ import { dex } from './copy';
 import { market, type Market, type Selection } from './read';
 import './dex.css';
 
-export function snapshot(ctx: FeatureProps) {
-  return [
-    ctx.client.uid,
-    ctx.addresses.Launch,
-    ctx.token,
-    String(ctx.memberId),
-    ctx.account,
-    String(ctx.blockNumber),
-    ctx.blockHash,
-  ];
-}
-
 export function Exchange({
   ctx,
   selection,

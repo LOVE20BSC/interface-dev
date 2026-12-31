@@ -367,6 +367,47 @@ function confirmFirstConnection(trace: WalletEvent[], account: string) {
   ]);
 }
 
+test('选择 NFT 面板在区块刷新时保持列表和余额稳定', async ({ page }) => {
+  const { sheet, nft } = await openWallet(page, 'connected');
+  await expect(nft).toBeVisible();
+  const balance = sheet.getByTestId('identity-balance');
+  await expect(balance).toContainText('ETH');
+  const mint = sheet.getByTestId('identity-mint');
+  const top = await mint.evaluate((node) => node.getBoundingClientRect().top);
+  // Simulate a new head without changing the isolated chain's NFT ownership.
+  let refreshed = false;
+  await page.route(endpoint.href, async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.fallback();
+    const calls = [request.postDataJSON()].flat();
+    if (!calls.every(({ method }) => reads.has(method))) return route.fallback();
+    const call = calls.find(
+      (item) => item.method === 'eth_getBlockByNumber' && item.params[0] === 'latest',
+    );
+    if (call) {
+      const response = await route.fetch();
+      const json = await response.json();
+      [json].flat().find((item) => item.id === call.id).result.hash = '0x' + '12'.repeat(32);
+      refreshed = true;
+      return route.fulfill({ response, json });
+    }
+    return route.fallback();
+  });
+
+  const positions = await mint.evaluate(async (node) => {
+    const values = new Set<number>();
+    for (let i = 0; i < 240; i++) {
+      await new Promise(requestAnimationFrame);
+      values.add(node.getBoundingClientRect().top);
+    }
+    return [...values];
+  });
+  expect(refreshed).toBe(true);
+  expect(positions).toEqual([top]);
+  await expect(nft).toBeVisible();
+  await verifyMember(await walletTrace(page));
+});
+
 test('连接后未选 NFT 就关闭面板，重开时保留钱包并可直接选择或铸造', async ({ page }) => {
   const blocked = await installWallet(page, 'connected');
   await page.goto('/#/mine');

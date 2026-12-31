@@ -1,12 +1,11 @@
+import { useBlockQuery } from '../useBlockQuery';
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import type { Member } from '../../../packages/protocol/chat';
 import type { FeatureProps } from '../feature';
 import { findMember } from '../partner/transactions';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
-import { scope } from './read';
 
 export function MemberField({
   ctx,
@@ -25,8 +24,8 @@ export function MemberField({
   const [mode, setMode] = useState<'id' | 'name'>('id');
   const [input, setInput] = useState('');
   const value = mode === 'id' ? input.trim().replace(/^#/, '').trimStart() : input.trim();
-  const query = useQuery({
-    queryKey: [scope(ctx), 'member', mode, value, String(ctx.blockNumber), ctx.blockHash],
+  const query = useBlockQuery(ctx, {
+    queryKey: ['member', mode, value],
     enabled: !!value,
     queryFn: async ({ signal }) => {
       await new Promise((resolve) => setTimeout(resolve, 180));

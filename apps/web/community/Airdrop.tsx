@@ -1,3 +1,4 @@
+import { useBlockQuery } from '../useBlockQuery';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
@@ -127,17 +128,16 @@ function Batch({ ctx, token }: { ctx: FeatureProps; token: Address }) {
   const [fileError, setFileError] = useState(false);
   const [uri, setUri] = useState('');
   const request = useCommand(ctx);
-  const query = useQuery({
-    queryKey: ['airdrop', token, ctx.account, ctx.blockHash],
+  const query = useBlockQuery(ctx, {
+    queryKey: ['airdrop', token],
     queryFn: () => lookup(ctx, token),
   });
   const data = query.data;
   const info = data?.info;
-  const updater = useQuery({
-    queryKey: ['snapshot-owner', token, ctx.account, ctx.blockHash],
+  const updater = useBlockQuery(ctx, {
+    queryKey: ['snapshot-owner', token],
     enabled: !!ctx.account && !!info && !isAddressEqual(token, ctx.addresses.LOVE20Token),
     queryFn: () => mayUpdate(ctx, token),
-    placeholderData: (previous) => previous,
   });
   const active = !!ctx.account && !!info && !data.claimed && ctx.phase >= info.claimableFromRound;
   const loaded = useQuery({
@@ -154,15 +154,8 @@ function Batch({ ctx, token }: { ctx: FeatureProps; token: Address }) {
     retry: false,
   });
   const proof = loaded.data;
-  const quote = useQuery({
-    queryKey: [
-      'airdropQuote',
-      token,
-      ctx.account,
-      ctx.blockHash,
-      proof?.share.toString(),
-      proof?.proof,
-    ],
+  const quote = useBlockQuery(ctx, {
+    queryKey: ['airdropQuote', token, info?.merkleRoot, proof?.share.toString(), proof?.proof],
     enabled: active && !!proof,
     queryFn: () =>
       readAt(ctx)<bigint>('AirdropDistributor', 'claimableAmount', [

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useBlockQuery } from '../useBlockQuery';
 import { BookOpen, ChevronRight, ExternalLink } from 'lucide-react';
 import { formatUnits, isAddressEqual, type Address } from 'viem';
 import { useState } from 'react';
@@ -135,8 +135,8 @@ export default function Token(
   const t = labels[lang];
   const [all, setAll] = useState(false);
   const [precision, setPrecision] = useState(false);
-  const query = useQuery({
-    queryKey: ['token', token, ctx.blockHash],
+  const query = useBlockQuery(ctx, {
+    queryKey: ['token'],
     queryFn: () => tokenStats(ctx),
   });
   const data = query.data;

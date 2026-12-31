@@ -49,6 +49,8 @@ export function IdentitySheet({
   const balance = useQuery({
     queryKey: ['native', deployment.digest, current?.account, blockHash],
     enabled: !!current,
+    placeholderData: (data, previous) =>
+      current && previous?.queryKey[2] === current.account ? data : undefined,
     queryFn: () => client.getBalance({ address: current!.account }),
   });
   // An empty wallet goes straight to minting only on the first successful connection.

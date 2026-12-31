@@ -1,3 +1,4 @@
+import { useBlockQuery } from '../useBlockQuery';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -198,14 +199,14 @@ export default function Launch(ctx: FeatureProps & { select: (child: Community) 
   });
   const child = registration.data;
   const command = useCommand(ctx);
-  const status = useQuery({
-    queryKey: ['launch', token, String(memberId), ctx.blockHash],
+  const status = useBlockQuery(ctx, {
+    queryKey: ['launch'],
     queryFn: () => eligibility(ctx),
   });
   const data = status.data;
   const fullName = data && launchSymbol(name, data.length, symbol);
-  const registered = useQuery({
-    queryKey: ['symbol', fullName, ctx.blockHash],
+  const registered = useBlockQuery(ctx, {
+    queryKey: ['symbol', fullName],
     enabled: !!fullName,
     queryFn: () => readAt(ctx)<Address>('Launch', 'tokenAddressBySymbol', [fullName]),
   });

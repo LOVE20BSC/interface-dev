@@ -1,5 +1,5 @@
+import { useBlockQuery } from '../useBlockQuery';
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronRight, Plus } from 'lucide-react';
 import { encodeFunctionData, erc20Abi, isAddressEqual, parseAbi, parseEventLogs } from 'viem';
 import { ensureAllowance } from '../../../packages/chain/allowance';
@@ -85,8 +85,8 @@ function Creation(ctx: Props) {
   const [minted, setMinted] = useState<bigint>();
   const base = { abi, address: addresses.MemberNFT } as const;
   const first = { address: addresses.LOVE20Token, abi: erc20Abi, blockNumber } as const;
-  const summary = useQuery({
-    queryKey: ['nft-stats', account, ctx.blockHash],
+  const summary = useBlockQuery(ctx, {
+    queryKey: ['nft-stats'],
     enabled: !!account,
     queryFn: async () => {
       const [limit, total, burned, balance, allowance, symbol, decimals] = await Promise.all([
@@ -131,8 +131,8 @@ function Creation(ctx: Props) {
     ]);
     return { cost, existing };
   }
-  const price = useQuery({
-    queryKey: ['nft-price', name, ctx.blockHash],
+  const price = useBlockQuery(ctx, {
+    queryKey: ['nft-price', name],
     enabled: !!stats && !!name && !invalid && name === quoted && !minted,
     queryFn: () => quote(blockNumber),
   });

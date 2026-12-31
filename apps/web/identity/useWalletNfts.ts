@@ -14,5 +14,7 @@ export function useWalletNfts(account?: Address, blockHash?: string) {
         () => identities(account!),
         () => signal.throwIfAborted(),
       ),
+    placeholderData: (data, previous) =>
+      account && previous?.queryKey[2] === account ? data : undefined,
   });
 }

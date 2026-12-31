@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useBlockQuery } from '../useBlockQuery';
 import { ArrowDownUp } from 'lucide-react';
 import { useState } from 'react';
 import { formatUnits, isAddressEqual, zeroAddress, type Address } from 'viem';
@@ -9,7 +9,7 @@ import { Slippage } from '../stake/Slippage';
 import { AddressCopy, Load } from '../ui/Shared';
 import { dex } from './copy';
 import { Trade } from './Review';
-import { Exchange, Fact, Field, snapshot } from './Shared';
+import { Exchange, Fact, Field } from './Shared';
 import { swapQuote, type Market, type Selection } from './read';
 
 export default function Swap(ctx: FeatureProps) {
@@ -47,16 +47,8 @@ function SwapForm({
   const missing = lp.address === zeroAddress;
   const available = wrap || !!(pool.token && pool.parent);
   const tooMuch = !wrap && !pay && !!amount && amount >= pool.parent;
-  const quote = useQuery({
-    queryKey: [
-      'dex-swap',
-      ...snapshot(ctx),
-      token.address,
-      other.address,
-      fixed,
-      input,
-      String(bps),
-    ],
+  const quote = useBlockQuery(ctx, {
+    queryKey: ['dex-swap', token.address, other.address, fixed, input, String(bps)],
     queryFn: () => swapQuote(ctx, data, fixed, amount!, bps),
     enabled: available && !!amount && !tooMuch,
     retry: false,

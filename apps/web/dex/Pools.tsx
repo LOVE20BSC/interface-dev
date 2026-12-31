@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useBlockQuery } from '../useBlockQuery';
 import { useState } from 'react';
 import { formatUnits, isAddressEqual, zeroAddress, type Address } from 'viem';
 import { parseAmount } from '../../../packages/protocol/action';
@@ -13,7 +13,7 @@ import { NumberValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { dex } from './copy';
 import { Trade } from './Review';
-import { Choice, Exchange, Fact, Field, snapshot, underlying } from './Shared';
+import { Choice, Exchange, Fact, Field, underlying } from './Shared';
 import { average, depositQuote, type Market } from './read';
 
 export default function Pools(ctx: FeatureProps) {
@@ -83,8 +83,8 @@ function Position({ ctx, data }: Props) {
   const { lang, account } = ctx;
   const t = dex[lang];
   const { amount, parentAmount } = lpAmounts(pool, lp.balance);
-  const mean = useQuery({
-    queryKey: ['dex-mean', ...snapshot(ctx), lp.address],
+  const mean = useBlockQuery(ctx, {
+    queryKey: ['dex-mean', lp.address],
     queryFn: () => average(ctx, data),
     retry: false,
   });
@@ -171,16 +171,8 @@ function Add({ ctx, data }: Props) {
     if (initial && amount * otherAmount < 1001n ** 2n) return t.small;
   }
   const message = error();
-  const quote = useQuery({
-    queryKey: [
-      'dex-add',
-      ...snapshot(ctx),
-      other.address,
-      smart,
-      String(amount),
-      String(otherAmount),
-      String(bps),
-    ],
+  const quote = useBlockQuery(ctx, {
+    queryKey: ['dex-add', other.address, smart, String(amount), String(otherAmount), String(bps)],
     queryFn: () => depositQuote(ctx, data, smart, amount!, otherAmount!, bps),
     enabled: hasAmount && !message,
     retry: false,
