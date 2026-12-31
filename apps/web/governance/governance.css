@@ -155,8 +155,93 @@
 .gov-entry input {
   font-variant-numeric: tabular-nums;
 }
+.gov-single > h3 {
+  padding: 14px 14px 0;
+}
+.gov-single .gov-entry {
+  border: 0;
+  padding-top: 4px;
+}
+.gov-single .gov-field-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.gov-single .gov-election {
+  margin: 18px 0 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.gov-single .gov-entry > label input,
+.gov-single .gov-election .gov-pick {
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin: 0 0 8px;
+}
+.gov-single .gov-election .gov-pick {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.gov-single .gov-pick strong {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.gov-single .gov-pick svg {
+  flex: none;
+}
+.gov-content {
+  padding: 16px 14px 4px;
+  border-top: 1px solid var(--line);
+}
+.gov-single .gov-content .ov-prose {
+  padding: 0 0 16px;
+}
+.gov-content > details {
+  border-top: 1px solid var(--line);
+}
+.gov-content > details > summary {
+  width: 100%;
+  justify-content: space-between;
+}
+.gov-content > details[open] > summary svg {
+  transform: rotate(90deg);
+}
 .gov-election {
   scroll-margin: 100px 0;
+}
+.gov-election-summary {
+  padding-top: 12px;
+}
+.gov-person-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.gov-identity {
+  overflow-wrap: anywhere;
+}
+.gov .gov-person-row .gov-action {
+  min-width: 72px;
+}
+.gov .gov-name[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.gov .gov-proposal-only,
+.gov a.gov-register-link {
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 44px;
+}
+.gov a.gov-register-link {
+  float: right;
+}
+.gov .gov-proposal-only[aria-pressed='true']::before {
+  content: '✓ ';
 }
 .gov .gov-pick {
   width: 100%;
@@ -179,15 +264,25 @@
   text-align: left;
   color: var(--text);
   font-weight: 600;
-  font-size: 16px;
+  font-size: 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+.gov-person-heading,
 .gov .gov-badges {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px;
-  border-block: 1px solid var(--line);
+  align-items: center;
+}
+.gov .gov-badges button {
+  min-width: 30px;
+  color: var(--muted);
+}
+.gov-person-actions {
+  display: grid;
   font-size: 13px;
+}
+.gov .gov-name svg {
+  flex: none;
 }
 .gov .gov-badges .gov-dim {
   color: var(--muted);

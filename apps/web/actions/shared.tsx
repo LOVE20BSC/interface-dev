@@ -4,6 +4,7 @@ import { formatUnits } from 'viem';
 import { compactNumber } from '../../../packages/protocol/numbers';
 import type { FeatureProps } from '../feature';
 import { NumberValue } from '../ui/NumberValue';
+import { RoundClock } from '../ui/RoundClock';
 import { copy } from './copy';
 
 export function useSnapshot<T>(
@@ -100,23 +101,10 @@ export function Amount({
 
 export function Round({ ctx }: { ctx: FeatureProps }) {
   const t = copy[ctx.lang];
-  const seconds = ctx.secondsPerBlock
-    ? Math.ceil(Number(ctx.remaining) * ctx.secondsPerBlock)
-    : undefined;
   return (
     <div className="act-clock card">
       <strong data-testid="overview-round">{t.joining(ctx.phase - 1n)}</strong>
-      <div>
-        {t.remaining}{' '}
-        <strong data-testid="overview-remaining">{ctx.remaining.toLocaleString(ctx.lang)}</strong>
-      </div>
-      {seconds !== undefined && (
-        <small>
-          {t.eta} {Math.floor(seconds / 3600)}:
-          {String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:
-          {String(seconds % 60).padStart(2, '0')}
-        </small>
-      )}
+      <RoundClock ctx={ctx} />
     </div>
   );
 }

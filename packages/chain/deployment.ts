@@ -141,6 +141,7 @@ const phaseAbi = parseAbi([
 ]);
 export interface Clock {
   secondsPerBlock?: number;
+  recentBlockTime?: number;
   blockNumber: bigint;
   hash: string;
   phase: bigint;
@@ -159,7 +160,11 @@ export async function readClock(previous?: Clock): Promise<Clock> {
     : null;
   if (previous?.hash === hash) {
     if (!__LOCAL__ || previous.secondsPerBlock === (interval || undefined)) return previous;
-    return { ...previous, secondsPerBlock: interval || undefined };
+    return {
+      ...previous,
+      secondsPerBlock: interval || undefined,
+      recentBlockTime: interval ? undefined : await averageBlockTime(blockNumber),
+    };
   }
   if (previous && blockNumber <= previous.blockNumber) await verifyDeployment();
   const options = { address: addresses.Phase, abi: phaseAbi, blockNumber } as const;
@@ -170,7 +175,15 @@ export async function readClock(previous?: Clock): Promise<Clock> {
     args: [phase + 1n],
   });
   const secondsPerBlock = __LOCAL__ ? interval || undefined : await averageBlockTime(blockNumber);
-  return { blockNumber, hash, phase, remaining: next - blockNumber, secondsPerBlock };
+  const recentBlockTime = __LOCAL__ && !interval ? await averageBlockTime(blockNumber) : undefined;
+  return {
+    blockNumber,
+    hash,
+    phase,
+    remaining: next - blockNumber,
+    secondsPerBlock,
+    recentBlockTime,
+  };
 }
 
 async function averageBlockTime(block: bigint) {

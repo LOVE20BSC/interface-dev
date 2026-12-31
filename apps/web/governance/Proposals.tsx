@@ -49,7 +49,7 @@ export function Endorse({ ctx, data }: Context) {
     const bytes = callbackData(callback ? callbacks[key] : undefined);
     if (row.submitter)
       return (
-        <a className="gov-outline" href={'#/governance?id=' + key}>
+        <a className="gov-outline" href={'#/governance?view=vote&id=' + key}>
           {t.submitted} · {t.vote}
         </a>
       );
@@ -491,7 +491,7 @@ function HistoryRecord({ ctx, data, round }: Context & { round: bigint }) {
               showChoice
               footer={
                 current ? (
-                  <a className="gov-history-vote" href={'#/governance?id=' + row.head.id}>
+                  <a className="gov-history-vote" href={'#/governance?view=vote&id=' + row.head.id}>
                     {row.myVotes ? t.more : t.vote}
                   </a>
                 ) : (

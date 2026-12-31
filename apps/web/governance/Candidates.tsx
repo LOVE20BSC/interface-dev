@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, ChevronRight, ShieldAlert, ShieldCheck, UserRoundCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { election, totals } from '../../../packages/protocol/verify';
 import { previewLeader, shareOf, votes } from '../../../packages/protocol/voting';
@@ -8,7 +8,6 @@ import type { Lang } from '../copy';
 import { NumberValue, VoteValue } from '../ui/NumberValue';
 import { Load, Sheet } from '../ui/Shared';
 import { copy } from './copy';
-import { Registration } from './Registration';
 import {
   joinedRound,
   readCandidates,
@@ -260,48 +259,69 @@ function RosterView(
         const toggle = () => setProfile(expanded ? undefined : c.id);
         return (
           <section className="gov-candidate" key={String(c.id)} data-testid={'gov-person-' + c.id}>
-            <button type="button" className="gov-name" aria-expanded={expanded} onClick={toggle}>
-              {c.name} #{String(c.id)}
-            </button>
-            {current && (
-              <div className="gov-badges">
-                <button type="button" aria-expanded={expanded} onClick={toggle}>
-                  <BadgeCheck size={16} />
-                  {t.powerTier[tier]}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t.duties}
-                  aria-expanded={expanded}
-                  onClick={toggle}
-                  className={failed ? 'gov-danger' : history?.due ? 'gov-complete' : 'gov-dim'}
-                >
-                  {failed ? <ShieldAlert size={16} /> : <ShieldCheck size={16} />}
-                  {history ? (history.due ? history.done + ' / ' + history.due : '—') : '…'}
-                </button>
+            <div className="gov-person-row">
+              <div className="gov-identity">
+                <div className="gov-person-heading">
+                  <button
+                    type="button"
+                    className="gov-name"
+                    aria-expanded={expanded}
+                    onClick={toggle}
+                  >
+                    {c.name} #{String(c.id)} <ChevronRight size={14} />
+                  </button>
+                  {current && (
+                    <div className="gov-badges">
+                      <button
+                        type="button"
+                        aria-label={t.powerTier[tier]}
+                        title={t.powerTier[tier]}
+                        aria-expanded={expanded}
+                        onClick={toggle}
+                      >
+                        <BadgeCheck size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t.duties}
+                        title={t.duties}
+                        aria-expanded={expanded}
+                        onClick={toggle}
+                        className={
+                          failed ? 'gov-danger' : history?.due ? 'gov-complete' : 'gov-dim'
+                        }
+                      >
+                        {failed ? <ShieldAlert size={15} /> : <ShieldCheck size={15} />}
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <div className="gov-dim">
+                  <VoteValue value={c.votes} lang={ctx.lang} /> ·{' '}
+                  {!c.listed
+                    ? t.exited
+                    : !current
+                      ? t.pastListed
+                      : c.accepts
+                        ? t.accepting
+                        : t.round(c.failedRounds[0]) + ' ' + t.suspended}
+                  {c.id === roster.leader.id && <> · {condition(ctx.lang, c, roster)}</>}
+                </div>
               </div>
-            )}
-            <p
-              className={
-                !current || !c.listed ? 'gov-dim' : c.accepts ? 'ov-positive' : 'gov-danger'
-              }
-            >
-              {!c.listed
-                ? t.exited
-                : !current
-                  ? t.pastListed
-                  : c.accepts
-                    ? t.accepting
-                    : t.round(c.failedRounds[0]) + ' ' + t.suspended}
-            </p>
-            <p>
-              <VoteValue value={c.votes} lang={ctx.lang} />
-              {(current || c.id === roster.leader.id) && <> · {condition(ctx.lang, c, roster)}</>}
-            </p>
-            {expanded && <Details {...props} person={c} duties={duties.data} />}
-            {current && (
-              <div className="gov-line">
-                {roster.candidates.length > 1 && (
+              <div className="gov-person-actions">
+                {current && choose && (
+                  <button
+                    type="button"
+                    disabled={!c.accepts}
+                    aria-pressed={selected === c.id}
+                    data-testid={'gov-assign-' + id + '-' + c.id}
+                    className="gov-action"
+                    onClick={() => select(c.id)}
+                  >
+                    {selected === c.id ? t.selected : t.assign}
+                  </button>
+                )}
+                {current && roster.candidates.length > 1 && (
                   <button
                     type="button"
                     aria-pressed={active}
@@ -318,18 +338,24 @@ function RosterView(
                     {t.compare}
                   </button>
                 )}
-                {choose && (
-                  <button
-                    type="button"
-                    disabled={!c.accepts}
-                    data-testid={'gov-assign-' + id + '-' + c.id}
-                    className="gov-action"
-                    onClick={() => select(c.id)}
-                  >
-                    {selected === c.id ? t.selected : t.assign} #{String(c.id)}
-                  </button>
-                )}
               </div>
+            </div>
+            {expanded && (
+              <>
+                {current && (
+                  <p>
+                    {t.powerTier[tier]}
+                    {history && !!history.due && (
+                      <>
+                        {' '}
+                        · {t.duties} {history.done} / {history.due}
+                      </>
+                    )}
+                  </p>
+                )}
+                {current && c.id !== roster.leader.id && condition(ctx.lang, c, roster)}
+                <Details {...props} person={c} duties={duties.data} />
+              </>
             )}
           </section>
         );
@@ -344,6 +370,7 @@ function RosterView(
 export function Candidates(props: Props) {
   const { ctx, data, id, amount, selected, choose, warn } = props;
   const t = copy[ctx.lang];
+  const voting = choose && ctx.params.get('view') === 'vote';
   const [open, setOpen] = useState(
     !choose && ctx.params.get('view') === 'candidates' && ctx.params.get('id') === String(id),
   );
@@ -377,22 +404,32 @@ export function Candidates(props: Props) {
   for (let i = end; i > 0n && i > end - 48n; i--) rounds.add(i);
   return (
     <div className="gov-election" id={'gov-choice-' + id}>
+      {voting && (
+        <label htmlFor={'gov-picker-' + id} id={'gov-support-' + id} className="gov-field-title">
+          {t.supportVerifier}
+        </label>
+      )}
       <button
         type="button"
+        id={'gov-picker-' + id}
+        aria-labelledby={voting ? 'gov-support-' + id + ' gov-selection-' + id : undefined}
         data-testid={'gov-candidates-' + id}
         className="gov-pick"
         onClick={() => setOpen(true)}
       >
-        <span>{choose ? t.verifier : t.candidate}</span>
-        <strong>
+        {voting ? <ShieldCheck size={19} /> : <span>{choose ? t.verifier : t.candidate}</span>}
+        <strong id={'gov-selection-' + id}>
           {person
             ? person.name + ' #' + person.id
             : selected === 0n
               ? t.proposalOnly
               : choose
-                ? t.select
+                ? voting
+                  ? t.noneSelected
+                  : t.select
                 : '›'}
         </strong>
+        {voting && <ChevronRight size={18} />}
       </button>
       {roster && !roster.candidates.length && <p className="gov-dim">{t.noCandidates}</p>}
       {warn && <p role="alert">{t.missing}</p>}
@@ -414,7 +451,11 @@ export function Candidates(props: Props) {
         </Fact>
       )}
       {open && (
-        <Sheet title={t.candidate + ' · #' + id} close={close} lang={ctx.lang}>
+        <Sheet
+          title={(choose ? t.supportVerifier : t.candidate) + ' · #' + id}
+          close={close}
+          lang={ctx.lang}
+        >
           <label>
             {t.roundNumber}
             <select
@@ -429,6 +470,9 @@ export function Candidates(props: Props) {
               ))}
             </select>
           </label>
+          {current && choose && !!roster?.candidates.length && (
+            <p className="gov-dim">{t.supportHint}</p>
+          )}
           {snapshot ? (
             <RosterView
               key={String(round)}
@@ -449,14 +493,24 @@ export function Candidates(props: Props) {
           {current && choose && (
             <button
               type="button"
-              className="gov-outline"
+              className="gov-proposal-only"
+              aria-pressed={selected === 0n}
               data-testid={'gov-only-' + id}
               onClick={() => select(0n)}
             >
               {t.proposalOnly}
             </button>
           )}
-          {current && !choose && <Registration ctx={ctx} id={id} />}
+          {current && (
+            <a
+              className="gov-register-link"
+              href={
+                '#/governance?' + new URLSearchParams([...ctx.params, ['register', String(id)]])
+              }
+            >
+              <UserRoundCheck size={15} /> {t.register}
+            </a>
+          )}
         </Sheet>
       )}
     </div>

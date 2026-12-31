@@ -519,7 +519,7 @@ test('外部执行器原始回调字节随创建、再推举和投票传递，�
       .locator('..')
       .getByRole('link', { name: '投票支持 #' + id })
       .click();
-    await ui(page, 'vote-' + id).click();
+    await expect(page).toHaveURL(new RegExp('#/governance[?]view=vote&id=' + id + '$'));
     await ui(page, 'amount-' + id).fill('3.75');
     await row.getByText('回调参数', { exact: true }).click();
     const callback = ui(page, 'vote-data-' + id);

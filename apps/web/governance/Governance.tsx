@@ -1,6 +1,6 @@
 import { hashKey, useQuery } from '@tanstack/react-query';
 import { ChevronRight, History, Layers3, Send } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { compactNumber } from '../../../packages/protocol/numbers';
 import {
   allocate,
@@ -13,12 +13,22 @@ import {
 import type { FeatureProps } from '../feature';
 import { categories, samePhase, type Row } from '../overview/read';
 import { NumberValue, PercentValue, VoteValue } from '../ui/NumberValue';
+import { RoundClock } from '../ui/RoundClock';
 import { Load } from '../ui/Shared';
 import { Candidates } from './Candidates';
 import { copy } from './copy';
 import { Create, Endorse, HistoryPage } from './Proposals';
+import { Registration } from './Registration';
 import { dashboard, scope } from './read';
-import { Fact, ProposalRow, useTransaction, type Context } from './Shared';
+import {
+  Election,
+  Execution,
+  Fact,
+  ProposalSource,
+  ProposalRow,
+  useTransaction,
+  type Context,
+} from './Shared';
 import '../overview/overview.css';
 import './governance.css';
 
@@ -109,7 +119,11 @@ function Allocation({
   return (
     <div className="gov-entry">
       <label>
-        {t.quantity} · #{String(id)}
+        {ctx.params.get('view') === 'vote' ? (
+          <span className="gov-field-title">{t.voteAmount}</span>
+        ) : (
+          t.quantity + ' · #' + id
+        )}
         <input
           value={input.amount ?? ''}
           data-testid={'gov-amount-' + id}
@@ -168,20 +182,97 @@ function Allocation({
   );
 }
 
+function Reference({ ctx, data }: Context) {
+  const t = copy[ctx.lang];
+  return (
+    <Fact label={t.reference} id="gov-reference">
+      <VoteValue value={data.reference} lang={ctx.lang} /> ·{' '}
+      <PercentValue ratio={data.ratio} lang={ctx.lang} />
+    </Fact>
+  );
+}
+
+function SingleProposal({ ctx, data, row, children }: Context & { row: Row; children: ReactNode }) {
+  const t = copy[ctx.lang];
+  return (
+    <article className="gov-single" data-testid={'gov-row-' + row.head.id}>
+      <h3>{row.body.title}</h3>
+      {children}
+      <section className="gov-content">
+        <h3>{t.details}</h3>
+        <p className="ov-prose">{row.body.details || t.noDetails}</p>
+        {row.kind === 'other' && row.body.executorMode === 1 && (
+          <p className="gov-dim">{t.unadapted}</p>
+        )}
+        <div className="ov-facts">
+          <h3>{t.voteStats}</h3>
+          <Fact label={t.share}>
+            <VoteValue value={row.votes} lang={ctx.lang} />
+            {data.totalVotes !== undefined && ' · ' + shareOf(row.votes, data.totalVotes)}
+          </Fact>
+          {row.myVotes !== undefined && (
+            <Fact label={t.myVotes}>
+              {' '}
+              <NumberValue value={row.myVotes} lang={ctx.lang} />
+            </Fact>
+          )}
+          <Reference ctx={ctx} data={data} />
+        </div>
+        {row.kind === 'group' && (
+          <section className="gov-election-summary">
+            <h3>{t.electionSection}</h3>
+            <Election ctx={ctx} row={row} round={data.round} />
+          </section>
+        )}
+        <details>
+          <summary>
+            {t.proposalSource}
+            <ChevronRight size={16} />
+          </summary>
+          <ProposalSource ctx={ctx} row={row} />
+        </details>
+        <details>
+          <summary>
+            {t.execution}
+            <ChevronRight size={16} />
+          </summary>
+          <Execution ctx={ctx} row={row} />
+        </details>
+      </section>
+    </article>
+  );
+}
+
 function Voting({ ctx, data }: Context) {
   const t = copy[ctx.lang];
   const focus = ctx.params.get('id');
-  const [mode, setMode] = useState<'batch' | bigint>();
+  const single = ctx.params.get('view') === 'vote';
+  const [batch, setBatch] = useState(false);
   const [draft, setDraft] = useState<Record<string, VoteInput>>({});
   const [warn, setWarn] = useState(false);
   const tx = useTransaction(ctx);
-  const batch = mode === 'batch';
-  const activeRows = batch ? data.rows : data.rows.filter((r) => r.head.id === mode);
-  const ballot = allocate(activeRows, draft);
+  const register = ctx.params.get('register');
+  if (register !== null) {
+    const row = data.rows.find(
+      (item) => item.kind === 'group' && String(item.head.id) === register,
+    );
+    if (!row) return <p className="ov-notice">{t.missingProposal}</p>;
+    return (
+      <>
+        <h2>
+          {row.body.title} · #{register}
+        </h2>
+        <Registration key={register} ctx={ctx} id={row.head.id} />
+      </>
+    );
+  }
+  const proposals = single ? data.rows.filter((row) => String(row.head.id) === focus) : data.rows;
+  const editing = batch || (single && !!ctx.memberId && proposals.length > 0);
+  const ballot = allocate(editing ? proposals : [], draft);
   const over = ballot.allocated > data.available;
   const left = over ? ballot.allocated - data.available : data.available - ballot.allocated;
-  function start(next?: typeof mode) {
-    setMode(next);
+  function toggleBatch() {
+    setBatch(!batch);
     setWarn(false);
     tx.clear();
   }
@@ -193,7 +284,7 @@ function Voting({ ctx, data }: Context) {
     }
     if (!ballot.items.length || over || ballot.invalid || tx.busy) return;
     if (await tx.send({ type: 'vote', items: ballot.items }, data.round)) {
-      setMode(undefined);
+      setBatch(false);
       setDraft({});
       setWarn(false);
       window.scrollTo({ top: 0 });
@@ -201,26 +292,34 @@ function Voting({ ctx, data }: Context) {
   }
   return (
     <>
-      <Summary ctx={ctx} data={data} />
-      <div className="gov-actions">
-        <a className="gov-outline" data-testid="gov-endorse" href="#/governance?view=endorse">
-          {t.endorse}
-        </a>
-        <button
-          className="gov-action"
-          data-testid="gov-batch"
-          disabled={tx.busy}
-          aria-pressed={batch}
-          onClick={() => (ctx.memberId ? start(batch ? undefined : 'batch') : ctx.pick())}
-        >
-          {batch ? t.cancel : t.batch}
-        </button>
-      </div>
-      <Fact label={t.reference} id="gov-reference">
-        <VoteValue value={data.reference} lang={ctx.lang} /> ·{' '}
-        <PercentValue ratio={data.ratio} lang={ctx.lang} />
-      </Fact>
-      {mode === undefined && tx.status}
+      {single ? (
+        <h2>{proposals[0]?.myVotes ? t.more : t.vote}</h2>
+      ) : (
+        <>
+          <Summary ctx={ctx} data={data} />
+          <div className="gov-actions">
+            <a className="gov-outline" data-testid="gov-endorse" href="#/governance?view=endorse">
+              {t.endorse}
+            </a>
+            <button
+              className="gov-action"
+              data-testid="gov-batch"
+              disabled={tx.busy}
+              aria-pressed={batch}
+              onClick={() => (ctx.memberId ? toggleBatch() : ctx.pick())}
+            >
+              {batch ? t.cancel : t.batch}
+            </button>
+          </div>
+        </>
+      )}
+      {!single && <Reference ctx={ctx} data={data} />}
+      {!editing && tx.status}
+      {single && !!ctx.memberId && (
+        <Fact label={t.available} id="gov-available">
+          <NumberValue value={data.available} lang={ctx.lang} />
+        </Fact>
+      )}
       {batch && (
         <div className="gov-card">
           <Fact label={t.available}>
@@ -231,20 +330,40 @@ function Voting({ ctx, data }: Context) {
           </Fact>
         </div>
       )}
-      {!data.rows.length && <p className="ov-notice">{t.empty.governance}</p>}
+      {!proposals.length && (
+        <p className="ov-notice">{single ? t.missingProposal : t.empty.governance}</p>
+      )}
       <fieldset className="gov-list" disabled={tx.busy}>
         {categories.map((kind) => {
-          const rows = data.rows.filter((row) => row.kind === kind);
+          const rows = proposals.filter((row) => row.kind === kind);
           if (!rows.length) return null;
           return (
             <section key={kind} className="ov-category">
               <h3>
-                {t.kind[kind]} <span>{rows.length}</span>
+                {t.kind[kind]} <span>{single ? '#' + focus : rows.length}</span>
               </h3>
               <div className="ov-list">
                 {rows.map((row) => {
                   const id = row.head.id;
-                  const editing = batch || mode === id;
+                  if (!single && !batch) {
+                    const candidates =
+                      ctx.params.get('view') === 'candidates' && String(id) === focus;
+                    return (
+                      <ProposalRow
+                        key={String(id) + (candidates ? '-candidates' : '')}
+                        ctx={ctx}
+                        row={row}
+                        round={data.round}
+                        href={'#/governance?view=vote&id=' + id}
+                        footer={
+                          candidates &&
+                          row.kind === 'group' && (
+                            <Candidates ctx={ctx} data={data} id={id} amount={0n} />
+                          )
+                        }
+                      />
+                    );
+                  }
                   const update = (change: VoteInput) => {
                     tx.clear();
                     setDraft((previous) => ({
@@ -252,43 +371,39 @@ function Voting({ ctx, data }: Context) {
                       [String(id)]: { ...previous[String(id)], ...change },
                     }));
                   };
-                  const footer = editing && (
-                    <Allocation
-                      ctx={ctx}
-                      data={data}
-                      row={row}
-                      input={draft[String(id)] ?? {}}
-                      update={update}
-                      ballot={ballot}
-                      warn={warn && ballot.missing === id}
-                    />
-                  );
+                  const form =
+                    single && !ctx.memberId ? (
+                      <button className="gov-action" onClick={ctx.pick}>
+                        {t.choose}
+                      </button>
+                    ) : (
+                      editing && (
+                        <Allocation
+                          ctx={ctx}
+                          data={data}
+                          row={row}
+                          input={draft[String(id)] ?? {}}
+                          update={update}
+                          ballot={ballot}
+                          warn={warn && ballot.missing === id}
+                        />
+                      )
+                    );
+                  if (single)
+                    return (
+                      <SingleProposal key={String(id)} ctx={ctx} data={data} row={row}>
+                        {form}
+                      </SingleProposal>
+                    );
                   return (
                     <ProposalRow
-                      key={String(id) + '-' + (String(id) === focus ? ctx.params.get('view') : '')}
+                      key={'edit-' + id}
                       ctx={ctx}
                       row={row}
                       round={data.round}
                       total={data.totalVotes}
-                      initialOpen={String(id) === focus}
-                      footer={footer}
-                    >
-                      {!editing && (
-                        <>
-                          {row.kind === 'group' && (
-                            <Candidates ctx={ctx} data={data} id={id} amount={0n} />
-                          )}
-                          <button
-                            type="button"
-                            className="gov-action"
-                            data-testid={'gov-vote-' + id}
-                            onClick={() => (ctx.memberId ? start(id) : ctx.pick())}
-                          >
-                            {ctx.memberId ? (row.myVotes ? t.more : t.vote) : t.choose}
-                          </button>
-                        </>
-                      )}
-                    </ProposalRow>
+                      footer={form}
+                    />
                   );
                 })}
               </div>
@@ -296,7 +411,7 @@ function Voting({ ctx, data }: Context) {
           );
         })}
       </fieldset>
-      {mode !== undefined && (
+      {editing && (
         <div className="gov-submit">
           {tx.status}
           {ballot.invalid && (
@@ -311,7 +426,14 @@ function Voting({ ctx, data }: Context) {
                 <NumberValue value={left} lang={ctx.lang} />
               </strong>
             </span>
-            <button type="button" disabled={tx.busy} onClick={() => start()}>
+            <button
+              type="button"
+              disabled={tx.busy}
+              onClick={() => {
+                if (single) location.hash = '/governance';
+                else toggleBatch();
+              }}
+            >
               {t.cancel}
             </button>
             <button
@@ -348,25 +470,11 @@ function Screen(ctx: FeatureProps) {
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
   const data = query.data;
   const props = { data, ctx: { ...ctx, blockNumber: data.blockNumber, blockHash: data.blockHash } };
-  const seconds = ctx.secondsPerBlock
-    ? Math.round(Number(ctx.remaining) * ctx.secondsPerBlock)
-    : undefined;
   return (
     <div className="ov-root gov">
       <div className="ov-round">
         <strong data-testid="overview-round">{t.voting(data.round)}</strong>
-        <span>
-          {t.remaining}{' '}
-          <strong data-testid="overview-remaining">{ctx.remaining.toLocaleString(ctx.lang)}</strong>
-        </span>
-        {seconds !== undefined && (
-          <span>
-            ≈{' '}
-            {[Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-              .map((n) => String(n).padStart(2, '0'))
-              .join(':')}
-          </span>
-        )}
+        <RoundClock ctx={ctx} />
       </div>
       {view === 'endorse' ? (
         <Endorse {...props} />
@@ -375,7 +483,7 @@ function Screen(ctx: FeatureProps) {
       ) : view === 'mine' ? (
         <HistoryPage {...props} />
       ) : (
-        <Voting {...props} />
+        <Voting key={view === 'vote' ? 'vote-' + ctx.params.get('id') : 'list'} {...props} />
       )}
     </div>
   );

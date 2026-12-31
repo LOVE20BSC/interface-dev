@@ -286,6 +286,7 @@ export default function App() {
       ),
     );
   }
+  const params = new URLSearchParams(hash.split('?')[1]);
   const context: FeatureProps | undefined =
     connected && clock && community && !activeCommunity.isError
       ? {
@@ -298,10 +299,11 @@ export default function App() {
           remaining: clock.remaining,
           phase: clock.phase,
           secondsPerBlock: clock.secondsPerBlock,
+          recentBlockTime: clock.recentBlockTime,
           lang,
           symbol: community.symbol,
           account: identity?.account,
-          params: new URLSearchParams(hash.split('?')[1]),
+          params,
           pick: openIdentity,
           refresh,
           longApproval: !!identity && saved('approve:' + identity.account.toLowerCase()) === 'yes',
@@ -467,6 +469,11 @@ export default function App() {
             className="icon-button back"
             onClick={() => {
               if (previous.current !== null) history.back();
+              else if (
+                page === 'governance' &&
+                (params.has('register') || params.get('view') === 'vote')
+              )
+                location.hash = '/governance';
               else location.hash = '/mine';
             }}
             aria-label={t.back}

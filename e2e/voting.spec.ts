@@ -74,9 +74,11 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
     await test.step('成员 #1 在行动 #2 报名，核对社区币质押和候选事件', async () => {
       await select(page, 'owner');
       await ui('row-2')
-        .getByRole('button', { name: /新成员答疑/ })
+        .getByRole('link', { name: /新成员答疑/ })
         .click();
-      await page.getByRole('button', { name: /公共验证者候选人/ }).click();
+      await ui('candidates-2').click();
+      await expect(ui('registration-2')).toHaveCount(0);
+      await page.getByRole('link', { name: '报名参选' }).click();
       await ui('statement-2').fill('我来核对答疑记录。');
       await ui('join-2').click();
       await expect(ui('registration-success')).toContainText('报名参选');
@@ -100,7 +102,9 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
         '我来核对答疑记录。',
       ]);
       await checkWidth(page);
-      await page.getByRole('dialog').getByRole('button', { name: '关闭' }).click();
+      await page.getByRole('button', { name: '返回', exact: true }).click();
+      await expect(ui('candidates-2')).toBeVisible();
+      await page.getByRole('button', { name: '返回', exact: true }).click();
     });
     await test.step('先选候选人再分票，核对快捷百分比、未指定、超额和提案原文', async () => {
       await select(page, 'governor');
@@ -195,11 +199,34 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
     });
     await test.step('单项追投只投提案，错误参数返回可解码原因，历史保留三种去向', async () => {
       await ui('row-2')
-        .getByRole('button', { name: /新成员答疑/ })
+        .getByRole('link', { name: /新成员答疑/ })
         .click();
-      await ui('vote-2').click();
+      await expect(page).toHaveURL(/#\/governance\?view=vote&id=2$/);
+      await expect(ui('batch')).toHaveCount(0);
+      await expect(ui('row-1')).toHaveCount(0);
+      await expect(ui('candidates-2')).toHaveAccessibleName(/选择支持的公共验证者/);
+      await expect(page.getByRole('button', { name: '返回', exact: true })).toBeVisible();
+      await expect(page.getByTestId('overview-remaining')).toBeVisible();
+      await expect(page.getByTestId('round-estimate')).toHaveText(/≈ \d{2}:\d{2}:\d{2}/);
+      const countdown = await page.getByTestId('round-estimate').innerText();
+      await expect(page.getByTestId('round-estimate')).not.toHaveText(countdown, { timeout: 2500 });
+      await expect(ui('row-2').locator('.ov-prose')).toBeVisible();
+      await page.getByText('执行信息与参数', { exact: true }).click();
+      await expect(ui('row-2').getByText('执行器', { exact: true })).toBeVisible();
+      await page.getByText('执行信息与参数', { exact: true }).click();
+      await checkWidth(page);
+      await ui('amount-2').fill('3');
+      await page.getByRole('button', { name: '取消', exact: true }).click();
+      await expect(ui('batch')).toBeVisible();
+      await expect(ui('amount-2')).toHaveCount(0);
+      await ui('row-2')
+        .getByRole('link', { name: /新成员答疑/ })
+        .click();
+      await expect(ui('amount-2')).toHaveValue('');
       await ui('amount-2').fill('1');
       await ui('candidates-2').click();
+      await expect(page.getByTestId('gov-person-1')).toBeVisible();
+      await expect(page.getByRole('link', { name: '报名参选' })).toBeVisible();
       await ui('only-2').click();
       await ui('send').click();
       await expect(ui('success')).toHaveText('投票成功');
@@ -290,11 +317,15 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
     const gap = leader - initial;
     expect(gap).toBeGreaterThan(nomination);
     const dialog = page.getByRole('dialog');
-    const close = () => dialog.getByRole('button', { name: '关闭' }).click();
+    const close = async () => {
+      await page.getByRole('button', { name: '返回', exact: true }).click();
+      await expect(ui('candidates-2')).toBeVisible();
+    };
     async function open(role: string) {
       await select(page, role);
       await ui('row-2').locator('.ov-row').click();
       await ui('candidates-2').click();
+      await page.getByRole('link', { name: '报名参选' }).click();
     }
     async function confirmed(method: string, event: string, label: string, description?: string) {
       await expect(ui('registration-success')).toContainText(label);
@@ -330,11 +361,13 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
         await read(group, 'verifierCandidateByRound', token, round + 1n, action, verifier),
       ).toEqual([true, nextStatement]);
       await close();
+      await page.getByRole('button', { name: '返回', exact: true }).click();
     });
     await test.step('核对社区当期待验证人数、下轮职责和五轮履约，试填同票和反超后保留草稿', async () => {
       await select(page, 'governor');
-      await ui('row-2').locator('.ov-row').click();
-      await ui('vote-2').click();
+      await ui('row-2')
+        .getByRole('link', { name: /新成员答疑/ })
+        .click();
       await ui('amount-2').fill(formatEther(gap));
       await ui('candidates-2').click();
       await ui('person-1')
@@ -444,11 +477,15 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
       ]);
     });
     await test.step('退选后保留票数，结清前不能恢复，结清后无权重新报名但可恢复', async () => {
+      await page.getByRole('button', { name: '返回', exact: true }).click();
+      await expect(ui('batch')).toBeVisible();
       await open('owner');
       await ui('exit-2').click();
       expect(
         await confirmed('exitVerifierCandidate', 'VerifierCandidateExited', '退出参选'),
       ).toEqual([{ ...base, round }]);
+      await close();
+      await ui('candidates-2').click();
       await expect(ui('person-1')).toContainText('已退出 · 已有票保留');
       await expect(ui('person-1')).toContainText('12 票');
       expect(await roster()).toEqual([false, statement]);
@@ -464,6 +501,7 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
           'VerifierNotCandidate',
         ),
       ).toEqual([verifier]);
+      await page.getByRole('link', { name: '报名参选' }).click();
       await ui('withdraw-2').click();
       expect(
         await confirmed('withdrawVerifierStake', 'VerifierStakeWithdrawn', '结清质押'),
@@ -492,11 +530,14 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
       expect(
         await confirmed('resumeVerifierCandidate', 'VerifierCandidateResumed', '恢复参选'),
       ).toEqual([{ ...base, round }]);
+      await close();
+      await ui('candidates-2').click();
       await expect(ui('person-1')).toContainText('接票中');
+      await dialog.getByRole('button', { name: '关闭' }).click();
       expect(await roster()).toEqual([true, statement]);
       expect(await amounts()).toEqual([leader, nomination]);
       expect(await balance()).toBe(funds - deposit);
-      await close();
+      await page.getByRole('button', { name: '返回', exact: true }).click();
     });
     await test.step('切到下一轮推举原行动，历史只读，上轮说明和当选结果可复查', async () => {
       await nextRound(page, round);

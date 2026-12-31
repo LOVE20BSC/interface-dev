@@ -13,6 +13,7 @@ export interface FeatureProps {
   phase: bigint;
   remaining: bigint;
   secondsPerBlock?: number;
+  recentBlockTime?: number;
   lang: Lang;
   account?: Address;
   send: (request: WriteRequest) => Promise<Hex>;

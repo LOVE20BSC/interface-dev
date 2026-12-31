@@ -819,3 +819,26 @@ body:has(dialog[open]) {
       0 12px 40px rgb(0 0 0/0.06);
   }
 }
+
+.round-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 24px;
+}
+.round-countdown > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.round-countdown strong {
+  color: var(--accent);
+  font-size: 18px;
+}
+.round-estimate {
+  font-variant-numeric: tabular-nums;
+}

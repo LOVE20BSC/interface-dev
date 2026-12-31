@@ -59,12 +59,13 @@
 .act-clock > strong {
   font-size: 16px;
 }
-.act-clock > div strong {
+.act-clock .round-countdown strong {
   font-size: 19px;
   color: var(--accent);
 }
-.act-clock small {
+.act-clock .round-estimate {
   flex-basis: 100%;
+  justify-content: flex-end;
   text-align: right;
 }
 .act-row,

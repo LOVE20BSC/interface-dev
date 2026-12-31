@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { Hex } from 'viem';
 import { compactNumber } from '../../../packages/protocol/numbers';
@@ -86,7 +86,7 @@ export function useTransaction(ctx: FeatureProps) {
           <>
             <AddressCopy value={state.hash} lang={ctx.lang} />
             {state.id && (
-              <a href={'#/governance?id=' + state.id}>
+              <a href={'#/governance?view=vote&id=' + state.id}>
                 {t.vote} #{String(state.id)}
               </a>
             )}
@@ -139,6 +139,31 @@ export function Election({ ctx, row, round }: { ctx: FeatureProps; row: Row; rou
   );
 }
 
+export function ProposalSource({ ctx, row }: { ctx: FeatureProps; row: Row }) {
+  const t = copy[ctx.lang];
+  const { head, submitter } = row;
+  return (
+    <>
+      <Fact label={t.author}>#{String(head.author)}</Fact>
+      {head.createAtBlock !== undefined && (
+        <Fact label={t.createdAt}>{String(head.createAtBlock)}</Fact>
+      )}
+      {!!submitter && <Fact label={t.submitter}>#{String(submitter)}</Fact>}
+    </>
+  );
+}
+
+export function Execution({ ctx, row }: { ctx: FeatureProps; row: Row }) {
+  const t = copy[ctx.lang];
+  const { body } = row;
+  return (
+    <>
+      <Fact label={body.executorMode === 1 ? t.executor : t.address}>{body.executor}</Fact>
+      <Parameters ctx={ctx} row={row} />
+    </>
+  );
+}
+
 export function ProposalRow({
   ctx,
   row,
@@ -148,7 +173,7 @@ export function ProposalRow({
   footer,
   showKind,
   showChoice,
-  initialOpen,
+  href,
 }: {
   ctx: FeatureProps;
   row: Row;
@@ -158,57 +183,69 @@ export function ProposalRow({
   footer?: ReactNode;
   showKind?: boolean;
   showChoice?: boolean;
-  initialOpen?: boolean;
+  href?: string;
 }) {
   const t = copy[ctx.lang];
-  const [open, setOpen] = useState(!!initialOpen);
+  const [open, setOpen] = useState(false);
   const { head, body, submitter, myVotes } = row;
+  const heading = (
+    <>
+      <span className="ov-primary">
+        <strong>{body.title}</strong>
+        <small>#{String(head.id)}</small>
+      </span>
+      <span className="ov-meta">
+        {row.kind === 'other' && body.executorMode === 1 && <span>{t.external}</span>}
+        {showKind && <span>{t.kind[row.kind]}</span>}
+        {!!submitter && <span>{t.votes(compactNumber(row.votes))}</span>}
+        {!!submitter && myVotes !== undefined && (
+          <span className={myVotes ? 'ov-positive' : ''}>
+            {myVotes
+              ? t.myVotes + ' ' + compactNumber(myVotes)
+              : showChoice
+                ? t.myVotes + ' 0'
+                : t.unvoted}
+          </span>
+        )}
+        {!!submitter && submitter === ctx.memberId && (
+          <span className="ov-positive">{t.yours}</span>
+        )}
+        {showKind && !!submitter && (
+          <span>
+            {t.submitter} #{String(submitter)}
+          </span>
+        )}
+      </span>
+    </>
+  );
   return (
     <article className="ov-item" data-testid={'gov-row-' + head.id}>
-      <button type="button" className="ov-row" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="ov-primary">
-          <strong>{body.title}</strong>
-          <small>#{String(head.id)}</small>
-        </span>
-        <span className="ov-meta">
-          {row.kind === 'other' && body.executorMode === 1 && <span>{t.external}</span>}
-          {showKind && <span>{t.kind[row.kind]}</span>}
-          {!!submitter && <span>{t.votes(compactNumber(row.votes))}</span>}
-          {!!submitter && myVotes !== undefined && (
-            <span className={myVotes ? 'ov-positive' : ''}>
-              {myVotes
-                ? t.myVotes + ' ' + compactNumber(myVotes)
-                : showChoice
-                  ? t.myVotes + ' 0'
-                  : t.unvoted}
-            </span>
-          )}
-          {!!submitter && submitter === ctx.memberId && (
-            <span className="ov-positive">{t.yours}</span>
-          )}
-          {showKind && !!submitter && (
-            <span>
-              {t.submitter} #{String(submitter)}
-            </span>
-          )}
-        </span>
-        <ChevronDown aria-hidden="true" size={16} className="ov-chevron" />
-      </button>
-      {open && (
+      {href ? (
+        <a className="ov-row" href={href}>
+          {heading}
+          <ChevronRight aria-hidden="true" size={16} className="ov-chevron" />
+        </a>
+      ) : (
+        <button
+          type="button"
+          className="ov-row"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {heading}
+          <ChevronDown aria-hidden="true" size={16} className="ov-chevron" />
+        </button>
+      )}
+      {!href && open && (
         <div className="ov-detail">
           <p className="ov-prose">{body.details || t.noDetails}</p>
           {row.kind === 'other' && body.executorMode === 1 && (
             <p className="gov-dim">{t.unadapted}</p>
           )}
           <div className="ov-facts">
-            <Fact label={t.author}>#{String(head.author)}</Fact>
-            {head.createAtBlock !== undefined && (
-              <Fact label={t.createdAt}>{String(head.createAtBlock)}</Fact>
-            )}
-            {!!submitter && <Fact label={t.submitter}>#{String(submitter)}</Fact>}
+            <ProposalSource ctx={ctx} row={row} />
             {total !== undefined && <Fact label={t.share}>{shareOf(row.votes, total)}</Fact>}
-            <Fact label={body.executorMode === 1 ? t.executor : t.address}>{body.executor}</Fact>
-            <Parameters ctx={ctx} row={row} />
+            <Execution ctx={ctx} row={row} />
           </div>
           {row.kind === 'group' && !showChoice && <Election ctx={ctx} row={row} round={round} />}
           {children}
