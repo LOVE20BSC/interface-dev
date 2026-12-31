@@ -9,7 +9,13 @@ import type { FeatureProps } from '../feature';
 import { AddressCopy, Load } from '../ui/Shared';
 import { NumberValue } from '../ui/NumberValue';
 import { rewardsCopy } from './copy';
-import { roundQuery, type Reward, type MemberEntry, type ServiceEntry } from './read';
+import {
+  rewardSnapshot,
+  roundQuery,
+  type Reward,
+  type MemberEntry,
+  type ServiceEntry,
+} from './read';
 import Details, { Line, type Controls } from './Details';
 import { mint, validRecipient, type Claim } from './transactions';
 
@@ -19,7 +25,7 @@ interface Props {
   max: bigint;
   round: bigint;
 }
-function Picker({ ctx, kind, max, round }: Props) {
+function Picker({ ctx, max, round }: Props) {
   const { lang } = ctx;
   const t = rewardsCopy[lang];
   const [editing, setEditing] = useState(false);
@@ -29,14 +35,11 @@ function Picker({ ctx, kind, max, round }: Props) {
   function navigate(next: bigint) {
     const params = new URLSearchParams(ctx.params);
     params.set('round', String(next));
-    location.hash = '/rewards?' + params;
+    location.replace('#/rewards?' + params);
     setEditing(false);
   }
   return (
     <div className="rw-toolbar">
-      <a href="#/rewards" className="link" aria-label={t.all}>
-        {t.kind[kind]} <ChevronDown size={15} />
-      </a>
       {editing ? (
         <form
           onSubmit={(event) => {
@@ -243,18 +246,23 @@ export default function Round(props: Props) {
   const { ctx, kind, round } = props;
   const { lang } = ctx;
   const t = rewardsCopy[lang];
-  const options = roundQuery(ctx, kind, round);
+  const { client, addresses, token, account, memberId, phase } = ctx;
+  const scope = [client.uid, token, account, memberId, kind, round, phase].join(':');
   const query = useQuery({
-    ...options,
-    placeholderData: (previous, prior) =>
-      prior &&
-      prior.queryKey[1] === options.queryKey[1] &&
-      BigInt(String(prior.queryKey[2])) < ctx.blockNumber
-        ? previous
-        : undefined,
+    queryKey: ['reward-round', scope, addresses, ctx.rewind],
+    staleTime: 0,
+    async queryFn({ client: cache }) {
+      const snapshot = await rewardSnapshot(ctx);
+      const { blockNumber, blockHash } = snapshot;
+      const rows = await cache.fetchQuery(roundQuery(snapshot, kind, round));
+      return { rows, blockNumber, blockHash };
+    },
   });
   const focus = positiveId(ctx.params.get('id'));
-  const entries = query.data;
+  const entries = query.isError ? undefined : query.data?.rows;
+  const snapshot = query.data
+    ? { ...ctx, blockNumber: query.data.blockNumber, blockHash: query.data.blockHash }
+    : ctx;
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure>();
@@ -267,7 +275,11 @@ export default function Round(props: Props) {
   const unavailable = sorted.filter((row) => row.status === 0);
   const actions = pending.filter(isMemberEntry);
   const picked = actions.filter((row) => selected.includes(entryKey(row)));
-  const controls = { busy: busy || query.isPlaceholderData, submit };
+  // Mint revalidates the claim at the latest block before sending.
+  const controls = { busy, submit };
+  async function refresh() {
+    await Promise.all([ctx.refresh(), query.refetch({ throwOnError: true })]);
+  }
   async function submit(claim: Claim) {
     if (busy) return;
     setBusy(true);
@@ -278,11 +290,11 @@ export default function Round(props: Props) {
       setHash(result.hash);
       setSelected([]);
       if (!result.matched) setFailure('unverified');
-      await ctx.refresh().catch(() => setFailure('unverified'));
+      await refresh().catch(() => setFailure('unverified'));
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       setFailure(Object.hasOwn(t.errors, message) ? (message as Failure) : 'failed');
-      if (message !== 'cancelled') await ctx.refresh().catch(() => undefined);
+      if (message !== 'cancelled') await refresh().catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -348,7 +360,7 @@ export default function Round(props: Props) {
                     (other) => other.id !== row.id && isAddressEqual(other.token, row.token),
                   );
                 return (
-                  <Card key={key} row={row} ctx={ctx} focus={isFocused(row)} {...controls}>
+                  <Card key={key} row={row} ctx={snapshot} focus={isFocused(row)} {...controls}>
                     {canBatch && (
                       <input
                         type="checkbox"

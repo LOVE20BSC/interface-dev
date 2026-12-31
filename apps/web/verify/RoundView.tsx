@@ -1,3 +1,4 @@
+import { useHistorySnapshot } from '../useBlockQuery';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { positiveId } from '../../../packages/protocol/action';
@@ -392,8 +393,12 @@ function Queue({ ctx, data }: ViewProps) {
 
 export function RoundView({ ctx, id, round }: { ctx: FeatureProps; id: bigint; round?: bigint }) {
   const t = copy[ctx.lang];
-  const query = useSnapshot(ctx, ['verify', id, round ?? 'latest'], () =>
-    readVerification(ctx, id, round),
+  const source = useHistorySnapshot(
+    ctx,
+    round && round + 2n < ctx.phase ? 'verify:' + id + ':' + round : undefined,
+  );
+  const query = useSnapshot(source, ['verify', id, round ?? 'latest'], () =>
+    readVerification(source, id, round),
   );
   if (query.data === undefined)
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;

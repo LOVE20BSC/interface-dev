@@ -1,6 +1,28 @@
 import { hashKey, useQuery, type QueryFunctionContext } from '@tanstack/react-query';
 import type { FeatureProps } from './feature';
 
+// Pin only the read block. The live clock, wallet callbacks and route stay current.
+export function useHistorySnapshot(ctx: FeatureProps, selection?: string) {
+  const { data } = useQuery({
+    queryKey: [
+      'history-block',
+      ctx.client.uid,
+      ctx.addresses.Launch,
+      ctx.token,
+      ctx.account,
+      String(ctx.memberId),
+      String(ctx.phase),
+      selection,
+      ctx.rewind,
+    ],
+    enabled: selection !== undefined,
+    queryFn: ctx.latestClock,
+    staleTime: 0,
+  });
+  if (selection === undefined || !data || data.phase !== ctx.phase) return ctx;
+  return { ...ctx, blockNumber: data.blockNumber, blockHash: data.hash };
+}
+
 export function useBlockQuery<T>(
   ctx: FeatureProps,
   options: {
@@ -8,6 +30,8 @@ export function useBlockQuery<T>(
     queryFn: (context: QueryFunctionContext) => Promise<T>;
     enabled?: boolean;
     retry?: boolean;
+    staleTime?: number;
+    gcTime?: number;
   },
 ) {
   const scope = hashKey([

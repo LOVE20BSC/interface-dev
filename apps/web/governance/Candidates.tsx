@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useBlockQuery, useHistorySnapshot } from '../useBlockQuery';
 import { BadgeCheck, ChevronRight, ShieldAlert, ShieldCheck, UserRoundCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { election, totals } from '../../../packages/protocol/verify';
@@ -12,7 +12,6 @@ import {
   joinedRound,
   readCandidates,
   recentDuties,
-  scope,
   voteSources,
   workload,
   type Candidate,
@@ -66,8 +65,8 @@ function Details({
   const sources = useSnapshot(ctx, ['gov-sources', round, id, person.id], () =>
     voteSources(ctx, round, id, person.id),
   );
-  const joined = useQuery({
-    queryKey: [...scope(ctx), 'joined', String(id), String(round), String(person.id)],
+  const joined = useBlockQuery(ctx, {
+    queryKey: ['gov-joined', String(id), String(round), String(person.id)],
     queryFn: ({ signal }) => joinedRound(ctx, id, person.id, round, signal),
     staleTime: Infinity,
   });
@@ -368,13 +367,17 @@ function RosterView(
 }
 
 export function Candidates(props: Props) {
-  const { ctx, data, id, amount, selected, choose, warn } = props;
+  const { ctx: live, data, id, amount, selected, choose, warn } = props;
+  const [round, setRound] = useState(data.round);
+  const ctx = useHistorySnapshot(
+    live,
+    round < data.round && round + 2n !== data.round ? 'candidates:' + id + ':' + round : undefined,
+  );
   const t = copy[ctx.lang];
   const voting = choose && ctx.params.get('view') === 'vote';
   const [open, setOpen] = useState(
     !choose && ctx.params.get('view') === 'candidates' && ctx.params.get('id') === String(id),
   );
-  const [round, setRound] = useState(data.round);
   const current = round === data.round;
   const query = useSnapshot(
     ctx,
@@ -382,6 +385,7 @@ export function Candidates(props: Props) {
     async () => ({
       roster: await readCandidates(ctx, round, id),
       data,
+      blockNumber: ctx.blockNumber,
       blockHash: ctx.blockHash,
     }),
     open || !!choose,
@@ -479,7 +483,7 @@ export function Candidates(props: Props) {
               {...props}
               ctx={{
                 ...ctx,
-                blockNumber: snapshot.data.blockNumber,
+                blockNumber: snapshot.blockNumber,
                 blockHash: snapshot.blockHash,
               }}
               data={snapshot.data}

@@ -1,6 +1,5 @@
 const zh = {
   kind: { gov: '治理', service: '链群服务', group: '链群行动', lp: 'LP 行动', other: '其他' },
-  all: '全部类型',
   available: '可铸造',
   none: '当轮无激励',
   older: '查看往期',
@@ -100,7 +99,6 @@ const en: typeof zh = {
     lp: 'LP actions',
     other: 'Other',
   },
-  all: 'All types',
   available: 'Ready to mint',
   none: 'No rewards this round',
   older: 'Past rounds',

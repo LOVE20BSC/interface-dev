@@ -9,6 +9,8 @@ export interface FeatureProps {
   memberId: bigint;
   blockNumber: bigint;
   blockHash?: string;
+  latestClock: () => Promise<{ blockNumber: bigint; hash: string; phase: bigint }>;
+  rewind?: string;
   symbol: string;
   phase: bigint;
   remaining: bigint;

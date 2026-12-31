@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useBlockQuery, useHistorySnapshot } from '../useBlockQuery';
 import { mergedPosition } from '../../../packages/protocol/stake';
 import { MemberField } from '../chat/Members';
 import { More } from '../chat/Alerts';
@@ -10,8 +11,8 @@ import { Confirm, Fact, stakeNumbers, type FormProps, type Context } from './Sha
 
 export function Merge({ ctx, data, member, action }: FormProps) {
   const [id, setId] = useState<bigint>();
-  const query = useQuery({
-    queryKey: [...scope(ctx), 'target', String(id)],
+  const query = useBlockQuery(ctx, {
+    queryKey: ['stake-target', String(ctx.phase), String(id)],
     queryFn: () => readPosition(ctx, id!),
     enabled: !!id,
   });
@@ -116,8 +117,7 @@ export function History({ ctx, data, community }: Context & { community: boolean
   const t = copy[ctx.lang];
   const display = stakeNumbers(ctx.lang);
   const [boost, setBoost] = useState(true);
-  // Keep every page on the same block so adding a new row cannot shift reverse offsets.
-  const [snapshot] = useState(ctx);
+  const snapshot = useHistorySnapshot(ctx, 'stake-records:' + community + ':' + boost);
   const query = useInfiniteQuery({
     queryKey: [...scope(snapshot), 'history', community, boost],
     initialPageParam: 0n,

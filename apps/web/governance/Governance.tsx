@@ -1,6 +1,8 @@
+import { useHistorySnapshot } from '../useBlockQuery';
 import { hashKey, useQuery } from '@tanstack/react-query';
 import { ChevronRight, History, Layers3, Send } from 'lucide-react';
 import { useState } from 'react';
+import { positiveId } from '../../../packages/protocol/action';
 import { compactNumber } from '../../../packages/protocol/numbers';
 import {
   allocate,
@@ -390,7 +392,14 @@ function Voting({ ctx, data }: Context) {
   );
 }
 
-function Screen(ctx: FeatureProps) {
+function Screen(live: FeatureProps) {
+  const requested =
+    live.params.get('view') === 'mine' ? positiveId(live.params.get('round')) : undefined;
+  const historical = requested && requested < live.phase ? requested : undefined;
+  const ctx = useHistorySnapshot(
+    live,
+    historical && historical + 2n !== live.phase ? 'votes:' + historical : undefined,
+  );
   const t = copy[ctx.lang];
   const view = ctx.params.get('view');
   const query = useQuery({
@@ -412,14 +421,14 @@ function Screen(ctx: FeatureProps) {
     <div className="ov-root gov">
       <div className="ov-round">
         <strong data-testid="overview-round">{t.voting(data.round)}</strong>
-        <RoundClock ctx={ctx} />
+        <RoundClock ctx={live} />
       </div>
       {view === 'endorse' ? (
         <Endorse key={ctx.params.get('id')} {...props} />
       ) : view === 'create' ? (
         <Create {...props} />
       ) : view === 'mine' ? (
-        <HistoryPage {...props} />
+        <HistoryPage {...props} round={historical ?? data.round} />
       ) : (
         <Voting key={view === 'vote' ? 'vote-' + ctx.params.get('id') : 'list'} {...props} />
       )}

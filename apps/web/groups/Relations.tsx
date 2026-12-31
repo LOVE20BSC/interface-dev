@@ -1,3 +1,4 @@
+import { useHistorySnapshot } from '../useBlockQuery';
 import { useState } from 'react';
 import { isAddressEqual } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
@@ -233,10 +234,14 @@ export function Contributions({ ctx }: { ctx: FeatureProps }) {
   const [input, setInput] = useState(String(ctx.phase > 3n ? ctx.phase - 3n : last));
   const round = positiveId(input);
   const valid = !!round && round <= last;
-  const query = useSnapshot(
+  const snapshot = useHistorySnapshot(
     ctx,
+    round && round < last ? 'contribution:' + round : undefined,
+  );
+  const query = useSnapshot(
+    snapshot,
     ['quota-contribution', input],
-    () => contributions(ctx, round!),
+    () => contributions(snapshot, round!),
     valid,
   );
   const data = query.data;

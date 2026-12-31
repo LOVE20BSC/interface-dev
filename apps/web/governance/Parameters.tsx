@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useBlockQuery, useHistorySnapshot } from '../useBlockQuery';
 import { useState, type ReactNode } from 'react';
 import { formatUnits, type Address } from 'viem';
 import { readChildren } from '../../../packages/chain/community';
@@ -15,7 +15,7 @@ import type { Row } from '../overview/read';
 import { NumberValue, PercentValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
-import { checkServiceTarget, commonAssets, scope, tokenInfo } from './read';
+import { checkServiceTarget, commonAssets, tokenInfo } from './read';
 
 function decoded(row: Row) {
   try {
@@ -29,9 +29,10 @@ export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
   const t = copy[ctx.lang];
   const p = decoded(row);
   const asset = p && 'minJoinAmount' in p ? p.joinTokenAddress : undefined;
-  const metadata = useQuery({
-    queryKey: [...scope(ctx), 'asset', asset],
-    queryFn: () => tokenInfo(ctx, asset!, false),
+  const snapshot = useHistorySnapshot(ctx, asset ? 'proposal-asset:' + asset : undefined);
+  const metadata = useBlockQuery(snapshot, {
+    queryKey: ['proposal-asset', asset],
+    queryFn: () => tokenInfo(snapshot, asset!, false),
     enabled: !!asset,
     staleTime: Infinity,
   });
@@ -143,13 +144,15 @@ export function useAsset(
   asset: string,
   kind: ActionType | 'other' | 'external',
 ) {
-  return useQuery({
-    queryKey: [...scope(ctx), 'newAsset', asset, kind],
+  const enabled = kind !== 'other' && kind !== 'external' && validAddress(asset);
+  const snapshot = useHistorySnapshot(ctx, enabled ? 'new-asset:' + kind + ':' + asset : undefined);
+  return useBlockQuery(snapshot, {
+    queryKey: ['newAsset', asset, kind],
     queryFn: async () => {
-      if (kind === 'service') await checkServiceTarget(ctx, asset as Address);
-      return tokenInfo(ctx, asset as Address, kind === 'lp');
+      if (kind === 'service') await checkServiceTarget(snapshot, asset as Address);
+      return tokenInfo(snapshot, asset as Address, kind === 'lp');
     },
-    enabled: kind !== 'other' && kind !== 'external' && validAddress(asset),
+    enabled,
     retry: false,
     staleTime: Infinity,
   });
@@ -164,9 +167,10 @@ interface AssetProps {
 function ServiceTarget({ ctx, value, select }: AssetProps) {
   const t = copy[ctx.lang];
   const [offset, setOffset] = useState(0n);
-  const children = useQuery({
-    queryKey: [...scope(ctx), 'children', String(offset)],
-    queryFn: () => readChildren(ctx.token, ctx.blockNumber, offset),
+  const snapshot = useHistorySnapshot(ctx, 'service-children');
+  const children = useBlockQuery(snapshot, {
+    queryKey: ['service-children', String(offset)],
+    queryFn: () => readChildren(snapshot.token, snapshot.blockNumber, offset),
     staleTime: Infinity,
   });
   const page = children.data;
@@ -215,9 +219,10 @@ function ServiceTarget({ ctx, value, select }: AssetProps) {
 
 function ParticipationAsset({ ctx, value, select, lp }: AssetProps & { lp: boolean }) {
   const t = copy[ctx.lang];
-  const query = useQuery({
-    queryKey: [...scope(ctx), 'commonAssets'],
-    queryFn: () => commonAssets(ctx),
+  const snapshot = useHistorySnapshot(ctx, 'common-assets');
+  const query = useBlockQuery(snapshot, {
+    queryKey: ['commonAssets'],
+    queryFn: () => commonAssets(snapshot),
     staleTime: Infinity,
   });
   const assets = query.data;

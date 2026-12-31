@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { isAddressEqual, maxUint256 } from 'viem';
@@ -9,13 +8,14 @@ import {
   type ActionConfig,
 } from '../../../packages/protocol/voteProposal';
 import { callbackData, shareOf, threshold } from '../../../packages/protocol/voting';
+import { useHistorySnapshot } from '../useBlockQuery';
 import { useSnapshot } from '../actions/shared';
 import type { Category, Row } from '../overview/read';
 import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { ActionFields, useAsset } from './Parameters';
-import { browse, pageSize, reader, readHistory, scope, type Filter } from './read';
+import { browse, pageSize, reader, readHistory, type Filter } from './read';
 import {
   Fact,
   ProposalRow,
@@ -446,29 +446,32 @@ export function Create({ ctx, data }: Context) {
 function HistoryRecord({ ctx, data, round }: Context & { round: bigint }) {
   const t = copy[ctx.lang];
   const current = round === data.round;
-  const query = useQuery({
-    queryKey: [...scope(ctx), 'my-history', String(round)],
-    queryFn: async () => {
-      const history = await readHistory(ctx, round);
-      const eligible = await Promise.all(
-        history.rows.map((row) =>
-          current
-            ? false
-            : reader(ctx)<boolean>('Mint', 'isProposalIdWithReward', [
-                ctx.token,
-                round,
-                row.head.id,
-              ]),
-        ),
-      );
-      return { ...history, eligible };
-    },
-    staleTime: Infinity,
+  const snapshot = useHistorySnapshot(ctx, round + 2n === ctx.phase ? 'votes:' + round : undefined);
+  const query = useSnapshot(snapshot, ['gov-history', round], async () => {
+    const history = await readHistory(snapshot, round);
+    const eligible = await Promise.all(
+      history.rows.map((row) =>
+        current
+          ? false
+          : reader(snapshot)<boolean>('Mint', 'isProposalIdWithReward', [
+              ctx.token,
+              round,
+              row.head.id,
+            ]),
+      ),
+    );
+    return {
+      ...history,
+      eligible,
+      dashboard: data,
+      blockNumber: snapshot.blockNumber,
+      blockHash: snapshot.blockHash,
+    };
   });
   const h = query.data;
   if (!h)
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
-  const normal = threshold(h.total, data.ratio);
+  const normal = threshold(h.total, h.dashboard.ratio);
   const options = new Set(h.rounds);
   const top = round + 12n < data.round ? round + 12n : data.round;
   for (let n = top; n > 0n && n > top - 48n; n--) options.add(n);
@@ -518,16 +521,16 @@ function HistoryRecord({ ctx, data, round }: Context & { round: bigint }) {
         {current && (
           <>
             <Fact label={t.limit}>
-              <NumberValue value={data.limit} lang={ctx.lang} />
+              <NumberValue value={h.dashboard.limit} lang={ctx.lang} />
             </Fact>
             <Fact label={t.available}>
-              <NumberValue value={data.available} lang={ctx.lang} />
+              <NumberValue value={h.dashboard.available} lang={ctx.lang} />
             </Fact>
-            {data.boost > h.boost && <p className="gov-dim">{t.increase}</p>}
+            {h.dashboard.boost > h.boost && <p className="gov-dim">{t.increase}</p>}
           </>
         )}
         <Fact label={current ? t.reference : t.actual} id="gov-history-line">
-          <NumberValue value={current ? data.reference : normal || 1n} lang={ctx.lang} />
+          <NumberValue value={current ? h.dashboard.reference : normal || 1n} lang={ctx.lang} />
         </Fact>
       </section>
       <h3>{t.records}</h3>
@@ -536,7 +539,7 @@ function HistoryRecord({ ctx, data, round }: Context & { round: bigint }) {
           {h.rows.map((row, i) => (
             <ProposalRow
               key={String(row.head.id)}
-              ctx={ctx}
+              ctx={current ? { ...ctx, blockNumber: h.blockNumber, blockHash: h.blockHash } : ctx}
               row={row}
               round={round}
               total={h.total}
@@ -565,11 +568,8 @@ function HistoryRecord({ ctx, data, round }: Context & { round: bigint }) {
   );
 }
 
-export function HistoryPage({ ctx, data }: Context) {
+export function HistoryPage({ ctx, data, round }: Context & { round: bigint }) {
   const t = copy[ctx.lang];
-  const value = ctx.params.get('round') ?? '';
-  const round =
-    /^[1-9]\d{0,77}$/.test(value) && BigInt(value) <= data.round ? BigInt(value) : data.round;
   return (
     <>
       <a href="#/governance">{t.back}</a>

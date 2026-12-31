@@ -1,4 +1,5 @@
-import { decodeFunctionData, formatEther, numberToHex } from 'viem';
+import { decodeFunctionData, formatEther, numberToHex, toFunctionSelector } from 'viem';
+import { endpoint } from './endpoint';
 import { test, expect } from './evidence';
 import { abi, account, rpc, token } from './launchFixture';
 import { expectedNumber } from './numbers';
@@ -258,7 +259,23 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       await expect(ui('row-1')).toContainText('Testdev-verifier #6 · 40 票');
       const previous = await read('Vote', 'totalVoteAmount', token, round - 1n);
       await checkAmount('history-line', (previous * ratio + unit - 1n) / unit);
+      const selector = toFunctionSelector(
+        'votedRoundsByMemberId(address,uint256,uint256,uint256,bool)',
+      ).slice(2);
+      let historyReads = 0;
+      page.on('request', (request) => {
+        if (request.url() === endpoint.href && request.postData()?.includes(selector))
+          historyReads++;
+      });
+      const remaining = page.getByTestId('overview-remaining');
+      const before = Number((await remaining.innerText()).replaceAll(',', ''));
+      await rpc('anvil_mine', '0x1');
+      await expect(remaining).toHaveText(String(before - 1));
+      await rpc('anvil_mine', '0x1');
+      await expect(remaining).toHaveText(String(before - 2));
+      expect(historyReads).toBe(0);
       await ui('history-round').selectOption('1');
+      await expect.poll(() => historyReads).toBeGreaterThan(0);
       expect(await read('Vote', 'totalVoteAmount', token, 1n)).toBe(0n);
       await checkAmount('history-line', 1n);
       await expect(page.getByText('票权上限')).toHaveCount(0);

@@ -1,3 +1,4 @@
+import { useHistorySnapshot } from '../useBlockQuery';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import { isAddressEqual } from 'viem';
@@ -92,7 +93,12 @@ function Detail({ ctx, data, view }: { view: View } & Context) {
   );
 }
 
-function Page(ctx: FeatureProps) {
+function Page(live: FeatureProps) {
+  // The history header only needs a dashboard snapshot on entry.
+  const ctx = useHistorySnapshot(
+    live,
+    live.params.get('view') === 'history' ? live.params.toString() : undefined,
+  );
   const t = copy[ctx.lang];
   const selected = ctx.params.get('view');
   const view = views.find((value) => value === selected);
@@ -117,7 +123,12 @@ function Page(ctx: FeatureProps) {
   return (
     <div className="stake-page">
       {view ? (
-        <Detail key={ctx.params.toString()} ctx={snapshot} data={data} view={view} />
+        <Detail
+          key={ctx.params.toString()}
+          ctx={view === 'history' ? live : snapshot}
+          data={data}
+          view={view}
+        />
       ) : (
         <>
           <div className="lang-switch">

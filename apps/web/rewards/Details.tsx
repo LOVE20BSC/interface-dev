@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { governanceReward, lpReward, share } from '../../../packages/protocol/reward';
@@ -93,34 +94,37 @@ async function govDetails(ctx: FeatureProps, round: bigint) {
 function Governance({ ctx, row }: { ctx: FeatureProps; row: GovEntry }) {
   const t = rewardsCopy[ctx.lang];
   const { round, currency } = row;
+  // The ended round's vote and boost inputs are independent of settlement.
+  const scope = [ctx.client.uid, ctx.token, ctx.memberId, round, row.vote, row.boost].join(':');
+  const query = useQuery({
+    queryKey: ['governance-reward-details', scope, ctx.addresses, ctx.rewind],
+    queryFn: () => govDetails(ctx, round),
+    staleTime: Infinity,
+  });
+  if (!query.data)
+    return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
+  const { pool, votes, total, boost, totalBoost, computed } = query.data;
   return (
-    <Fetch ctx={ctx} keys={['gov', round]} read={() => govDetails(ctx, round)}>
-      {({ pool, votes, total, boost, totalBoost, computed }) => (
-        <>
-          <Line label={t.govPool}>{money(pool, currency)}</Line>
-          <Line label={t.vote}>{money(row.vote, currency)}</Line>
-          <p>
-            {decimal(computed.votePool, currency.decimals)} × {decimal(votes, 18)} ÷{' '}
-            {decimal(total, 18)} = {money(computed.vote, currency)}
-          </p>
-          <Line label={t.boost}>{money(row.boost, currency)}</Line>
-          <p>{totalBoost ? t.boostHint : t.noBoost}</p>
-          {!!totalBoost && (
-            <p>
-              {decimal(computed.boostPool, currency.decimals)} × {decimal(boost, 18)} ÷{' '}
-              {decimal(totalBoost, 18)} = {money(computed.boost, currency)}
-            </p>
-          )}
-          <Matched
-            lang={ctx.lang}
-            ok={computed.vote === row.vote && computed.boost === row.boost}
-          />
-          <a className="link" href={'#/governance?view=mine&round=' + round}>
-            {t.check}
-          </a>
-        </>
+    <>
+      <Line label={t.govPool}>{money(pool, currency)}</Line>
+      <Line label={t.vote}>{money(row.vote, currency)}</Line>
+      <p>
+        {decimal(computed.votePool, currency.decimals)} × {decimal(votes, 18)} ÷{' '}
+        {decimal(total, 18)} = {money(computed.vote, currency)}
+      </p>
+      <Line label={t.boost}>{money(row.boost, currency)}</Line>
+      <p>{totalBoost ? t.boostHint : t.noBoost}</p>
+      {!!totalBoost && (
+        <p>
+          {decimal(computed.boostPool, currency.decimals)} × {decimal(boost, 18)} ÷{' '}
+          {decimal(totalBoost, 18)} = {money(computed.boost, currency)}
+        </p>
       )}
-    </Fetch>
+      <Matched lang={ctx.lang} ok={computed.vote === row.vote && computed.boost === row.boost} />
+      <a className="link" href={'#/governance?view=mine&round=' + round}>
+        {t.check}
+      </a>
+    </>
   );
 }
 async function groupDetails(ctx: FeatureProps, id: bigint, round: bigint) {

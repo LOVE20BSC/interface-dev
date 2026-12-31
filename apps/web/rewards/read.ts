@@ -274,6 +274,12 @@ async function services(ctx: Snapshot, round: bigint, currency: Currency): Promi
   return entries.filter((row) => row.status !== 0);
 }
 
+export async function rewardSnapshot(ctx: FeatureProps) {
+  const { blockNumber, hash: blockHash, phase } = await ctx.latestClock();
+  if (phase !== ctx.phase) throw Error('changed');
+  return { ...ctx, blockNumber, blockHash };
+}
+
 export function roundQuery(ctx: FeatureProps, kind: Kind, round: bigint) {
   // Executor settlements are shared by every NFT in this wallet.
   const identity = kind === 'other' ? ctx.account : String(ctx.memberId);

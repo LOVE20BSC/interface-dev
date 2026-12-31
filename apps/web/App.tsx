@@ -140,11 +140,23 @@ export default function App() {
   const clockRead = useQuery({
     queryKey: clockKey,
     enabled: !!network.data && !network.isError,
-    queryFn: () => readClock(query.getQueryData<Clock>(clockKey)),
+    queryFn: async () => {
+      const previous = query.getQueryData<Clock & { rewind?: string }>(clockKey);
+      const next = await readClock(previous);
+      if (previous && next.hash !== previous.hash && next.blockNumber <= previous.blockNumber) {
+        return { ...next, rewind: next.hash };
+      }
+      return { ...next, rewind: previous?.rewind };
+    },
     refetchInterval: 2500,
     staleTime: 1600,
   });
   const clock = clockRead.data;
+  async function latestClock() {
+    const { data } = await clockRead.refetch({ cancelRefetch: false, throwOnError: true });
+    if (!data) throw Error('missing clock');
+    return data;
+  }
   const connected = clock && !clockRead.isError && !network.isError;
   const communityKey = ['community', addresses.Launch, token];
   const activeCommunity = useQuery({
@@ -241,7 +253,11 @@ export default function App() {
   }, [community, hash, activeCommunity.isError]);
   useEffect(() => {
     const navigate = (event: HashChangeEvent) => {
-      previous.current = new URL(event.oldURL).hash;
+      const oldHash = new URL(event.oldURL).hash;
+      // Round changes and the direct-link fallback replace the current entry.
+      if (!oldHash.startsWith('#/rewards?') || !location.hash.startsWith('#/rewards?')) {
+        previous.current = oldHash;
+      }
       const fromInvite = actionCommunity(location.hash);
       if (fromInvite) {
         selectedToken.current = fromInvite;
@@ -281,9 +297,15 @@ export default function App() {
   async function refresh() {
     await clockRead.refetch({ throwOnError: true });
     await Promise.all(
-      ['partner', 'shares', 'balances', 'overview', 'receipt'].map((key) =>
-        query.invalidateQueries({ queryKey: [key] }),
-      ),
+      [
+        'partner',
+        'shares',
+        'balances',
+        'overview',
+        'receipt',
+        'reward-summary',
+        'history-block',
+      ].map((key) => query.invalidateQueries({ queryKey: [key] })),
     );
   }
   const params = new URLSearchParams(hash.split('?')[1]);
@@ -296,6 +318,8 @@ export default function App() {
           memberId: identity?.id ?? 0n,
           blockNumber: clock.blockNumber,
           blockHash: clock.hash,
+          rewind: clock.rewind,
+          latestClock,
           remaining: clock.remaining,
           phase: clock.phase,
           secondsPerBlock: clock.secondsPerBlock,
@@ -471,7 +495,11 @@ export default function App() {
               if (previous.current !== null) history.back();
               else if (page === 'governance' && params.get('view') === 'endorse')
                 location.hash = params.has('id') ? '/governance?view=endorse' : '/governance';
-              else if (
+              else if (page === 'rewards' && params.has('type')) {
+                history.replaceState(history.state, '', '#/rewards');
+                setHash(location.hash);
+                window.scrollTo(0, 0);
+              } else if (
                 page === 'governance' &&
                 (params.has('register') || params.get('view') === 'vote')
               )

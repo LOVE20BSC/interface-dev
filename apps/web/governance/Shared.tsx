@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useSnapshot } from '../actions/shared';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { Hex } from 'viem';
@@ -9,7 +9,7 @@ import { readElection, type Row } from '../overview/read';
 import { NumberValue, PercentValue, VoteValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
-import { scope, type Dashboard } from './read';
+import type { Dashboard } from './read';
 import { confirmLogs, request, revertReason, type Operation } from './transactions';
 import { Parameters } from './Parameters';
 
@@ -101,15 +101,14 @@ export function useTransaction(ctx: FeatureProps) {
 
 export function Election({ ctx, row, round }: { ctx: FeatureProps; row: Row; round: bigint }) {
   const t = copy[ctx.lang];
-  const query = useQuery({
-    queryKey: [...scope(ctx), 'election', String(row.head.id), String(round)],
-    queryFn: () => readElection(ctx, row, round),
-    staleTime: Infinity,
-  });
+  const query = useSnapshot(ctx, ['gov-election', row.head.id, round], async () => ({
+    ...(await readElection(ctx, row, round)),
+    myVotes: row.myVotes ?? 0n,
+  }));
   if (!query.data)
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
   const { id, name, votes: amount, status, choices } = query.data;
-  const unassigned = (row.myVotes ?? 0n) - choices.reduce((n, c) => n + c.votes, 0n);
+  const unassigned = query.data.myVotes - choices.reduce((n, c) => n + c.votes, 0n);
   return (
     <div className="ov-facts">
       <Fact label={t.verifier}>{t.election[status]}</Fact>
@@ -121,7 +120,7 @@ export function Election({ ctx, row, round }: { ctx: FeatureProps; row: Row; rou
           </small>
         </Fact>
       )}
-      {!!row.myVotes && (
+      {!!query.data.myVotes && (
         <Fact label={t.choice}>
           {choices.map((c) => (
             <span className="ov-choice" key={String(c.id)}>

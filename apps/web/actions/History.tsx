@@ -1,3 +1,4 @@
+import { useHistorySnapshot } from '../useBlockQuery';
 import { useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatUnits, type Hex } from 'viem';
@@ -739,6 +740,13 @@ export default function History({
   const requested = positiveId(ctx.params.get('round'));
   const [input, setInput] = useState(String(requested ?? data.round));
   const round = positiveId(input);
+  // Group and service scores can still change during the verification round.
+  const verifying = data.row.kind === 'group' || data.row.kind === 'service' || action?.sharedJoin;
+  const lastClosed = ctx.phase - (verifying ? 3n : 2n);
+  const snapshot = useHistorySnapshot(
+    ctx,
+    round && round <= lastClosed ? 'action:' + data.row.head.id + ':' + round : undefined,
+  );
   const step = (delta: bigint) => setInput(String((round ?? data.round) + delta));
   return (
     <section className="card act-stack" data-testid="action-history">
@@ -774,7 +782,7 @@ export default function History({
       ) : round < data.created ? (
         <small>{t.untitled}</small>
       ) : (
-        <RecordView key={String(round)} ctx={ctx} data={data} action={action} round={round} />
+        <RecordView key={String(round)} ctx={snapshot} data={data} action={action} round={round} />
       )}
     </section>
   );

@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useBlockQuery } from '../useBlockQuery';
 import { parseAmount, positiveId } from '../../../packages/protocol/action';
 import { compactNumber } from '../../../packages/protocol/numbers';
 import { shareOf } from '../../../packages/protocol/voting';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
-import { boostFactors, scope } from './read';
+import { boostFactors } from './read';
 import { Confirm, Fact, Pair, Period, fmt, stakeNumbers, type FormProps } from './Shared';
 
 function Boost({ ctx, data, member, action }: FormProps) {
   const [amount, setAmount] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const factors = useQuery({
-    queryKey: [...scope(ctx), 'factors'],
+  const factors = useBlockQuery(ctx, {
+    queryKey: ['stake-factors', String(ctx.phase)],
     queryFn: () => boostFactors(ctx),
     enabled: expanded,
   });

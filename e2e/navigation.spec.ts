@@ -10,6 +10,7 @@ import {
   toFunctionSelector,
 } from 'viem';
 import { partnerPayout, events } from './chain';
+import { rpc } from './launchFixture';
 import { endpoint } from './endpoint';
 import { expectedNumber } from './numbers';
 
@@ -31,18 +32,6 @@ test('新区块刷新时保留铸造表单焦点和报价', async ({ page }) => 
     args: [name],
     blockNumber: head,
   });
-  // Replay consecutive blocks without mining on the test chain.
-  let height = head - 1n;
-  await page.route(endpoint.href, async (route) => {
-    const request = route.request();
-    if (request.method() !== 'POST') return route.continue();
-    const body = request.postDataJSON();
-    for (const call of [body].flat()) {
-      if (call.method === 'eth_getBlockByNumber' && call.params[0] === 'latest')
-        call.params[0] = toHex(height);
-    }
-    await route.continue({ postData: JSON.stringify(body) });
-  });
   await page.goto('/#/nft?view=mint');
   const input = page.getByTestId('nft-name');
   const price = page.getByTestId('nft-cost');
@@ -50,23 +39,31 @@ test('新区块刷新时保留铸造表单焦点和报价', async ({ page }) => 
   await expect(price).toContainText('TestLOVE20');
   const original = await price.elementHandle();
   const selector = toFunctionSelector('calculateMintCost(string)').slice(2);
-  height = head;
-  await page.waitForResponse((response) => {
-    const request = response.request();
-    return (
-      request.url() === endpoint.href &&
-      request.method() === 'POST' &&
-      [request.postDataJSON()]
-        .flat()
-        .some(
-          ({ method, params }) =>
-            method === 'eth_call' && params[1] === toHex(head) && params[0].data.includes(selector),
-        )
-    );
-  });
-  await expect(input).toBeFocused();
-  expect(await original.evaluate((node) => node.isConnected)).toBe(true);
-  await expect(price).toHaveText(expectedNumber(cost) + ' TestLOVE20');
+  const snapshot = await rpc<string>('evm_snapshot');
+  try {
+    const refreshed = page.waitForResponse((response) => {
+      const request = response.request();
+      return (
+        request.url() === endpoint.href &&
+        request.method() === 'POST' &&
+        [request.postDataJSON()]
+          .flat()
+          .some(
+            ({ method, params }) =>
+              method === 'eth_call' &&
+              params[1] === toHex(head + 1n) &&
+              params[0].data.includes(selector),
+          )
+      );
+    });
+    await rpc('anvil_mine', '0x1');
+    await refreshed;
+    await expect(input).toBeFocused();
+    expect(await original.evaluate((node) => node.isConnected)).toBe(true);
+    await expect(price).toHaveText(expectedNumber(cost) + ' TestLOVE20');
+  } finally {
+    expect(await rpc('evm_revert', snapshot)).toBe(true);
+  }
 });
 
 test('恢复旧标签时检查版本，保留输入和原始链接，手动重试后可切到新发布', async ({ page }) => {
@@ -258,12 +255,13 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   await control('nav-governance').click();
   const vote = proposal('社群内容共创');
   await expect(vote).toContainText('我投出的票 40');
-  await vote.getByRole('button', { name: /社群内容共创/ }).click();
+  await vote.getByRole('link', { name: /社群内容共创/ }).click();
   await expect(vote.locator('.ov-info').filter({ hasText: '我支持的验证者' })).toContainText(
     'Testdev-verifier #6 · 40 票',
   );
   await checkWidth();
 
+  await page.goBack();
   await select('verifier', 6);
   await expect(vote).toContainText('尚未投票');
   await select('owner', 1);

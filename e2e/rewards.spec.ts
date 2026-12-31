@@ -11,6 +11,7 @@ import {
   getAddress,
   http,
   parseEventLogs,
+  toFunctionSelector,
   toHex,
   zeroAddress,
   type Abi,
@@ -238,6 +239,42 @@ test('治理 · 当轮、切换历史轮、投票与加速池、回执与重复�
     await expect(ui('next')).toBeDisabled();
     await ui('previous').click();
     await expect(ui('round')).toHaveText('第 10 轮');
+    await ui('details-0').click();
+    await expect(ui('match')).toContainText('复算与合约一致');
+    const status = toFunctionSelector('govRewardByMemberId(address,uint256,uint256)').slice(2);
+    const poolRead = toFunctionSelector('govReward(address,uint256)').slice(2);
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      if (request.url() !== endpoint.href || request.method() !== 'POST') return;
+      for (const call of [request.postDataJSON()].flat()) {
+        if (call.method === 'eth_call') reads.push(call.params[0].data);
+      }
+    });
+    await rpc('anvil_mine', '0x1');
+    // Wait for two clock polls so the first new block has reached the UI.
+    for (let i = 0; i < 2; i++) {
+      await page.waitForResponse((response) => {
+        const request = response.request();
+        return (
+          request.url() === endpoint.href &&
+          request.method() === 'POST' &&
+          [request.postDataJSON()]
+            .flat()
+            .some((call) => call.method === 'eth_getBlockByNumber' && call.params[0] === 'latest')
+        );
+      });
+    }
+    expect(reads.some((data) => data.includes(status) || data.includes(poolRead))).toBe(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => reads.some((data) => data.includes(status))).toBe(true);
+    expect(reads.some((data) => data.includes(poolRead))).toBe(false);
+    await expect(ui('match')).toBeVisible();
+    await ui('previous').click();
+    await expect(ui('round')).toHaveText('第 9 轮');
+    const back = page.getByRole('button', { name: '返回', exact: true });
+    await back.click();
+    await expect(ui('type-gov')).toBeVisible();
+    await ui('type-gov').click();
     await ui('round').click();
     await ui('round-input').fill('12');
     await expect(page.getByRole('alert')).toContainText('1 至 11');
@@ -264,6 +301,12 @@ test('治理 · 当轮、切换历史轮、投票与加速池、回执与重复�
     ]);
     await expect(ui('settled')).toContainText(brief(voteReward + boostReward));
     await expect(ui('round')).toHaveText('第 9 轮');
+    await page.reload();
+    await expect(ui('round')).toHaveText('第 9 轮');
+    await back.click();
+    await expect(ui('type-gov')).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL(/#\/mine$/);
     await rejected(
       account,
       'Mint',

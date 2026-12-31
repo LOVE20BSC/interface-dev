@@ -18,7 +18,7 @@ import { compactNumber } from '../../../packages/protocol/numbers';
 import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { rewardsCopy } from './copy';
-import { roundQuery, type Reward } from './read';
+import { rewardSnapshot, roundQuery, type Reward } from './read';
 import './rewards.css';
 
 const Round = lazy(() => import('./Round'));
@@ -46,19 +46,16 @@ function useLatest(ctx: FeatureProps) {
     (kind) => latestRound(ctx.phase, kind) > 0n && (kind === 'other' || !!ctx.memberId),
   );
   return useQuery<Latest>({
-    queryKey: ['rewards', scope, String(ctx.blockNumber), ctx.blockHash, ctx.addresses],
+    queryKey: ['reward-summary', scope, ctx.addresses, ctx.rewind],
     enabled: !!ctx.account,
-    staleTime: Infinity,
-    placeholderData: (previous, query) =>
-      query?.queryKey[1] === scope && BigInt(String(query.queryKey[2])) < ctx.blockNumber
-        ? previous
-        : undefined,
+    staleTime: 0,
     async queryFn() {
+      const snapshot = await rewardSnapshot(ctx);
       return Promise.all(
         active.map(async (kind) => {
           const round = latestRound(ctx.phase, kind);
           try {
-            const rows = await client.fetchQuery(roundQuery(ctx, kind, round));
+            const rows = await client.fetchQuery(roundQuery(snapshot, kind, round));
             return {
               kind,
               round,
@@ -92,7 +89,7 @@ export function RewardTasks(ctx: FeatureProps) {
   const t = rewardsCopy[lang];
   const query = useLatest(ctx);
   if (!ctx.account) return null;
-  if (!query.data)
+  if (!query.data || query.isError)
     return <Load lang={lang} retry={query.isError ? () => void query.refetch() : undefined} />;
   const failed = query.data.some((row) => !row.rows);
   const rows = query.data.flatMap((entry) => entry.rows ?? []);
@@ -196,7 +193,7 @@ function Types({ rows, lang, available }: { rows: Latest; lang: Lang; available:
 function TypeList(ctx: FeatureProps) {
   const query = useLatest(ctx);
   const t = rewardsCopy[ctx.lang];
-  if (!query.data)
+  if (!query.data || query.isError)
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
   if (!query.data.length) return <p className="notice">{t.notStarted}</p>;
   const failed = query.data.filter((row) => !row.rows);
@@ -230,15 +227,7 @@ export default function Rewards(ctx: FeatureProps) {
     );
   if (!kind) return <TypeList {...ctx} />;
   const max = latestRound(ctx.phase, kind);
-  if (!max)
-    return (
-      <div className="rw-stack">
-        <a className="link" href="#/rewards">
-          {t.all}
-        </a>
-        <p className="notice">{t.notStarted}</p>
-      </div>
-    );
+  if (!max) return <p className="notice">{t.notStarted}</p>;
   const requested = positiveId(ctx.params.get('round'));
   const round = requested && requested <= max ? requested : max;
   return (

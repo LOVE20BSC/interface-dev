@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useBlockQuery } from '../useBlockQuery';
 import { parseAmount, positiveId } from '../../../packages/protocol/action';
 import { minimumShares, optionalAmount } from '../../../packages/protocol/stake';
 import type { Lang } from '../copy';
 import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
-import { quote, scope, type Deposit, type Route } from './read';
+import { quote, type Deposit, type Route } from './read';
 import { Confirm, Fact, Pair, Period, fmt, stakeNumbers, type FormProps } from './Shared';
 import { Slippage } from './Slippage';
 
@@ -67,8 +67,15 @@ function Preview({
 }: FormProps & { deposit: Deposit; bps: bigint }) {
   const t = copy[ctx.lang];
   const { amount, parentAmount, period, route } = deposit;
-  const query = useQuery({
-    queryKey: [...scope(ctx), 'quote', route, String(amount), String(parentAmount), String(period)],
+  const query = useBlockQuery(ctx, {
+    queryKey: [
+      'stake-quote',
+      String(ctx.phase),
+      route,
+      String(amount),
+      String(parentAmount),
+      String(period),
+    ],
     queryFn: () => quote(ctx, data, deposit),
     staleTime: Infinity,
     gcTime: 15000,

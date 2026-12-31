@@ -1,3 +1,4 @@
+import { useHistorySnapshot } from '../useBlockQuery';
 import { useState } from 'react';
 import { isAddressEqual, zeroAddress, type Address } from 'viem';
 import { positiveId, type Position } from '../../../packages/protocol/action';
@@ -138,7 +139,7 @@ function StakePage(props: StakePageProps) {
 }
 
 function StakeDisclosure({
-  ctx,
+  ctx: live,
   id,
   defaultGroup,
 }: {
@@ -146,10 +147,14 @@ function StakeDisclosure({
   id: bigint;
   defaultGroup?: bigint;
 }) {
-  const t = copy[ctx.lang];
-  const [input, setInput] = useState(String(ctx.phase));
+  const t = copy[live.lang];
+  const [input, setInput] = useState(String(live.phase));
   const [chosen, setChosen] = useState<Member>();
   const phase = positiveId(input);
+  const ctx = useHistorySnapshot(
+    live,
+    phase && phase < live.phase ? 'stake:' + id + ':' + phase : undefined,
+  );
   const valid = !!phase && phase <= ctx.phase;
   const query = useSnapshot(
     ctx,

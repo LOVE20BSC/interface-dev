@@ -433,15 +433,11 @@ export default function PartnerPage(props: PartnerProps) {
   // invalidate the entire group tree. A refresh obtains a new snapshot.
   const query = useQuery({
     queryKey: [...scope(props), 'round', String(requested)],
-    queryFn: async ({ signal, client, queryKey }) => {
-      const cached = client.getQueryData<RoundData>(queryKey);
-      const blockNumber = cached
-        ? await props.client.getBlockNumber({ cacheTime: 0 })
-        : props.blockNumber;
+    queryFn: async ({ signal }) => {
+      const blockNumber = await props.client.getBlockNumber({ cacheTime: 0 });
       return readRound({ ...props, blockNumber }, requested, signal);
     },
-    staleTime: 20_000,
-    refetchOnWindowFocus: false,
+    staleTime: 0,
   });
   const { data } = query;
   const refresh = () => void query.refetch();
