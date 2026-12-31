@@ -47,9 +47,13 @@ test('轮次切换后推举原提案、创建即推举、保留零票项与唯�
     await page.getByRole('textbox', { name: '提案编号' }).fill('#1');
     await page.getByRole('button', { name: '查找' }).click();
     await ui('row-1')
-      .getByRole('button', { name: /社群内容共创/ })
+      .getByRole('link', { name: /社群内容共创/ })
       .click();
-    await expect(ui('row-1')).toContainText('撰写和校对社群指南');
+    await expect(page).toHaveURL(/#\/governance[?]view=endorse&id=1$/);
+    await expect(ui('row-1').locator('[data-testid="gov-submit-1"], .ov-prose')).toHaveText([
+      '推举 #1',
+      /撰写和校对社群指南/,
+    ]);
     expect(await read('Submit', 'proposalIdBySubmitterId', ...key, 5n)).toBe(0n);
     await ui('submit-1').click();
     await expect(ui('success')).toContainText('已推举提案 #1');
@@ -64,6 +68,7 @@ test('轮次切换后推举原提案、创建即推举、保留零票项与唯�
     expect(
       await rejected('Vote', 'vote', [token, 5n, [1n], [unit], [], old], 'RoundNotCurrent'),
     ).toEqual([old, round]);
+    await page.getByRole('link', { name: '推举提案', exact: true }).click();
     await select(page, 'owner');
     await ui('create').click();
     const title = '公开社区周报';

@@ -16,7 +16,18 @@ import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { ActionFields, useAsset } from './Parameters';
 import { browse, pageSize, reader, readHistory, scope, type Filter } from './read';
-import { Fact, ProposalRow, SubmissionRule, useTransaction, type Context } from './Shared';
+import {
+  Fact,
+  ProposalRow,
+  SingleProposal,
+  SubmissionRule,
+  useTransaction,
+  type Context,
+} from './Shared';
+
+function validProposalId(value: string) {
+  return /^[1-9][0-9]{0,77}$/.test(value) && BigInt(value) <= maxUint256;
+}
 
 export function Endorse({ ctx, data }: Context) {
   const t = copy[ctx.lang];
@@ -24,17 +35,24 @@ export function Endorse({ ctx, data }: Context) {
     ctx.params.get('filter') === 'authored' ? 'authored' : 'waiting',
   );
   const [search, setSearch] = useState('');
-  const [id, setId] = useState<bigint>();
+  const focus = ctx.params.get('id');
+  const [id, setId] = useState<bigint | undefined>(() =>
+    focus && validProposalId(focus) ? BigInt(focus) : undefined,
+  );
   const [offset, setOffset] = useState(0n);
   const [invalid, setInvalid] = useState(false);
-  const [callbacks, setCallbacks] = useState<Record<string, string>>({});
+  const [submitData, setSubmitData] = useState('0x');
   const tx = useTransaction(ctx);
-  const query = useSnapshot(ctx, ['gov-browse', filter, String(id), offset], async () => ({
-    ...(await browse(ctx, data, filter, offset, id)),
-    blockNumber: ctx.blockNumber,
-    blockHash: ctx.blockHash,
-    totalVotes: data.totalVotes,
-  }));
+  const query = useSnapshot(
+    ctx,
+    ['gov-browse', filter, String(id), offset],
+    async () => ({
+      ...(await browse(ctx, data, filter, offset, id)),
+      blockNumber: ctx.blockNumber,
+      blockHash: ctx.blockHash,
+    }),
+    focus === null || !!id,
+  );
   const result = query.data;
   function reset(next: Filter) {
     setFilter(next);
@@ -46,14 +64,13 @@ export function Endorse({ ctx, data }: Context) {
   function controls(row: Row) {
     const key = String(row.head.id);
     const callback = row.kind === 'other' && row.body.executorMode === 1;
-    const bytes = callbackData(callback ? callbacks[key] : undefined);
+    const bytes = callbackData(callback ? submitData : undefined);
     if (row.submitter)
       return (
         <a className="gov-outline" href={'#/governance?view=vote&id=' + key}>
           {t.submitted} · {t.vote}
         </a>
       );
-    if (!ctx.memberId) return <button onClick={ctx.pick}>{t.choose}</button>;
     return (
       <>
         {callback && (
@@ -64,8 +81,8 @@ export function Endorse({ ctx, data }: Context) {
               <input
                 data-testid={'gov-submit-data-' + key}
                 spellCheck={false}
-                value={callbacks[key] ?? '0x'}
-                onChange={(e) => setCallbacks({ ...callbacks, [key]: e.target.value })}
+                value={submitData}
+                onChange={(e) => setSubmitData(e.target.value)}
               />
             </label>
           </details>
@@ -88,6 +105,42 @@ export function Endorse({ ctx, data }: Context) {
       </>
     );
   }
+  if (focus !== null) {
+    const row = result?.rows[0];
+    return (
+      <>
+        <a href="#/governance?view=endorse">{t.endorse}</a>
+        {tx.status}
+        {!id ? (
+          <p role="alert">{t.invalidId}</p>
+        ) : !result ? (
+          <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />
+        ) : !row ? (
+          <p className="ov-notice">{t.noneFound}</p>
+        ) : (
+          <>
+            {!row.submitter && <SubmissionRule ctx={ctx} data={data} />}
+            <section className="ov-category">
+              <h3>
+                {t.kind[row.kind]} <span>#{focus}</span>
+              </h3>
+              <div className="ov-list">
+                <SingleProposal
+                  ctx={{ ...ctx, blockNumber: result.blockNumber, blockHash: result.blockHash }}
+                  data={data}
+                  row={row}
+                >
+                  {(!!ctx.memberId || !!row.submitter) && (
+                    <div className="gov-entry">{controls(row)}</div>
+                  )}
+                </SingleProposal>
+              </div>
+            </section>
+          </>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <div className="gov-line">
@@ -98,7 +151,6 @@ export function Endorse({ ctx, data }: Context) {
         </a>
       </div>
       <SubmissionRule ctx={ctx} data={data} />
-      {tx.status}
       <div className="gov-switch">
         {(['waiting', 'submitted', 'authored'] as const).map((key) => {
           const tab = key === 'submitted' ? 'endorsed' : key;
@@ -114,7 +166,7 @@ export function Endorse({ ctx, data }: Context) {
         onSubmit={(e) => {
           e.preventDefault();
           const value = search.trim().replace(/^#/, '');
-          const valid = /^[1-9][0-9]{0,77}$/.test(value) && BigInt(value) <= maxUint256;
+          const valid = validProposalId(value);
           setInvalid(!valid);
           setId(valid ? BigInt(value) : undefined);
           setOffset(0n);
@@ -154,10 +206,10 @@ export function Endorse({ ctx, data }: Context) {
                 row={row}
                 round={data.round}
                 showKind
-                total={result.totalVotes}
-              >
-                {controls(row)}
-              </ProposalRow>
+                href={
+                  '#/governance?view=' + (row.submitter ? 'vote' : 'endorse') + '&id=' + row.head.id
+                }
+              />
             ))}
           </div>
           {!id && filter !== 'endorsed' && result.count > pageSize && (

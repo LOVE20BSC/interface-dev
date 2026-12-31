@@ -164,6 +164,74 @@ export function Execution({ ctx, row }: { ctx: FeatureProps; row: Row }) {
   );
 }
 
+export function Reference({ ctx, data }: Context) {
+  const t = copy[ctx.lang];
+  return (
+    <Fact label={t.reference} id="gov-reference">
+      <VoteValue value={data.reference} lang={ctx.lang} /> ·{' '}
+      <PercentValue ratio={data.ratio} lang={ctx.lang} />
+    </Fact>
+  );
+}
+
+export function SingleProposal({
+  ctx,
+  data,
+  row,
+  children,
+}: Context & { row: Row; children: ReactNode }) {
+  const t = copy[ctx.lang];
+  return (
+    <article className="gov-single" data-testid={'gov-row-' + row.head.id}>
+      <h3>{row.body.title}</h3>
+      {children}
+      <section className="gov-content">
+        <h3>{t.details}</h3>
+        <p className="ov-prose">{row.body.details || t.noDetails}</p>
+        {row.kind === 'other' && row.body.executorMode === 1 && (
+          <p className="gov-dim">{t.unadapted}</p>
+        )}
+        {!!row.submitter && (
+          <div className="ov-facts">
+            <h3>{t.voteStats}</h3>
+            <Fact label={t.share}>
+              <VoteValue value={row.votes} lang={ctx.lang} />
+              {data.totalVotes !== undefined && ' · ' + shareOf(row.votes, data.totalVotes)}
+            </Fact>
+            {row.myVotes !== undefined && (
+              <Fact label={t.myVotes}>
+                {' '}
+                <NumberValue value={row.myVotes} lang={ctx.lang} />
+              </Fact>
+            )}
+            <Reference ctx={ctx} data={data} />
+          </div>
+        )}
+        {row.kind === 'group' && (
+          <section className="gov-election-summary">
+            <h3>{t.electionSection}</h3>
+            <Election ctx={ctx} row={row} round={data.round} />
+          </section>
+        )}
+        <details>
+          <summary>
+            {t.proposalSource}
+            <ChevronRight size={16} />
+          </summary>
+          <ProposalSource ctx={ctx} row={row} />
+        </details>
+        <details>
+          <summary>
+            {t.execution}
+            <ChevronRight size={16} />
+          </summary>
+          <Execution ctx={ctx} row={row} />
+        </details>
+      </section>
+    </article>
+  );
+}
+
 export function ProposalRow({
   ctx,
   row,

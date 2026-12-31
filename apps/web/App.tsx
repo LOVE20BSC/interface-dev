@@ -469,6 +469,8 @@ export default function App() {
             className="icon-button back"
             onClick={() => {
               if (previous.current !== null) history.back();
+              else if (page === 'governance' && params.get('view') === 'endorse')
+                location.hash = params.has('id') ? '/governance?view=endorse' : '/governance';
               else if (
                 page === 'governance' &&
                 (params.has('register') || params.get('view') === 'vote')
