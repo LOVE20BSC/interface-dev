@@ -49,6 +49,7 @@ const navigation = {
   mine: House,
 };
 const features = {
+  create: FilePlus2,
   assets: Wallet,
   transfer: Send,
   approval: ShieldCheck,
@@ -72,12 +73,6 @@ const features = {
 };
 const shortcuts = {
   nominate: { icon: Hand, route: 'governance?view=endorse', zh: '推举提案', en: 'Nominate' },
-  create: {
-    icon: FilePlus2,
-    route: 'governance?view=create',
-    zh: '创建提案',
-    en: 'Create proposal',
-  },
   ballots: { icon: ClipboardList, route: 'governance?view=mine', zh: '我的治理', en: 'My votes' },
 };
 export type Destination = keyof typeof navigation | keyof typeof features;
@@ -145,6 +140,11 @@ function storedApps(key: string, testing: boolean, fallback: AppId[] = []): AppI
 }
 export function currentPage(testing: boolean): Destination {
   const raw = location.hash.slice(2).split('?')[0];
+  if (
+    raw === 'governance' &&
+    new URLSearchParams(location.hash.split('?')[1]).get('view') === 'create'
+  )
+    return 'create';
   if (raw === 'phase' && !testing) return 'apps';
   if (Object.hasOwn(navigation, raw) || Object.hasOwn(features, raw)) return raw as Destination;
   return 'mine';

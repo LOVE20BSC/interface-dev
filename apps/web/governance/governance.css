@@ -364,17 +364,142 @@
   padding: 0 14px;
   min-height: 44px;
 }
-.gov-form > label,
-.gov-form > div {
-  margin-bottom: 10px;
+.gov:has(.gov-eligibility, .gov-review) .ov-round {
+  margin-bottom: 4px;
 }
-.gov-label {
+.gov .gov-new {
+  display: flex;
+  width: fit-content;
+  margin-inline-start: auto;
+  font-weight: 600;
+}
+.gov .gov-eligibility {
+  margin-top: 4px;
+  padding-block: 7px;
+}
+.gov-eligibility .gov-dim {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding: 8px 0 3px;
+}
+.gov .gov-search {
+  margin: 6px 0;
+}
+.gov .gov-review h3 {
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.gov-review > h3 span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.gov-review .gov-single > h3 {
+  font-size: 18px;
+  padding-top: 12px;
+}
+.gov-review .gov-content {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.gov-review .gov-election-summary {
+  padding: 0;
+}
+.gov-review .gov-content > details > summary {
+  font-weight: 600;
+}
+.gov-review .gov-content > details[open] {
+  padding-bottom: 6px;
+}
+.gov-review .ov-info:has(.gov-help),
+.gov-eligibility .ov-info {
+  align-items: center;
+  padding-block: 2px;
+}
+.gov-review .ov-info + .ov-info {
+  border-top: 1px solid var(--line);
+}
+.gov .gov-address > strong,
+.gov .ov-info > strong:has(.gov-address-value) {
+  flex-basis: 100%;
+  text-align: left;
+  font:
+    13px/1.55 ui-monospace,
+    monospace;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  user-select: all;
+}
+.gov-form {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.gov-form .gov-card > div + div,
+.gov-fields > div + div {
+  margin-top: 10px;
+}
+.gov-form .gov-card > h3:first-child {
+  margin-top: 0;
+}
+.gov-label,
+.gov-counted,
+.gov-fields-heading {
   display: flex;
   align-items: center;
-  gap: 5px;
+  min-width: 0;
 }
-.gov .gov-form button {
-  margin-bottom: 4px;
+.gov-counted,
+.gov-fields-heading {
+  flex-wrap: wrap;
+}
+.gov-counted small,
+.gov-fields-heading small {
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.gov-form .gov-label label {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.gov-form .gov-dim {
+  margin: 6px 0;
+  line-height: 1.6;
+}
+.gov-form .gov-numbers {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.gov-numbers > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38%;
+  align-items: center;
+  gap: 4px;
+}
+.gov-numbers input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gov-form .gov-fields-heading {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.gov-form .gov-fields > .gov-line:has(input) {
+  align-items: end;
+}
+.gov-form .gov-fields > .gov-line:has(input) > button {
+  margin-bottom: 5px;
+}
+.gov-form > .gov-action {
+  min-height: 48px;
+  margin-top: 4px;
 }
 .gov .gov-card h3 {
   margin: 12px 0 5px;
@@ -421,16 +546,34 @@
   border-top: 1px solid var(--line);
   padding-top: 10px;
 }
-.gov .gov-fields label {
+.gov .gov-fields .gov-line > div {
+  min-width: 0;
   flex: 1;
 }
-.gov .gov-label button {
+.gov .gov-help {
+  display: inline-flex;
+  vertical-align: middle;
+  justify-content: center;
+  align-items: center;
+  color: var(--accent);
   width: 44px;
   height: 44px;
   flex: none;
-  margin: 0;
-  line-height: 1;
-  background: radial-gradient(circle, var(--soft) 36%, transparent 38%);
+  margin: -6px -7px;
+  padding: 0;
+}
+.gov-raw {
+  display: flex;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.proposal-guide {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.proposal-guide h3 {
+  font-size: 15px;
+  color: var(--accent);
 }
 .gov .gov-power {
   display: flex;
@@ -463,4 +606,20 @@
 .gov .gov-entry > details,
 .gov .ov-detail > details {
   margin-bottom: 6px;
+}
+.gov-form .gov-card:first-child {
+  margin-top: 0;
+}
+@media (max-width: 359px) {
+  .gov:has(.gov-eligibility, .gov-review) .ov-round {
+    padding-inline: 10px;
+    column-gap: 6px;
+    font-size: 14px;
+  }
+  .gov .gov-numbers .gov-label label {
+    font-size: 13px;
+  }
+  .gov-numbers > div {
+    grid-template-columns: minmax(0, 1fr) 36%;
+  }
 }

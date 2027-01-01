@@ -14,6 +14,7 @@ import type { Category, Row } from '../overview/read';
 import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
+import { FieldLabel, Help } from './ProposalHelp';
 import { ActionFields, useAsset } from './Parameters';
 import { browse, pageSize, reader, readHistory, type Filter } from './read';
 import {
@@ -76,15 +77,16 @@ export function Endorse({ ctx, data }: Context) {
         {callback && (
           <details>
             <summary>{t.callback}</summary>
-            <label>
-              submitData
+            <div>
+              <FieldLabel id={'gov-submit-data-' + key} lang={ctx.lang} topic="submitData" />
               <input
+                id={'gov-submit-data-' + key}
                 data-testid={'gov-submit-data-' + key}
                 spellCheck={false}
                 value={submitData}
                 onChange={(e) => setSubmitData(e.target.value)}
               />
-            </label>
+            </div>
           </details>
         )}
         {!bytes && <p role="alert">{t.hex}</p>}
@@ -109,7 +111,6 @@ export function Endorse({ ctx, data }: Context) {
     const row = result?.rows[0];
     return (
       <>
-        <a href="#/governance?view=endorse">{t.endorse}</a>
         {tx.status}
         {!id ? (
           <p role="alert">{t.invalidId}</p>
@@ -120,12 +121,16 @@ export function Endorse({ ctx, data }: Context) {
         ) : (
           <>
             {!row.submitter && <SubmissionRule ctx={ctx} data={data} />}
-            <section className="ov-category">
+            <section className="ov-category gov-review">
               <h3>
-                {t.kind[row.kind]} <span>#{focus}</span>
+                {t.kind[row.kind]}
+                <Help topic="type" lang={ctx.lang} />
+                <span>#{focus}</span>
               </h3>
               <div className="ov-list">
                 <SingleProposal
+                  expandInfo
+                  key={focus}
                   ctx={{ ...ctx, blockNumber: result.blockNumber, blockHash: result.blockHash }}
                   data={data}
                   row={row}
@@ -143,13 +148,10 @@ export function Endorse({ ctx, data }: Context) {
   }
   return (
     <>
-      <div className="gov-line">
-        <a href="#/governance">{t.back}</a>
-        <a href="#/governance?view=create" data-testid="gov-create">
-          <Plus size={16} />
-          {t.create}
-        </a>
-      </div>
+      <a className="gov-new" href="#/create" data-testid="gov-create">
+        <Plus size={16} />
+        {t.create}
+      </a>
       <SubmissionRule ctx={ctx} data={data} />
       <div className="gov-switch">
         {(['waiting', 'submitted', 'authored'] as const).map((key) => {
@@ -162,7 +164,7 @@ export function Endorse({ ctx, data }: Context) {
         })}
       </div>
       <form
-        className="gov-line"
+        className="gov-line gov-search"
         onSubmit={(e) => {
           e.preventDefault();
           const value = search.trim().replace(/^#/, '');
@@ -311,117 +313,135 @@ export function Create({ ctx, data }: Context) {
   }
   return (
     <>
-      <a href="#/governance?view=endorse">{t.endorse}</a>
       <SubmissionRule ctx={ctx} data={data} />
       <fieldset
         disabled={tx.busy}
-        className="gov-card gov-form"
+        className="gov-form"
         onChange={() => {
           setIssue('');
           tx.clear();
         }}
       >
-        <label>
-          {t.type}
-          <select
-            data-testid="gov-type"
-            value={kind}
-            onChange={(e) => {
-              const type = e.target.value as ProposalType;
-              setKind(type);
-              setValues({ ...values, asset: type === 'lp' ? '' : ctx.token });
-            }}
-          >
-            {(['other', 'lp', 'group', 'service'] as const).map((key) => (
-              <option key={key} value={key}>
-                {key === 'other' ? t.ordinary : t.kind[key]}
-              </option>
-            ))}
-            <option value="external">{t.external}</option>
-          </select>
-        </label>
-        <label>
-          {t.title}
-          <input data-testid="gov-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <small>
-            {byteLength(title)} / 256 {t.bytes}
-          </small>
-        </label>
-        <label>
-          {t.details}
-          <textarea
-            data-testid="gov-details"
-            rows={5}
-            value={details}
-            onChange={(e) => setDetails(e.target.value)}
-          />
-          <small>
-            {byteLength(details)} / 1,024 {t.bytes}
-          </small>
-        </label>
-        {kind === 'other' ? (
-          <>
-            <label>
-              {t.address}
-              <input
-                data-testid="gov-executor"
-                placeholder="0x…"
-                value={executor}
-                onChange={(e) => setExecutor(e.target.value)}
-              />
-            </label>
-            {ctx.account && (
-              <button type="button" onClick={() => setExecutor(ctx.account!)}>
-                {t.useWallet}
-              </button>
-            )}
-          </>
-        ) : kind === 'external' ? (
-          <>
-            <p className="gov-dim">{t.externalHelp}</p>
-            <label>
-              {t.executor}
-              <input
-                data-testid="gov-external"
-                placeholder="0x…"
-                spellCheck={false}
-                value={external.executor}
-                onChange={(event) =>
-                  setExternal({ ...external, executor: event.target.value.trim() })
-                }
-              />
-            </label>
-            {(['creationData', 'submitData'] as const).map((key) => (
-              <label key={key}>
-                {key}
-                <textarea
-                  rows={key === 'creationData' ? 4 : 2}
-                  data-testid={'gov-' + key}
-                  spellCheck={false}
-                  value={external[key]}
-                  onChange={(event) => setExternal({ ...external, [key]: event.target.value })}
+        <section className="gov-card">
+          <div>
+            <FieldLabel id="gov-type" lang={ctx.lang} topic="type" />
+            <select
+              id="gov-type"
+              data-testid="gov-type"
+              value={kind}
+              onChange={(e) => {
+                const type = e.target.value as ProposalType;
+                setKind(type);
+                setValues({ ...values, asset: type === 'lp' ? '' : ctx.token });
+              }}
+            >
+              {(['other', 'lp', 'group', 'service'] as const).map((key) => (
+                <option key={key} value={key}>
+                  {key === 'other' ? t.ordinary : t.kind[key]}
+                </option>
+              ))}
+              <option value="external">{t.external}</option>
+            </select>
+          </div>
+          <div>
+            <div className="gov-counted">
+              <FieldLabel id="gov-title" lang={ctx.lang} topic="title" />
+              <small>
+                {byteLength(title)} / 256 {t.bytes}
+              </small>
+            </div>
+            <input
+              id="gov-title"
+              data-testid="gov-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+          <div>
+            <div className="gov-counted">
+              <FieldLabel id="gov-details" lang={ctx.lang} topic="details" />
+              <small>
+                {byteLength(details)} / 1,024 {t.bytes}
+              </small>
+            </div>
+            <textarea
+              id="gov-details"
+              data-testid="gov-details"
+              rows={4}
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+            />
+          </div>
+        </section>
+        <section className="gov-card">
+          <h3>{t.execution}</h3>
+          {kind === 'other' ? (
+            <>
+              <div>
+                <FieldLabel id="gov-address" lang={ctx.lang} topic="address" />
+                <input
+                  id="gov-address"
+                  data-testid="gov-executor"
+                  placeholder="0x…"
+                  value={executor}
+                  onChange={(e) => setExecutor(e.target.value)}
                 />
-                {key === 'creationData' && callbackData(external[key]) && (
-                  <small>
-                    {(external[key].length - 2) / 2} / 16,384 {t.bytes}
-                  </small>
-                )}
-              </label>
-            ))}
-          </>
-        ) : (
-          <ActionFields
-            ctx={ctx}
-            kind={kind}
-            values={values}
-            change={(patch) => {
-              setIssue('');
-              tx.clear();
-              setValues((previous) => ({ ...previous, ...patch }));
-            }}
-            metadata={metadata}
-          />
-        )}
+              </div>
+              {ctx.account && (
+                <button type="button" onClick={() => setExecutor(ctx.account!)}>
+                  {t.useWallet}
+                </button>
+              )}
+            </>
+          ) : kind === 'external' ? (
+            <>
+              <p className="gov-dim">{t.externalHelp}</p>
+              <div>
+                <FieldLabel id="gov-executor" lang={ctx.lang} topic="executor" />
+                <input
+                  id="gov-executor"
+                  data-testid="gov-external"
+                  placeholder="0x…"
+                  spellCheck={false}
+                  value={external.executor}
+                  onChange={(event) =>
+                    setExternal({ ...external, executor: event.target.value.trim() })
+                  }
+                />
+              </div>
+              {(['creationData', 'submitData'] as const).map((key) => (
+                <div key={key}>
+                  <FieldLabel id={'gov-' + key} lang={ctx.lang} topic={key} />
+                  <textarea
+                    id={'gov-' + key}
+                    rows={key === 'creationData' ? 4 : 2}
+                    data-testid={'gov-' + key}
+                    spellCheck={false}
+                    value={external[key]}
+                    onChange={(event) => setExternal({ ...external, [key]: event.target.value })}
+                  />
+                  {key === 'creationData' && callbackData(external[key]) && (
+                    <small>
+                      {(external[key].length - 2) / 2} / 16,384 {t.bytes}
+                    </small>
+                  )}
+                </div>
+              ))}
+            </>
+          ) : (
+            <ActionFields
+              ctx={ctx}
+              kind={kind}
+              values={values}
+              change={(patch) => {
+                setIssue('');
+                tx.clear();
+                setValues((previous) => ({ ...previous, ...patch }));
+              }}
+              metadata={metadata}
+            />
+          )}
+        </section>
         {issue && <p role="alert">{issue}</p>}
         <button
           className="gov-action"

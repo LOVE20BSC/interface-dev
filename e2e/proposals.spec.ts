@@ -80,6 +80,13 @@ test('轮次切换后推举原提案、创建即推举、保留零票项与唯�
       /撰写和校对社群指南/,
     ]);
     expect(await read('Submit', 'proposalIdBySubmitterId', ...key, 5n)).toBe(0n);
+    const panels = ui('row-1').locator('.gov-content > details[open]');
+    await expect(panels).toHaveCount(2);
+    await named(page, '提案人 ?').click();
+    const help = page.getByRole('dialog', { name: '提案人' });
+    await expect(help).toContainText('推举前核对');
+    await help.getByRole('button', { name: '关闭' }).click();
+    await expect(panels).toHaveCount(2);
     await ui('submit-1').click();
     await expect(ui('success')).toContainText('已推举提案 #1');
     const submitted = await latest(page);
@@ -93,8 +100,14 @@ test('轮次切换后推举原提案、创建即推举、保留零票项与唯�
     expect(
       await rejected('Vote', 'vote', [token, 5n, [1n], [unit], [], old], 'RoundNotCurrent'),
     ).toEqual([old, round]);
-    await page.getByRole('link', { name: '推举提案', exact: true }).click();
+    await named(page, '返回').click();
+    await expect(page.getByRole('link', { name: '返回治理' })).toHaveCount(0);
     await select(page, 'owner');
+    await ui('create').click();
+    await expect(page).toHaveURL(/#\/create$/);
+    await expect(page.locator('h1')).toHaveText('创建提案');
+    await named(page, '返回').click();
+    await expect(page.locator('h1')).toHaveText('推举提案');
     await ui('create').click();
     const title = '公开社区周报';
     const details = '每周整理社区参与记录。';
@@ -103,6 +116,10 @@ test('轮次切换后推举原提案、创建即推举、保留零票项与唯�
     await expect(page.getByText('submitData')).toHaveCount(0);
     await ui('title').fill(title);
     await ui('details').fill(details);
+    await named(page, '提案标题 ?').click();
+    await expect(page.getByRole('dialog', { name: '提案标题' })).toContainText('256');
+    await page.keyboard.press('Escape');
+    await expect(ui('title')).toHaveValue(title);
     await page.getByRole('button', { name: '使用当前钱包' }).click();
     const [, count] = await read<[bigint[], bigint]>('Submit', 'proposalIds', token, 0n, 0n, false);
     const proposalId = count + 1n;
@@ -382,8 +399,9 @@ test('按轮创建 LP、链群和本币服务，核对合约配置、双字段�
       await test.step('快捷与手填资产、两组验证资料、激活和验证质押分别登记', async () => {
         const title = '社区资料校对';
         await openForm(page, 'group', title);
-        await named(page, wrappedName).click();
-        await expect(ui(page, 'metadata')).toContainText(wrappedName);
+        await expect(named(page, '社区 LP')).toBeVisible();
+        await expect(named(page, 'TestWETH')).toHaveCount(0);
+        await expect(ui(page, 'metadata')).not.toContainText('TestWETH');
         await named(page, '当前社区代币').click();
         await expect(ui(page, 'asset')).toHaveValue(token);
         await named(page, '社区 LP').click();

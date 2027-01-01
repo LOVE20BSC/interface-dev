@@ -16,6 +16,7 @@ import type { Row } from '../overview/read';
 import { NumberValue, PercentValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
+import { FieldLabel, Help, type Topic } from './ProposalHelp';
 import { checkServiceTarget, commonAssets, tokenInfo } from './read';
 
 function decoded(row: Row) {
@@ -39,30 +40,35 @@ export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
   });
   if (!p)
     return row.body.creationData && row.body.creationData !== '0x' ? (
-      <details>
-        <summary>creationData</summary>
-        {row.body.creationData}
-      </details>
+      <div className="gov-raw">
+        <details>
+          <summary>creationData</summary>
+          {row.body.creationData}
+        </details>
+        <Help lang={ctx.lang} topic="creationData" />
+      </div>
     ) : null;
-  const params: [string, ReactNode][] = [];
+  const params: [Exclude<Topic, 'creationData' | 'submitData'>, ReactNode, string?][] = [];
   const ratio = (value: bigint) => <PercentValue ratio={value} lang={ctx.lang} />;
   if ('joinTokenAddress' in p)
-    params.push([row.kind === 'lp' ? t.pair : t.asset, p.joinTokenAddress]);
+    params.push([row.kind === 'lp' ? 'pair' : 'asset', p.joinTokenAddress]);
   if ('govRatioMultiplier' in p)
-    params.push([t.multiplier, <NumberValue value={p.govRatioMultiplier} lang={ctx.lang} />]);
+    params.push(['multiplier', <NumberValue value={p.govRatioMultiplier} lang={ctx.lang} />]);
   if ('actionTokenAddress' in p) {
     params.push(
-      [t.actionToken, p.actionTokenAddress],
-      [t.verifierRatio, ratio(p.publicVerifierRatio)],
+      ['actionToken', p.actionTokenAddress],
+      ['verifierRatio', ratio(p.publicVerifierRatio)],
     );
-    p.providerIncentiveRatios.forEach((share, i) => params.push([t.layer(i + 1), ratio(share)]));
-    if (!p.providerIncentiveRatios.length) params.push([t.providers, '—']);
+    p.providerIncentiveRatios.forEach((share, i) =>
+      params.push(['providers', ratio(share), t.layer(i + 1)]),
+    );
+    if (!p.providerIncentiveRatios.length) params.push(['providers', '—']);
   }
   if ('minJoinAmount' in p) {
     const currency = metadata.data;
     params.push(
       [
-        t.minAmount,
+        'minAmount',
         currency ? (
           <NumberValue
             value={p.minJoinAmount}
@@ -76,67 +82,39 @@ export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
           t.loading
         ),
       ],
-      [t.maxRatio, ratio(p.maxJoinAmountRatio)],
+      ['maxRatio', ratio(p.maxJoinAmountRatio)],
       [
-        t.activation,
+        'activation',
         <NumberValue value={p.activationStakeAmount} lang={ctx.lang} symbol={ctx.symbol} />,
       ],
       [
-        t.deposit,
+        'deposit',
         <NumberValue value={p.verifierStakeAmount} lang={ctx.lang} symbol={ctx.symbol} />,
       ],
-      [t.punishment, ratio(p.verifierPunishmentRatio)],
-      [t.layers, String(p.providerTraceDepth)],
+      ['punishment', ratio(p.verifierPunishmentRatio)],
+      ['layers', String(p.providerTraceDepth)],
     );
     p.verificationKeys.forEach((name, i) =>
-      params.push([name, p.verificationDescriptions[i] || '—']),
+      params.push(['fields', p.verificationDescriptions[i] || '—', name]),
     );
   }
   return (
     <>
-      {params.map(([name, value], i) => (
-        <div className="ov-info" key={i}>
-          <span>{name}</span>
+      {params.map(([topic, value, name], i) => (
+        <div
+          className={
+            ['asset', 'pair', 'actionToken'].includes(topic) ? 'ov-info gov-address' : 'ov-info'
+          }
+          key={i}
+        >
+          <span>
+            {name ?? t[topic]}
+            <Help lang={ctx.lang} topic={topic} label={name} />
+          </span>
           <strong>{value}</strong>
         </div>
       ))}
     </>
-  );
-}
-
-function Field({
-  label,
-  help,
-  value,
-  update,
-}: {
-  label: string;
-  help: string;
-  value: string;
-  update: (s: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div>
-      <div className="gov-label">
-        {label}
-        <button
-          type="button"
-          aria-label={label + ' ?'}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          ?
-        </button>
-      </div>
-      {open && <p className="gov-dim">{help}</p>}
-      <input
-        aria-label={label}
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => update(e.target.value)}
-      />
-    </div>
   );
 }
 
@@ -177,9 +155,10 @@ function ServiceTarget({ ctx, value, select }: AssetProps) {
   const page = children.data;
   return (
     <div>
-      <label>
-        {t.actionToken}
+      <div>
+        <FieldLabel id="gov-target" lang={ctx.lang} topic="actionToken" />
         <select
+          id="gov-target"
           data-testid="gov-target"
           value={value}
           onChange={(event) => select(event.target.value)}
@@ -196,7 +175,7 @@ function ServiceTarget({ ctx, value, select }: AssetProps) {
             <option value={value}>{value}</option>
           )}
         </select>
-      </label>
+      </div>
       <small>{value}</small>
       {!page && (
         <Load
@@ -241,9 +220,10 @@ function ParticipationAsset({ ctx, value, select, lp }: AssetProps & { lp: boole
   }
   return (
     <div>
-      <label>
-        {lp ? t.pair : t.asset}
+      <div>
+        <FieldLabel id="gov-asset" lang={ctx.lang} topic={lp ? 'pair' : 'asset'} />
         <input
+          id="gov-asset"
           value={value}
           data-testid="gov-asset"
           placeholder="0x…"
@@ -251,11 +231,14 @@ function ParticipationAsset({ ctx, value, select, lp }: AssetProps & { lp: boole
           spellCheck={false}
           onChange={(event) => select(event.target.value.trim())}
         />
-      </label>
+      </div>
       <div className="gov-options">
         {!lp && option(t.selectToken, ctx.token)}
         {option(t.selectPair, assets?.pair)}
-        {!lp && assets?.wrappedSymbol && option(assets.wrappedSymbol, assets.wrapped)}
+        {!lp &&
+          assets?.wrappedSymbol &&
+          assets.wrappedSymbol !== 'TestWETH' &&
+          option(assets.wrappedSymbol, assets.wrapped)}
         {!lp && assets?.stableSymbol && option(assets.stableSymbol, assets.stable)}
         {assets?.stablePair &&
           option(assets.wrappedSymbol + '/' + assets.stableSymbol + ' LP', assets.stablePair)}
@@ -278,13 +261,22 @@ function ProviderLayers({
   const shares = providerShares(values);
   return (
     <section className="gov-fields">
-      <h3>{t.providers}</h3>
+      <h3>
+        {t.providers}
+        <Help lang={ctx.lang} topic="providers" />
+      </h3>
       <p className="gov-dim">{t.helpLayers}</p>
       {values.map((value, index) => (
         <div className="gov-line" key={index}>
-          <label>
-            {t.layer(index + 1)}
+          <div>
+            <FieldLabel
+              id={'gov-provider-' + index}
+              lang={ctx.lang}
+              topic="providers"
+              label={t.layer(index + 1)}
+            />
             <input
+              id={'gov-provider-' + index}
               data-testid={'gov-provider-' + index}
               inputMode="decimal"
               value={value}
@@ -292,7 +284,7 @@ function ProviderLayers({
                 change(values.map((item, i) => (i === index ? event.target.value : item)))
               }
             />
-          </label>
+          </div>
           <button
             type="button"
             aria-label={t.remove + ' · ' + t.layer(index + 1)}
@@ -333,9 +325,17 @@ export function ActionFields({
   const t = copy[ctx.lang];
   const assetProps = { ctx, value: values.asset, select: (asset: string) => change({ asset }) };
   const fields = values.fields;
-  function field(key: Exclude<keyof ActionConfig, 'asset' | 'fields' | 'providers'>, help: string) {
+  function field(key: Exclude<keyof ActionConfig, 'asset' | 'fields' | 'providers'>) {
     return (
-      <Field label={t[key]} value={values[key]} help={help} update={(s) => change({ [key]: s })} />
+      <div>
+        <FieldLabel id={key} lang={ctx.lang} topic={key} />
+        <input
+          id={key}
+          inputMode="decimal"
+          value={values[key]}
+          onChange={(event) => change({ [key]: event.target.value })}
+        />
+      </div>
     );
   }
   return (
@@ -347,8 +347,8 @@ export function ActionFields({
       )}
       {metadata.data ? (
         <p className="gov-dim" data-testid="gov-metadata">
-          {metadata.data.name} · {metadata.data.symbol} · {t.decimals} {metadata.data.decimals} ·{' '}
-          {t.supply}{' '}
+          {(kind !== 'group' || values.asset !== ctx.token) && metadata.data.name + ' · '}
+          {metadata.data.symbol} · {t.decimals} {metadata.data.decimals} · {t.supply}{' '}
           <NumberValue
             value={metadata.data.supply}
             decimals={metadata.data.decimals}
@@ -366,10 +366,14 @@ export function ActionFields({
           </p>
         )
       )}
-      {kind !== 'group' && field('multiplier', t.helpMultiplier)}
+      {kind !== 'group' && (
+        <div className="gov-numbers">
+          {field('multiplier')}
+          {kind === 'service' && field('verifierRatio')}
+        </div>
+      )}
       {kind === 'service' && (
         <>
-          {field('verifierRatio', t.helpRatio)}
           <ProviderLayers
             ctx={ctx}
             values={values.providers}
@@ -379,22 +383,36 @@ export function ActionFields({
       )}
       {kind === 'group' && (
         <>
-          {field('activation', t.helpActivation)}
-          {field('minAmount', t.helpAmount)}
-          {field('maxRatio', t.helpCap)}
-          {/^0+(?:\.0+)?$/.test(values.maxRatio) && <p className="gov-dim">{t.zeroCap}</p>}
-          {field('deposit', t.helpDeposit)}
-          {field('punishment', t.helpPunishment)}
-          {field('layers', t.helpDepth)}
-          <h3>
-            {t.fields} · {fields.length}/16
+          <div className="gov-numbers">
+            {field('activation')}
+            {field('minAmount')}
+            {field('maxRatio')}
+            {/^0+(?:\.0+)?$/.test(values.maxRatio) && <p className="gov-dim">{t.zeroCap}</p>}
+            {field('deposit')}
+            {field('punishment')}
+            {field('layers')}
+          </div>
+          <h3 className="gov-fields-heading">
+            {t.fields}
+            <Help lang={ctx.lang} topic="fields" />
+            <small>{fields.length}/16</small>
           </h3>
           {fields.map((item, i) => (
             <section key={i} className="gov-fields">
               {(['name', 'description'] as const).map((key) => (
-                <label key={key}>
-                  {key === 'name' ? t.field : t.description}
+                <div key={key}>
+                  <div className="gov-counted">
+                    <FieldLabel
+                      id={'gov-' + key + '-' + i}
+                      lang={ctx.lang}
+                      topic={key === 'name' ? 'field' : 'description'}
+                    />
+                    <small>
+                      {byteLength(item[key])} / 1,024 {t.bytes}
+                    </small>
+                  </div>
                   <input
+                    id={'gov-' + key + '-' + i}
                     data-testid={'gov-' + key + '-' + i}
                     placeholder={key === 'description' ? t.optional : undefined}
                     value={item[key]}
@@ -406,10 +424,7 @@ export function ActionFields({
                       })
                     }
                   />
-                  <small>
-                    {byteLength(item[key])} / 1,024 {t.bytes}
-                  </small>
-                </label>
+                </div>
               ))}
               <button onClick={() => change({ fields: fields.filter((_, index) => i !== index) })}>
                 {t.remove}

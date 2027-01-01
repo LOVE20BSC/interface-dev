@@ -127,7 +127,10 @@ export default function App() {
   const previous = useRef<string | null>(null);
   const testing = local;
   const page = currentPage(testing);
+  const params = new URLSearchParams(hash.split('?')[1]);
+  if (page === 'create') params.set('view', 'create');
   const t = copy[lang];
+  const title = page === 'governance' && params.get('view') === 'endorse' ? t.nominate : t[page];
   const query = useQueryClient();
   const network = useQuery({
     queryKey: ['deployment', addresses.Launch],
@@ -283,14 +286,14 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
     document.documentElement.dataset.skin = skin;
-    document.title = t[page] + ' · LOVE20';
+    document.title = title + ' · LOVE20';
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute(
         'content',
         getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
       );
-  }, [lang, skin, t, page]);
+  }, [lang, skin, title]);
   useEffect(() => {
     void query.invalidateQueries({ queryKey: ['partner'] });
   }, [query, clock?.phase]);
@@ -308,7 +311,6 @@ export default function App() {
       ].map((key) => query.invalidateQueries({ queryKey: [key] })),
     );
   }
-  const params = new URLSearchParams(hash.split('?')[1]);
   const context: FeatureProps | undefined =
     connected && clock && community && !activeCommunity.isError
       ? {
@@ -482,7 +484,7 @@ export default function App() {
     }
     if (page === 'actions') return <Actions {...context} />;
     if (page === 'chats') return <Chats {...context} />;
-    if (page === 'governance') return <Governance {...context} />;
+    if (page === 'governance' || page === 'create') return <Governance {...context} />;
   }
   const showBack = isDetail(page) || (page !== 'mine' && !!hash.split('?')[1]);
   return (
@@ -493,6 +495,7 @@ export default function App() {
             className="icon-button back"
             onClick={() => {
               if (previous.current !== null) history.back();
+              else if (page === 'create') location.hash = '/governance?view=endorse';
               else if (page === 'governance' && params.get('view') === 'endorse')
                 location.hash = params.has('id') ? '/governance?view=endorse' : '/governance';
               else if (page === 'rewards' && params.has('type')) {
@@ -511,7 +514,7 @@ export default function App() {
             <ArrowLeft size={21} />
           </button>
         )}
-        <h1>{t[page]}</h1>
+        <h1>{title}</h1>
         <div className="session">
           <button
             className="token-switch"

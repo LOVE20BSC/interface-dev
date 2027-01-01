@@ -9,6 +9,7 @@ import { readElection, type Row } from '../overview/read';
 import { NumberValue, PercentValue, VoteValue } from '../ui/NumberValue';
 import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
+import { Help } from './ProposalHelp';
 import type { Dashboard } from './read';
 import { confirmLogs, request, revertReason, type Operation } from './transactions';
 import { Parameters } from './Parameters';
@@ -17,7 +18,15 @@ export interface Context {
   ctx: FeatureProps;
   data: Dashboard;
 }
-export function Fact({ label, children, id }: { label: string; children: ReactNode; id?: string }) {
+export function Fact({
+  label,
+  children,
+  id,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  id?: string;
+}) {
   return (
     <div className="ov-info">
       <span>{label}</span>
@@ -143,11 +152,40 @@ export function ProposalSource({ ctx, row }: { ctx: FeatureProps; row: Row }) {
   const { head, submitter } = row;
   return (
     <>
-      <Fact label={t.author}>#{String(head.author)}</Fact>
+      <Fact
+        label={
+          <>
+            {t.author}
+            <Help lang={ctx.lang} topic="author" />
+          </>
+        }
+      >
+        #{String(head.author)}
+      </Fact>
       {head.createAtBlock !== undefined && (
-        <Fact label={t.createdAt}>{String(head.createAtBlock)}</Fact>
+        <Fact
+          label={
+            <>
+              {t.createdAt}
+              <Help lang={ctx.lang} topic="createdAt" />
+            </>
+          }
+        >
+          {String(head.createAtBlock)}
+        </Fact>
       )}
-      {!!submitter && <Fact label={t.submitter}>#{String(submitter)}</Fact>}
+      {!!submitter && (
+        <Fact
+          label={
+            <>
+              {t.submitter}
+              <Help lang={ctx.lang} topic="submitter" />
+            </>
+          }
+        >
+          #{String(submitter)}
+        </Fact>
+      )}
     </>
   );
 }
@@ -157,7 +195,16 @@ export function Execution({ ctx, row }: { ctx: FeatureProps; row: Row }) {
   const { body } = row;
   return (
     <>
-      <Fact label={body.executorMode === 1 ? t.executor : t.address}>{body.executor}</Fact>
+      <Fact
+        label={
+          <>
+            {body.executorMode === 1 ? t.executor : t.address}
+            <Help lang={ctx.lang} topic={body.executorMode === 1 ? 'executor' : 'address'} />
+          </>
+        }
+      >
+        <span className="gov-address-value">{body.executor}</span>
+      </Fact>
       <Parameters ctx={ctx} row={row} />
     </>
   );
@@ -178,14 +225,21 @@ export function SingleProposal({
   data,
   row,
   children,
-}: Context & { row: Row; children: ReactNode }) {
+  expandInfo = false,
+}: Context & { row: Row; children: ReactNode; expandInfo?: boolean }) {
   const t = copy[ctx.lang];
   return (
     <article className="gov-single" data-testid={'gov-row-' + row.head.id}>
-      <h3>{row.body.title}</h3>
+      <h3>
+        {row.body.title}
+        {expandInfo && <Help lang={ctx.lang} topic="title" />}
+      </h3>
       {children}
       <section className="gov-content">
-        <h3>{t.details}</h3>
+        <h3>
+          {t.details}
+          {expandInfo && <Help lang={ctx.lang} topic="details" />}
+        </h3>
         <p className="ov-prose">{row.body.details || t.noDetails}</p>
         {row.kind === 'other' && row.body.executorMode === 1 && (
           <p className="gov-dim">{t.unadapted}</p>
@@ -212,14 +266,14 @@ export function SingleProposal({
             <Election ctx={ctx} row={row} round={data.round} />
           </section>
         )}
-        <details>
+        <details open={expandInfo}>
           <summary>
             {t.proposalSource}
             <ChevronRight size={16} />
           </summary>
           <ProposalSource ctx={ctx} row={row} />
         </details>
-        <details>
+        <details open={expandInfo}>
           <summary>
             {t.execution}
             <ChevronRight size={16} />
@@ -338,8 +392,16 @@ export function SubmissionRule({ ctx, data }: { ctx: FeatureProps; data: Dashboa
         ? t.noPower
         : '';
   return (
-    <section className="gov-card">
-      <Fact label={t.minimum} id="gov-submit-line">
+    <section className="gov-card gov-eligibility">
+      <Fact
+        label={
+          <>
+            {t.minimum}
+            <Help lang={ctx.lang} topic="minimum" />
+          </>
+        }
+        id="gov-submit-line"
+      >
         <VoteValue value={data.submitPower} lang={ctx.lang} /> ·{' '}
         <PercentValue ratio={data.submitRatio} lang={ctx.lang} />
       </Fact>
@@ -347,7 +409,14 @@ export function SubmissionRule({ ctx, data }: { ctx: FeatureProps; data: Dashboa
         <button onClick={ctx.pick}>{t.choose}</button>
       ) : (
         <>
-          <Fact label={t.power}>
+          <Fact
+            label={
+              <>
+                {t.power}
+                <Help lang={ctx.lang} topic="power" />
+              </>
+            }
+          >
             <NumberValue value={data.power} lang={ctx.lang} />
           </Fact>
           {reason && <p className="gov-dim">{reason}</p>}
