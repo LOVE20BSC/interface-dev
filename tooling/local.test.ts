@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { options } from './local.mjs';
+import { testEndpoints } from './testEndpoints';
 
 it('keeps manual and acceptance endpoints independent', () => {
   expect(options(['start'])).toMatchObject({
@@ -22,6 +23,18 @@ it('requires explicit confirmation for a reset, including a custom chain', () =>
   expect(() => options(['reset', '--port', '8727'])).toThrow('--yes');
   expect(options(['reset', '--yes', '--port', '8727']).chain.port).toBe(8727);
   expect(() => options(['stop', '--yes'])).toThrow();
+});
+
+it.each([
+  ['http://127.0.0.1:8571', '5191'],
+  ['http://localhost:8545', '5191'],
+  ['http://localhost:8614', '5190'],
+  ['http://localhost:8614', '8614'],
+  ['http://localhost:8614', ''],
+  ['https://rpc.example:8614', '5191'],
+  ['http://localhost:8614/other', '5191'],
+])('rejects unsafe Playwright endpoints %s and %s', (rpc, port) => {
+  expect(() => testEndpoints(rpc, port)).toThrow();
 });
 
 it.each([

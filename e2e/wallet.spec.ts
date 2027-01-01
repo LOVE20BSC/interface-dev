@@ -39,6 +39,7 @@ type TestWallet = { trace: WalletEvent[]; mismatch: boolean; blockUnavailable: b
 
 const reads = new Set([
   'eth_call',
+  'anvil_metadata',
   'anvil_getIntervalMining',
   'eth_getBalance',
   'eth_getCode',

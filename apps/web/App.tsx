@@ -18,7 +18,6 @@ import {
   isWalletCheckError,
   local,
   sendWrite,
-  testingEnabled,
   verifyWalletAccount,
   watchWalletChanges,
   type Identity,
@@ -77,8 +76,7 @@ function selectedRound(phase: bigint, identity: Identity, hash: string) {
   if (request && /^\d{1,78}$/.test(request) && BigInt(request) > 0n && BigInt(request) <= max)
     return BigInt(request);
   if (
-    __LOCAL__ &&
-    testingEnabled(identity) &&
+    __E2E__ &&
     (identity.role === 'partner' || identity.role === 'provider') &&
     __SCENARIOS__.round !== '0'
   )
@@ -127,7 +125,7 @@ export default function App() {
   const active = useRef(identity);
   const [restore] = useState(() => identity);
   const previous = useRef<string | null>(null);
-  const testing = testingEnabled(identity);
+  const testing = local;
   const page = currentPage(testing);
   const t = copy[lang];
   const query = useQueryClient();
@@ -183,8 +181,10 @@ export default function App() {
     active.current = item;
     setIdentity(item);
     saveWalletHint(item);
-    save('role', item?.role ?? 'none');
-    if (item?.role) save('member:' + item.role, String(item.id));
+    if (__E2E__) {
+      save('role', item?.role ?? 'none');
+      if (item?.role) save('member:' + item.role, String(item.id));
+    }
   }
   function walletConnected(account: Address) {
     const current = active.current;
@@ -227,7 +227,7 @@ export default function App() {
     };
   }, [connected, remembered]);
   useEffect(() => {
-    if (!__LOCAL__ || !restore?.role || !connected || active.current !== restore) return;
+    if (!__E2E__ || !restore?.role || !connected || active.current !== restore) return;
     const id = saved('member:' + restore.role);
     if (!id || id === String(restore.id)) return;
     let cancelled = false;
@@ -401,7 +401,7 @@ export default function App() {
     if (page === 'phase' && PhasePanel && testing)
       return (
         <PhasePanel
-          testInstance={identity?.testInstance}
+          currentIdentity={() => active.current}
           client={client}
           address={addresses.Phase}
           lang={lang}
@@ -535,7 +535,7 @@ export default function App() {
             {identity ? (
               <>
                 <span>
-                  {__LOCAL__ &&
+                  {__E2E__ &&
                   identity.role &&
                   __SCENARIOS__.roles.some(
                     (r) => r.id === identity.role && BigInt(r.memberId) === identity.id,
@@ -560,7 +560,7 @@ export default function App() {
           {t.test} · {deployment.network}
         </div>
       )}
-      <main key={[identity?.account, identity?.id, identity?.testInstance, token].join(':')}>
+      <main key={page === 'phase' ? 'phase' : [identity?.account, identity?.id, token].join(':')}>
         <Suspense fallback={<Load lang={lang} />}>{render()}</Suspense>
       </main>
       <Navigation lang={lang} page={page} context={context} />

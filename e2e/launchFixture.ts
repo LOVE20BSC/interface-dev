@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
 import {
   toHex,
   createPublicClient,
@@ -48,6 +49,43 @@ export function read<T = bigint>(
 export function rpc<T>(method: string, ...params: unknown[]) {
   return client.request<{ Parameters: unknown[]; ReturnType: T }>({ method, params });
 }
+
+export async function connectRejectingWallet(page: Page) {
+  const requests: unknown[] = [];
+  await page.exposeFunction('readWalletBlock', (params: unknown[]) =>
+    rpc('eth_getBlockByNumber', ...params),
+  );
+  await page.exposeFunction('recordTransaction', (transaction: unknown) => {
+    requests.push(transaction);
+  });
+  await page.evaluate((owner) => {
+    const wallet = window as typeof window & {
+      readWalletBlock: (params: unknown[]) => Promise<unknown>;
+      recordTransaction: (transaction: unknown) => Promise<void>;
+    };
+    Object.assign(window, {
+      ethereum: {
+        on() {},
+        removeListener() {},
+        async request({ method, params }: { method: string; params: unknown[] }) {
+          if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [owner];
+          if (method === 'eth_chainId') return '0x7a69';
+          if (method === 'eth_getBlockByNumber') return wallet.readWalletBlock(params);
+          if (method === 'eth_sendTransaction') {
+            await wallet.recordTransaction(params[0]);
+            throw { code: 4001 };
+          }
+          throw Error(method);
+        },
+      },
+    });
+  }, account('owner'));
+  await page.getByTestId('identity-switch').click();
+  await page.getByRole('button', { name: '连接钱包', exact: true }).click();
+  await page.getByRole('button', { name: /^#1 · / }).click();
+  return requests;
+}
+
 // A second instance linked to the same libraries and GroupJoin. Use only inside
 // a disposable Anvil snapshot. Use the creation transaction at the recorded block.
 export async function deployExtraExecutor() {

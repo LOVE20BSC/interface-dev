@@ -35,6 +35,7 @@ async function serve(dir, port, id) {
   const identity = instance({ pid: process.pid, id, port, rpc: process.env.LOVE20_RPC }, dir);
   const server = await createServer({
     root,
+    mode: 'development',
     server: {
       host,
       port,

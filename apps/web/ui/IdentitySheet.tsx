@@ -1,11 +1,10 @@
 import { Check, PlugZap, Wallet, ChevronRight, Plus } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { connectWallet, type WalletStage } from '../../../packages/chain/walletConnection';
 import { deployment, chain, client, verifyDeployment } from '../../../packages/chain/deployment';
 import {
   isWalletCheckError,
-  local,
   verifyWalletAccount,
   watchWalletChanges,
   type Identity,
@@ -17,8 +16,6 @@ import { rolesForTesting, getRole } from '../preferences';
 import { NumberValue } from './NumberValue';
 import { AddressCopy, Sheet } from './Shared';
 import { checkMessage, NetworkDetails, WalletRpcCheck } from './WalletRpc';
-
-const HostedTestAccess = __LOCAL__ ? lazy(() => import('../local/HostedTestAccess')) : null;
 
 export function IdentitySheet({
   current,
@@ -39,8 +36,7 @@ export function IdentitySheet({
   const [error, setError] = useState('');
   const [pending, setPending] = useState<WalletStage>();
   const waiting = pending === 'waitAccount' || pending === 'waitNetwork';
-  const [testInstance, setTestInstance] = useState(current?.testInstance);
-  const testRoles = rolesForTesting(testInstance);
+  const testRoles = rolesForTesting();
   const account = current?.role ? undefined : current?.account;
   const entries = useWalletNfts(account, blockHash);
   const firstConnection = useRef(false);
@@ -223,7 +219,7 @@ export function IdentitySheet({
           {t.mintIdentity}
         </a>
       )}
-      {__LOCAL__ && testRoles.length > 0 && (
+      {__E2E__ && testRoles.length > 0 && (
         <>
           <h3>{t.scenes}</h3>
           <div className="sheet-list">
@@ -234,7 +230,7 @@ export function IdentitySheet({
                 className="sheet-row"
                 aria-pressed={current?.role === item.id && current.id === BigInt(item.memberId)}
                 disabled={!!pending}
-                onClick={() => select(getRole(item.id, testInstance))}
+                onClick={() => select(getRole(item.id))}
               >
                 <span className="member-tag">#{item.memberId}</span>
                 <span className="sheet-description">
@@ -277,17 +273,6 @@ export function IdentitySheet({
           {!waiting && <Wallet size={17} />}
           {waiting ? t.stopWaiting : pending ? t[pending] : t.connect}
         </button>
-      )}
-      {HostedTestAccess && !local && !testInstance && !pending && (
-        <Suspense fallback={null}>
-          <HostedTestAccess
-            lang={lang}
-            enable={(instance) => {
-              setTestInstance(instance);
-              setError('');
-            }}
-          />
-        </Suspense>
       )}
       {current && (
         <button onClick={() => select()} className="cta clear">

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { releaseBoot } from './tooling/release-build';
+import { testEndpoints } from './tooling/testEndpoints';
 
 const { catalog } = createRequire(import.meta.url)('./tooling/catalog.mjs') as {
   catalog: () => {
@@ -59,20 +60,20 @@ const publicBundle: Plugin = {
   },
 };
 
-export default defineConfig(() => {
+export default defineConfig(({ command, mode }) => {
   const { deployment, scenarios, abis } = catalog();
   const local = deployment.target === 'dev';
+  const playwright = local && command === 'serve' && mode === 'playwright';
+  const test = playwright ? testEndpoints(deployment.rpc, process.env.E2E_PORT ?? '') : undefined;
   return {
     base: './',
-    cacheDir:
-      process.env.E2E_PORT && /^[0-9]+$/.test(process.env.E2E_PORT)
-        ? 'node_modules/.vite-e2e-' + process.env.E2E_PORT
-        : undefined,
+    cacheDir: test ? 'node_modules/.vite-e2e-' + test.port : undefined,
     plugins: [react(), lockedAbis(abis), !local && publicBundle, releaseBoot()],
     define: {
       __LOCAL__: local,
+      __E2E__: playwright,
       __DEPLOYMENT__: JSON.stringify(deployment),
-      __SCENARIOS__: JSON.stringify(scenarios),
+      __SCENARIOS__: JSON.stringify(playwright ? scenarios : { round: '0', roles: [] }),
     },
     build: {
       target: 'es2022',
@@ -94,7 +95,12 @@ export default defineConfig(() => {
         },
       },
     },
-    server: { host: '127.0.0.1', hmr: process.env.E2E_PORT ? false : undefined },
+    server: {
+      host: '127.0.0.1',
+      port: test?.port,
+      strictPort: playwright,
+      hmr: test ? false : undefined,
+    },
     preview: { host: '127.0.0.1' },
   };
 });

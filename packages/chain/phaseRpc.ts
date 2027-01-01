@@ -8,18 +8,20 @@ import {
   type Hash,
   type PublicClient,
 } from 'viem';
-import phaseAbi from '../../../networks/abis/Phase.json';
+import { anvilInstance } from './anvil';
+import {
+  assertTestIdentity,
+  verifyWalletAccount,
+  verifyWalletBlock,
+  type Identity,
+} from './wallet';
+import phaseAbi from '../../networks/abis/Phase.json';
 
 export type PhaseAction = 'pause' | 'auto' | 'speed' | 'mine' | 'next' | 'sync' | 'sample';
 type Block = { number: bigint; timestamp: bigint };
 type Observation = readonly [readonly bigint[], readonly bigint[], bigint];
 type PhaseInfo = readonly [bigint, bigint];
-type Metadata = {
-  chainId: number;
-  clientVersion: string;
-  forkedNetwork: unknown;
-  instanceId: string;
-};
+type CurrentIdentity = () => Identity | undefined;
 const abi = phaseAbi as Abi;
 
 // Commands such as anvil_mine or eth_sendTransaction must never be retried automatically.
@@ -46,19 +48,9 @@ async function verify(client: PublicClient) {
     url.hash
   )
     throw Error('endpoint');
-  const [chain, metadata] = await Promise.all([
-    client.getChainId(),
-    rpc<Metadata>(client, 'anvil_metadata'),
-  ]);
-  if (
-    chain !== 31337 ||
-    metadata.chainId !== 31337 ||
-    metadata.forkedNetwork ||
-    !metadata.instanceId ||
-    !/^anvil\//i.test(metadata.clientVersion)
-  )
-    throw Error('endpoint');
-  return metadata.instanceId;
+  const [chain, instance] = await Promise.all([client.getChainId(), anvilInstance(client)]);
+  if (chain !== 31337) throw Error('endpoint');
+  return instance;
 }
 
 async function mode(client: PublicClient) {
@@ -156,15 +148,59 @@ async function mine(client: PublicClient, head: Block, blocks: bigint, step: big
   return block;
 }
 
-async function record(client: PublicClient, address: Address, head: Block, step: bigint) {
-  const [from] = await rpc<Address[]>(client, 'eth_accounts');
-  if (!from) throw Error('account');
-  const hash = await rpc<Hash>(client, 'eth_sendTransaction', {
+// Phase.sync is mined manually, so it can't wait for a receipt in sendWrite.
+async function prepareSync(
+  client: PublicClient,
+  address: Address,
+  identity: Identity | undefined,
+  current: CurrentIdentity,
+) {
+  if (!identity) throw Error('account');
+  const from = identity.account;
+  const transaction = {
     from,
     to: address,
     gas: toHex(1_000_000),
     data: encodeFunctionData({ abi, functionName: 'sync' }),
-  });
+  };
+  function assertActive() {
+    if (current() !== identity) throw Error('account');
+  }
+  if (__E2E__ && identity.role) {
+    assertTestIdentity(identity);
+    return {
+      assertActive,
+      send() {
+        assertActive();
+        return rpc<Hash>(client, 'eth_sendTransaction', transaction);
+      },
+    };
+  }
+  const wallet = window.ethereum;
+  if (identity.role || !wallet) throw Error('account');
+  function assertWallet() {
+    assertActive();
+    if (wallet !== window.ethereum) throw Error('account');
+  }
+  await verifyWalletBlock(wallet, from);
+  return {
+    assertActive: assertWallet,
+    async send() {
+      assertWallet();
+      await verifyWalletBlock(wallet, from);
+      await verifyWalletAccount(wallet, from, assertWallet);
+      return wallet.request({ method: 'eth_sendTransaction', params: [transaction] });
+    },
+  };
+}
+
+async function record(
+  client: PublicClient,
+  address: Address,
+  head: Block,
+  step: bigint,
+  hash: Hash,
+) {
   const block = await mine(client, head, 1n, step);
   const receipt = await client.getTransactionReceipt({ hash });
   const logs = parseEventLogs({ abi, eventName: 'PhaseSynchronized', logs: receipt.logs });
@@ -179,24 +215,44 @@ async function record(client: PublicClient, address: Address, head: Block, step:
   return { state, hash };
 }
 
-async function synchronize(client: PublicClient, address: Address, sample: boolean, step: bigint) {
-  const pool = await rpc<{ pending: string; queued: string }>(client, 'txpool_status');
+async function synchronize(
+  client: PublicClient,
+  address: Address,
+  sample: boolean,
+  step: bigint,
+  instance: string,
+  signer: Awaited<ReturnType<typeof prepareSync>>,
+) {
+  const [pool, latest] = await Promise.all([
+    rpc<{ pending: string; queued: string }>(client, 'txpool_status'),
+    verify(client),
+  ]);
+  if (latest !== instance) throw Error('instance');
   if (BigInt(pool.pending) || BigInt(pool.queued)) throw Error('pending');
+  signer.assertActive();
+  await setMode(client, 'pause', 0);
+  async function syncAt(head: Block) {
+    const hash = await signer.send();
+    if ((await verify(client)) !== instance) throw Error('instance');
+    return record(client, address, head, step, hash);
+  }
   let state = await readPhase(client, address);
   if (!sample) {
     if (!state.eligible) throw Error('already');
-    return record(client, address, state, step);
+    return syncAt(state);
   }
 
   if (state.lastBlock !== state.number) {
+    signer.assertActive();
     const head = state.eligible ? state : await mine(client, state, state.remaining - 1n, step);
-    state = (await record(client, address, head, step)).state;
+    state = (await syncAt(head)).state;
   }
   // The baseline itself can change the following length. Include the second tx in the gap.
   const earliest = state.number + state.nextLength + 1n;
   const target = earliest > state.nextStart ? earliest : state.nextStart;
+  signer.assertActive();
   const head = await mine(client, state, target - state.number - 1n, step);
-  const result = await record(client, address, head, step);
+  const result = await syncAt(head);
   const blocks = result.state.number - state.number;
   const elapsed = result.state.timestamp - state.timestamp;
   if (
@@ -215,7 +271,9 @@ export async function controlPhase(
   action: PhaseAction,
   seconds: number,
   instance: string,
+  current: CurrentIdentity,
 ): Promise<ControlResult> {
+  const identity = current();
   if ((await verify(client)) !== instance) throw Error('instance');
   if (
     !Number.isSafeInteger(seconds) ||
@@ -228,11 +286,12 @@ export async function controlPhase(
     await setMode(client, action, seconds);
     return { state: await readPhase(client, address) };
   }
-  await setMode(client, 'pause', 0);
   const step = BigInt(seconds);
   if (action === 'sync' || action === 'sample') {
-    return synchronize(client, address, action === 'sample', step);
+    const signer = await prepareSync(client, address, identity, current);
+    return synchronize(client, address, action === 'sample', step, instance, signer);
   }
+  await setMode(client, 'pause', 0);
   const state = await readPhase(client, address);
   await mine(client, state, action === 'next' ? state.remaining : 1n, step);
   const result = await readPhase(client, address);

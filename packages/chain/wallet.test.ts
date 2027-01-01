@@ -3,6 +3,7 @@ import { sendWrite, type WriteRequest } from './wallet';
 
 const { client, owner, verifyDeployment } = vi.hoisted(() => {
   vi.stubGlobal('__LOCAL__', false);
+  vi.stubGlobal('__E2E__', false);
   return {
     client: {
       getBlock: vi.fn(),
@@ -55,6 +56,7 @@ const send = (request: WriteRequest) => sendWrite(identity, request, () => true,
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal('__LOCAL__', false);
+  vi.stubGlobal('__E2E__', false);
   vi.stubGlobal('window', { ethereum: { request: provider } });
   owner.mockResolvedValue(identity.account);
   client.getBlock.mockResolvedValue({ number: 12n, hash: '0xab' });

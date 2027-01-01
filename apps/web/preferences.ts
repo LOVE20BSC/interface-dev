@@ -31,16 +31,15 @@ export function theme(): Theme {
   const name = saved('theme');
   return name && Object.hasOwn(themes.zh, name) ? (name as Theme) : 'dark';
 }
-export function rolesForTesting(testInstance?: string) {
-  return __LOCAL__ && (local || testInstance) ? __SCENARIOS__.roles : [];
+export function rolesForTesting() {
+  return __E2E__ && local ? __SCENARIOS__.roles : [];
 }
-export function getRole(id: string, testInstance?: string) {
-  const x = rolesForTesting(testInstance).find((item) => item.id === id);
-  return x
-    ? { role: x.id, name: x.name, account: x.address, id: BigInt(x.memberId), testInstance }
-    : undefined;
+export function getRole(id: string) {
+  const x = rolesForTesting().find((item) => item.id === id);
+  return x ? { role: x.id, name: x.name, account: x.address, id: BigInt(x.memberId) } : undefined;
 }
 export function firstIdentity() {
+  if (!__E2E__) return;
   return getRole(saved('role') ?? 'member');
 }
 

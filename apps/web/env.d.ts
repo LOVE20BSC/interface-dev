@@ -1,3 +1,4 @@
+declare const __E2E__: boolean;
 declare const __LOCAL__: boolean;
 declare const __DEPLOYMENT__: {
   target: 'dev' | 'test' | 'prod';

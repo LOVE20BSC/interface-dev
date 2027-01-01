@@ -1,9 +1,6 @@
 import { defineConfig } from '@playwright/test';
-import { endpoint } from './e2e/endpoint';
+import { endpoint, port } from './e2e/endpoint';
 
-const port = Number(process.env.E2E_PORT ?? 5191);
-if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === 8545)
-  throw Error('Invalid E2E_PORT');
 const baseURL = 'http://127.0.0.1:' + port;
 
 export default defineConfig({
@@ -24,8 +21,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'pnpm dev --port ' + port + ' --strictPort',
-    env: { LOVE20_RPC: endpoint.origin, E2E_PORT: String(port) },
+    command: 'pnpm dev --mode playwright',
+    env: { LOVE20_TARGET: 'dev', LOVE20_RPC: endpoint.origin, E2E_PORT: String(port) },
     url: baseURL,
     reuseExistingServer: false,
     timeout: 40000,

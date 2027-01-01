@@ -158,6 +158,7 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   const blocked: string[] = [];
   const reads = new Set([
     'eth_call',
+    'anvil_metadata',
     'anvil_getIntervalMining',
     'eth_getCode',
     'eth_getBalance',

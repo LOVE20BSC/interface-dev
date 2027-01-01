@@ -12,11 +12,18 @@ import {
 } from 'lucide-react';
 import { formatUnits, type Address, type PublicClient } from 'viem';
 import { phaseCopy } from './phaseCopy';
-import { controlPhase, inspectPhase, type PhaseAction, type PhaseState } from './phaseRpc';
+import {
+  controlPhase,
+  inspectPhase,
+  type PhaseAction,
+  type PhaseState,
+} from '../../../packages/chain/phaseRpc';
+import { isWalletCheckError, type Identity } from '../../../packages/chain/wallet';
+import { walletErrorKind } from '../../../packages/chain/walletNetwork';
 import './phase.css';
 
 type Props = {
-  testInstance?: string;
+  currentIdentity: () => Identity | undefined;
   client: PublicClient;
   address: Address;
   lang: 'zh' | 'en';
@@ -39,15 +46,19 @@ type Outcome = {
 };
 
 function failure(error: unknown, fallback: Failure): Failure {
+  if (walletErrorKind(error) === 'rejected') return 'cancelled';
+  if (isWalletCheckError(error)) return 'wallet';
+  if (error instanceof Error && error.message === 'network') return 'endpoint';
   return error instanceof Error && Object.hasOwn(phaseCopy.en.error, error.message)
     ? (error.message as Failure)
     : fallback;
 }
 
-export default function PhasePanel({ client, address, lang, onChange, testInstance }: Props) {
+export default function PhasePanel({ client, address, lang, onChange, currentIdentity }: Props) {
   const t = phaseCopy[lang];
   const [state, setState] = useState<PhaseState>();
   const [failed, setFailed] = useState<Failure>();
+  const [interrupted, setInterrupted] = useState<PhaseState>();
   const [outcome, setOutcome] = useState<Outcome>();
   const [busy, setBusy] = useState<PhaseAction>();
   const [input, setInput] = useState('1');
@@ -64,7 +75,6 @@ export default function PhasePanel({ client, address, lang, onChange, testInstan
       try {
         const latest = await inspectPhase(client, address);
         if (request !== revision.current) return;
-        if (testInstance && latest.instance !== testInstance) throw Error('instance');
         setState(latest);
         setFailed((message) =>
           message === 'read' || message === 'endpoint' ? undefined : message,
@@ -81,7 +91,7 @@ export default function PhasePanel({ client, address, lang, onChange, testInstan
       ++revision.current;
       clearTimeout(timer);
     };
-  }, [client, address, busy, refresh, testInstance]);
+  }, [client, address, busy, refresh]);
 
   async function perform(action: PhaseAction) {
     if (busy || !state) return;
@@ -89,9 +99,17 @@ export default function PhasePanel({ client, address, lang, onChange, testInstan
     setBusy(action);
     setOutcome(undefined);
     setFailed(undefined);
+    setInterrupted(undefined);
     try {
       const step = action === 'pause' || action === 'auto' ? 0 : seconds;
-      const result = await controlPhase(client, address, action, step, state.instance);
+      const result = await controlPhase(
+        client,
+        address,
+        action,
+        step,
+        state.instance,
+        currentIdentity,
+      );
       setState({ ...result.state, instance: state.instance });
       setOutcome({
         action,
@@ -103,6 +121,13 @@ export default function PhasePanel({ client, address, lang, onChange, testInstan
       });
     } catch (error) {
       setFailed(failure(error, 'command'));
+      if (action === 'sync' || action === 'sample') {
+        const latest = await inspectPhase(client, address).catch(() => undefined);
+        if (latest?.instance === state.instance) {
+          setState(latest);
+          setInterrupted(latest);
+        }
+      }
     } finally {
       setBusy(undefined);
       onChange();
@@ -133,6 +158,7 @@ export default function PhasePanel({ client, address, lang, onChange, testInstan
       aria-label={t.refresh}
       onClick={() => {
         setFailed(undefined);
+        setInterrupted(undefined);
         setOutcome(undefined);
         setRefresh((n) => n + 1);
       }}
@@ -206,22 +232,32 @@ export default function PhasePanel({ client, address, lang, onChange, testInstan
 
       {(busy || failed || outcome) && (
         <div className={'phase-feedback' + (failed ? ' error' : '')} role="status">
-          {busy
-            ? t.running + ' · ' + t.action[busy]
-            : failed
-              ? t.error[failed]
-              : outcome && (
-                  <>
-                    <Check size={16} aria-hidden /> {t.success} · {t.action[outcome.action]} · #
-                    {outcome.block}
-                    {outcome.blocks !== undefined && (
-                      <span>
-                        {outcome.blocks} {t.blocks} / {outcome.elapsed} {t.seconds} ·{' '}
-                        {outcome.length} → {outcome.nextLength} {t.blocks}
-                      </span>
-                    )}
-                  </>
+          {busy ? (
+            t.running + ' · ' + t.action[busy]
+          ) : failed ? (
+            <>
+              {t.error[failed]}
+              {interrupted && (
+                <span>
+                  {t.afterStop} · {t.mode[interrupted.mode]} · #{interrupted.number} · {t.recorded}{' '}
+                  {interrupted.synced ? t.phase + ' ' + interrupted.synced : t.noSync}
+                </span>
+              )}
+            </>
+          ) : (
+            outcome && (
+              <>
+                <Check size={16} aria-hidden /> {t.success} · {t.action[outcome.action]} · #
+                {outcome.block}
+                {outcome.blocks !== undefined && (
+                  <span>
+                    {outcome.blocks} {t.blocks} / {outcome.elapsed} {t.seconds} · {outcome.length} →{' '}
+                    {outcome.nextLength} {t.blocks}
+                  </span>
                 )}
+              </>
+            )
+          )}
         </div>
       )}
 

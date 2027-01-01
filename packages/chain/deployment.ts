@@ -7,6 +7,7 @@ import {
   type PublicClient,
   type Address,
 } from 'viem';
+import { anvilInstance } from './anvil';
 
 export const deployment = __DEPLOYMENT__;
 export const addresses = deployment.addresses;
@@ -67,7 +68,11 @@ const references = [
 
 // Direct calls establish the root before delegating subsequent reads to Multicall.
 export async function verifyDeployment() {
-  const [chainId, blockNumber] = await Promise.all([direct.getChainId(), direct.getBlockNumber()]);
+  const [chainId, blockNumber] = await Promise.all([
+    direct.getChainId(),
+    direct.getBlockNumber(),
+    __LOCAL__ ? anvilInstance(direct) : undefined,
+  ]);
   if (chainId !== deployment.chainId || blockNumber < BigInt(deployment.block))
     throw Error('network');
   const [multi, ...links] = await Promise.all([

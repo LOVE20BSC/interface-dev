@@ -17,6 +17,7 @@ import {
   account,
   address,
   client,
+  connectRejectingWallet,
   deployExtraExecutor,
   earnLaunchRight,
   read as readAt,
@@ -34,6 +35,30 @@ import {
   select,
   unit,
 } from './governanceFixture';
+
+test('创建提案时钱包拒签，保留草稿且链上没有新提案', async ({ page }) => {
+  await isolated(page, async () => {
+    await nextRound(page, await read('Vote', 'currentRound'));
+    const owner = account('owner');
+    const requests = await connectRejectingWallet(page);
+    await page.goto('/#/governance?view=create');
+    const title = page.getByTestId('gov-title');
+    await title.fill('拒签后保留草稿');
+    await page.getByTestId('gov-details').fill('拒签检查');
+    await page.getByRole('button', { name: '使用当前钱包' }).click();
+    const proposals = () => read('Submit', 'proposalIds', token, 0n, 0n, false);
+    const before = await proposals();
+    const nonce = await client.getTransactionCount({ address: owner });
+    await page.getByTestId('gov-create-send').click();
+    await expect(page.getByText('已取消签名，可继续编辑。')).toBeVisible();
+    expect(requests).toMatchObject([{ from: owner, to: address('Submit') }]);
+    await expect(page.getByTestId('gov-success')).toHaveCount(0);
+    await expect(title).toHaveValue('拒签后保留草稿');
+    await expect(page.getByTestId('gov-details')).toHaveValue('拒签检查');
+    expect(await proposals()).toEqual(before);
+    expect(await client.getTransactionCount({ address: owner })).toBe(nonce);
+  });
+});
 
 test('轮次切换后推举原提案、创建即推举、保留零票项与唯一名额', async ({ page }) => {
   await isolated(page, async () => {

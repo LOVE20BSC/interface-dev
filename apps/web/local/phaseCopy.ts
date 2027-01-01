@@ -30,7 +30,9 @@ export const phaseCopy = {
     noSync: '还没有同步记录',
     available: '可同步阶段',
     boundary: '只剩一块，同步交易将在下一阶段入块。',
-    sampleHint: '模拟校准会快速推进区块并发送同步交易。每阶段只记录首次同步。',
+    sampleHint:
+      '模拟校准会推进区块，最多需要确认两笔同步交易。取消签名后，已推进的区块和已完成的同步会保留。',
+    afterStop: '操作中断时',
     why: '下一阶段的长度如何计算？',
     explain: (target: bigint, threshold: string) =>
       '同步会选取区块差严格大于当前阶段长度的最近观测。区块差 × ' +
@@ -58,7 +60,9 @@ export const phaseCopy = {
       mode: '出块模式未生效，请刷新后检查节点。',
       boundary: '区块高度或时间与预期不符，请刷新并检查其他出块操作。',
       pending: '有待处理交易，请先挖一块并检查交易结果。',
-      account: '节点没有可发送同步交易的本地账户。',
+      account: '请先连接钱包，再确认同步交易。',
+      wallet: '请检查钱包账户、网络和节点，再重试同步。',
+      cancelled: '已取消同步交易签名。',
       already: '预计入块阶段无法重复同步，请先推进到下一阶段。',
       receipt: '未确认同步事件，请刷新核对链上记录。',
       read: '阶段读取失败，请检查本机节点后刷新。',
@@ -98,7 +102,8 @@ export const phaseCopy = {
     available: 'Next eligible phase',
     boundary: 'One block left. A sync transaction will land in the next phase.',
     sampleHint:
-      'Simulate by mining blocks and sending sync transactions. Each phase records only its first sync.',
+      'Simulation mines blocks and may request two sync transactions. Cancelling a signature keeps blocks already mined and completed syncs.',
+    afterStop: 'When interrupted',
     why: 'How is the next length calculated?',
     explain: (target: bigint, threshold: string) =>
       'Sync uses the latest observation more than one current phase length behind. It multiplies the block gap by ' +
@@ -127,7 +132,9 @@ export const phaseCopy = {
       boundary:
         'The resulting height or time differed. Refresh and check for other mining activity.',
       pending: 'Transactions are pending. Mine a block and check the receipts first.',
-      account: 'No local account is available to send a sync transaction.',
+      account: 'Connect your wallet to confirm the sync transaction.',
+      wallet: 'Check your wallet account, network and RPC before retrying the sync.',
+      cancelled: 'Sync signature cancelled.',
       already: 'This phase cannot record another sync. Advance to the next phase.',
       receipt: 'Could not verify a sync event. Refresh to check on-chain observations.',
       read: 'Could not read the phase. Check the local node and refresh.',

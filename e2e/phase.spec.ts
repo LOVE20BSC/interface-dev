@@ -11,6 +11,7 @@ import {
   type Hash,
 } from 'viem';
 import { endpoint } from './endpoint';
+import { account, connectRejectingWallet } from './launchFixture';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../networks/dev/manifest.json', import.meta.url), 'utf8'),
@@ -203,6 +204,24 @@ test('阶段控制以真实出块、交易和同步观测核对下阶段长度',
       });
       expect(next[1]).toBe(e.args.nextPhaseBlocks);
     }
+
+    await click('auto', '有交易才出块');
+    await page.getByTestId('identity-switch').click();
+    await page.getByRole('button', { name: '断开钱包' }).click();
+    await control('sample').click();
+    const status = page.getByRole('status');
+    await expect(status.filter({ hasText: '请先连接钱包，再确认同步交易。' })).toBeVisible();
+    expect(await mining()).toEqual({ interval: null, auto: true });
+    expect(await height()).toBe(applied.blockNumber);
+
+    const requests = await connectRejectingWallet(page);
+    await control('sync').click();
+    await expect(status.filter({ hasText: '已取消同步交易签名。' })).toContainText(
+      '操作中断时 · 手动出块 · #' + applied.blockNumber + ' · 最近同步 阶段 ' + applied.synced,
+    );
+    expect(requests).toMatchObject([{ from: account('owner'), to: address }]);
+    expect(await mining()).toEqual({ interval: null, auto: false });
+    expect(await inspect()).toEqual(applied);
   } finally {
     try {
       await rpc('anvil_setIntervalMining', 0);

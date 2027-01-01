@@ -32,54 +32,26 @@ export type Identity = {
   id: bigint;
   name: string;
   role?: string;
-  testInstance?: string;
 };
 export const local =
   __LOCAL__ &&
   ['localhost', '127.0.0.1'].includes(location.hostname) &&
   deployment.chainId === 31337;
-export function testingEnabled(identity?: Identity) {
-  return __LOCAL__ && (local || !!(identity?.role && identity.testInstance));
-}
 const busy = new Set<string>();
 
-async function testWallet(identity: Identity) {
-  const url = new URL(deployment.rpc);
+export function assertTestIdentity(identity: Identity) {
   if (
-    !testingEnabled(identity) ||
-    !['127.0.0.1', 'localhost'].includes(url.hostname) ||
-    !url.port ||
-    url.port === '8545' ||
-    url.pathname !== '/' ||
-    url.search ||
-    url.hash ||
-    url.username ||
-    url.password
-  )
-    throw Error('changed');
-  const info = await client.request<{
-    Parameters: [];
-    ReturnType: {
-      chainId: number;
-      clientVersion: string;
-      instanceId: string;
-      forkedNetwork?: unknown;
-    };
-  }>({ method: 'anvil_metadata', params: [] });
-  if (
-    info.chainId !== 31337 ||
-    !info.instanceId ||
-    (!local && info.instanceId !== identity.testInstance) ||
-    info.forkedNetwork ||
-    !/^anvil\//i.test(info.clientVersion)
-  )
-    throw Error('changed');
-  if (
+    !__E2E__ ||
+    !local ||
     !__SCENARIOS__.roles.some(
       (r) => r.id === identity.role && isAddressEqual(r.address, identity.account),
     )
   )
     throw Error('changed');
+}
+
+async function testWallet(identity: Identity) {
+  assertTestIdentity(identity);
   const interval = await client.request<{ Parameters: []; ReturnType: number | null }>({
     method: 'anvil_getIntervalMining',
     params: [],
@@ -92,10 +64,11 @@ async function testWallet(identity: Identity) {
 }
 
 async function verifySigner(identity: Identity) {
-  if (__LOCAL__ && identity.role) {
+  if (__E2E__ && identity.role) {
     await testWallet(identity);
     return;
   }
+  if (identity.role) throw Error('changed');
   const provider = window.ethereum;
   if (!provider) throw Error('changed');
   await verifyWalletBlock(provider, identity.account);
@@ -312,7 +285,7 @@ export async function sendWrite(
     } as const;
     await client.call({ account: identity.account, to: address, data, ...payment, batch: false });
     if (!stillCurrent()) throw Error('changed');
-    if (__LOCAL__ && identity.role) {
+    if (__E2E__ && identity.role) {
       const estimate = await client.estimateGas({
         account: identity.account,
         to: address,
@@ -338,8 +311,7 @@ export async function sendWrite(
     onBroadcast(hash);
     return await confirmWrite(hash, identity.account, call, onBroadcast);
   } catch (error) {
-    if (error && typeof error === 'object' && 'code' in error && error.code === 4001)
-      throw Error('cancelled');
+    if (walletErrorKind(error) === 'rejected') throw Error('cancelled');
     if (hash && !(error instanceof Error && ['failed', 'cancelled'].includes(error.message)))
       throw Error('pending');
     throw error;
