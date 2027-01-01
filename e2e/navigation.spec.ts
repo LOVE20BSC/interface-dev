@@ -257,7 +257,7 @@ test('320 像素下切换六个身份、查看链上记录并保存外观偏好'
   await expect(vote).toContainText('我投出的票 40');
   await vote.getByRole('link', { name: /社群内容共创/ }).click();
   await expect(vote.locator('.ov-info').filter({ hasText: '我支持的验证者' })).toContainText(
-    'Testdev-verifier #6 · 40 票',
+    'Test公共验证者 #6 · 40 票',
   );
   await checkWidth();
 

@@ -16,6 +16,7 @@ import {
 } from 'viem';
 import { recordedFetch, test, expect } from './evidence';
 import { expectedNumber } from './numbers';
+import { submit as submitRoster, type Call } from './rosterFixture';
 import { endpoint } from './endpoint';
 
 const client = createPublicClient({
@@ -639,7 +640,7 @@ test('验证质押 · 本人汇总、候选人链接、退出保票及三次失�
       await expect(ui('stake')).toContainText(expectedNumber(total));
       await ui('voting-2').click();
       await expect(page).toHaveURL(/governance[?]view=candidates&id=2$/);
-      await expect(page.getByRole('dialog')).toContainText('Testdev-verifier #6');
+      await expect(page.getByRole('dialog')).toContainText('Test公共验证者 #6');
       await expect(page.getByRole('dialog')).toContainText('20 票');
       await page.getByRole('button', { name: '关闭', exact: true }).click();
       await page.goBack();
@@ -748,31 +749,6 @@ test('验证质押 · 本人汇总、候选人链接、退出保票及三次失�
   });
 });
 
-// Prepare real, paid memberships in the next join round without changing deployed code.
-async function prepare(contract: string, functionName: string, args: unknown[], eventName: string) {
-  const from = account(1n);
-  const to = addr(contract);
-  const data = encodeFunctionData({ abi: abi(contract), functionName, args });
-  const estimate = await client.estimateGas({ account: from, to, data });
-  const hash = await rpc<Hex>('eth_sendTransaction', {
-    from,
-    to,
-    data,
-    gas: numberToHex((estimate * 12n) / 10n),
-  });
-  const receipt = await client.waitForTransactionReceipt({
-    hash,
-    timeout: 12000,
-    pollingInterval: 50,
-  });
-  expect(receipt.status).toBe('success');
-  const logs = receipt.logs.filter((log) => getAddress(log.address) === to);
-  const [event] = parseEventLogs({ abi: abi(contract), eventName, logs, strict: true });
-  expect(event).toBeDefined();
-  await attach('prepare-' + functionName + '-' + receipt.blockNumber, { from, to, args, event });
-  return event.args as Record<string, unknown>;
-}
-
 test('多群验证 · 实际激活七个新群、连续加载、按名称定位与草稿置顶', async ({ page }) => {
   await isolated(page, async () => {
     const ui = (name: string) => page.getByTestId('verify-' + name);
@@ -789,47 +765,61 @@ test('多群验证 · 实际激活七个新群、连续加载、按名称定位�
     const members: bigint[] = [];
     const name = (n: number) => 'Verify-roster-member-' + n;
     await test.step('通过常规合约调用构建 8 群 14 人，冻结后比对群顺序和第 7 人位置', async () => {
-      await prepare('LOVE20Token', 'approve', [addr('GroupManager'), stake * 7n], 'Approval');
-      await prepare('LOVE20Token', 'approve', [addr('GroupJoin'), amount * 13n], 'Approval');
+      const approve = (spender: string, value: bigint): Call => ({
+        contract: 'LOVE20Token',
+        name: 'approve',
+        args: [addr(spender), value],
+        eventName: 'Approval',
+        expected: { owner: account(1n), spender: addr(spender), value },
+      });
+      const calls = [approve('GroupManager', stake * 7n), approve('GroupJoin', amount * 13n)];
+      const first = (await read<bigint>('MemberNFT', 'totalSupply')) + 1n;
+      const divisor = await read<bigint>('MemberNFT', 'BASE_DIVISOR');
+      let unminted =
+        (await read<bigint>('LOVE20Token', 'MAX_SUPPLY')) -
+        (await read<bigint>('LOVE20Token', 'totalSupply'));
       for (let i = 0; i < 13; i++) {
-        const cost = await read<bigint>('MemberNFT', 'calculateMintCost', [name(i)]);
-        await prepare('LOVE20Token', 'approve', [addr('MemberNFT'), cost], 'Approval');
-        const minted = await prepare('MemberNFT', 'mint', [name(i)], 'MemberMinted');
-        expect(minted).toMatchObject({ name: name(i), cost, owner: account(1n) });
-        const member = minted.memberId as bigint;
+        const member = first + BigInt(i);
+        const cost = unminted / divisor;
+        unminted += cost;
+        calls.push(approve('MemberNFT', cost), {
+          contract: 'MemberNFT',
+          name: 'mint',
+          args: [name(i)],
+          eventName: 'MemberMinted',
+          expected: { name: name(i), cost, owner: account(1n), memberId: member },
+        });
         if (i < 7) {
-          const active = await prepare(
-            'GroupManager',
-            'activateGroup',
-            [...key, member, name(i)],
-            'GroupActivated',
-          );
-          expect(active).toMatchObject({
-            groupId: member,
-            actionId: id,
-            stakeAmount: stake,
-            phase,
+          calls.push({
+            contract: 'GroupManager',
+            name: 'activateGroup',
+            args: [...key, member, name(i)],
+            eventName: 'GroupActivated',
+            expected: { groupId: member, actionId: id, stakeAmount: stake, phase },
           });
           groups.push(member);
         }
         const target = groups.at(-1)!;
         const info = i === 12 ? 'https://example.org/records/12' : '第 ' + (i + 1) + ' 位的资料';
-        const joined = await prepare(
-          'GroupJoin',
-          'join',
-          [...key, target, member, amount, 0n, [info]],
-          'GroupActionJoined',
-        );
-        expect(joined).toMatchObject({
-          round: next,
-          actionId: id,
-          groupId: target,
-          memberId: member,
-          amount,
-          verificationValues: [info],
+        calls.push({
+          contract: 'GroupJoin',
+          name: 'join',
+          args: [...key, target, member, amount, 0n, [info]],
+          eventName: 'GroupActionJoined',
+          expected: {
+            round: next,
+            actionId: id,
+            groupId: target,
+            memberId: member,
+            amount,
+            verificationValues: [info],
+          },
         });
         if (i >= 6) members.push(member);
       }
+      await rpc('anvil_setAutomine', false);
+      await attach('prepare-roster', await submitRoster(calls));
+      await rpc('anvil_setAutomine', true);
       await advance(phase + 1n);
       expect(await read(executor, 'currentVerifyRound')).toBe(next);
       expect(

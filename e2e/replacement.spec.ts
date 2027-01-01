@@ -2,10 +2,11 @@ import { encodeFunctionData, erc20Abi, getAddress, parseEventLogs, toHex, type H
 import { expect, test } from './evidence';
 import { isolated, unit } from './governanceFixture';
 import { account, client, read, rpc, token } from './launchFixture';
+import snapshot from '../networks/dev/airdrop.json' with { type: 'json' };
 import roles from '../networks/dev/scenarios.json' with { type: 'json' };
 
 const member = account('member');
-const recipient = account('provider');
+const recipient = getAddress(snapshot.entries[1].account);
 const identity = roles.roles.find((role) => role.id === 'member')!;
 const transfer = (amount: bigint) =>
   encodeFunctionData({

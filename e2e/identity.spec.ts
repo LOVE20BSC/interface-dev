@@ -165,7 +165,7 @@ async function mintIdentity(page: Page, injected: boolean) {
     if (injected) {
       const sheet = page.getByRole('dialog', { name: '切换身份' });
       await sheet.getByRole('button', { name: '连接钱包', exact: true }).click();
-      await expect(sheet.getByRole('button', { name: '#2 · Testdev-member-1' })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: '#2 · Test行动者' })).toBeVisible();
       await sheet.getByTestId('identity-mint').click();
       await expect(button('identity-switch')).toHaveText('选择 NFT');
     } else {
@@ -186,7 +186,7 @@ async function mintIdentity(page: Page, injected: boolean) {
       await button('pin-nft').click();
       await button('nft-create').click();
     }
-    const duplicate = 'TESTDEV-member-1';
+    const duplicate = 'TEST行动者';
     await button('nft-name').fill(duplicate);
     await expect(page.getByRole('alert')).toContainText('已被使用 #2');
     await expect(button('nft-mint')).toBeDisabled();

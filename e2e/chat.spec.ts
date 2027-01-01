@@ -220,7 +220,7 @@ async function post(page: Page, content: string, id: bigint) {
 }
 async function open(page: Page, role: string) {
   await select(page, role);
-  await page.getByRole('button', { name: /Testdev-member-0.*#1/ }).click();
+  await page.getByRole('button', { name: /Test链群主.*#1/ }).click();
   await expect(page.locator('.ov-message')).toHaveCount(3);
 }
 
@@ -281,8 +281,8 @@ test('链群发言、引用与两类提及按身份定位，黑名单启用、�
       await button(page, '引用回复').click();
       await control(page, 'mention').click();
       await dialog(page).getByRole('combobox').selectOption('name');
-      await page.getByPlaceholder('完整名称').fill('testdev-MEMBER-1');
-      await expect(dialog(page)).toContainText('Testdev-member-1 #2');
+      await page.getByPlaceholder('完整名称').fill('test行动者');
+      await expect(dialog(page)).toContainText('Test行动者 #2');
       await control(page, 'add').click();
       await control(page, 'mention').click();
       await button(page, '@所有人').click();
@@ -394,7 +394,7 @@ test('链群发言、引用与两类提及按身份定位，黑名单启用、�
       await select(page, 'owner');
       await control(page, 'settings').click();
       await control(page, 'banned').click();
-      await expect(dialog(page)).toContainText('设置者 Testdev-member-0 #1');
+      await expect(dialog(page)).toContainText('设置者 Test链群主 #1');
       await dialog(page).getByRole('checkbox').check();
       await control(page, 'remove').click();
       await expect(dialog(page)).toContainText('暂无记录');
@@ -449,7 +449,7 @@ test('链群按成员 NFT 激活，批量设置管理员、发言名单、资格
       await control(page, 'room-2').click();
       await control(page, 'activate').click();
       await expect(control(page, 'settings')).toBeVisible();
-      await expect(page.locator('.chat-header')).toContainText('Testdev-member-1 · 链群 #2');
+      await expect(page.locator('.chat-header')).toContainText('Test行动者 · 链群 #2');
       expect(await config(owner)).toMatchObject({
         owner: operator,
         activated: true,
@@ -1139,7 +1139,7 @@ test('普通未读、全体和个人提及去重定位第 7 条，拒签后从�
       await expect(control(page, 'toggle-post')).toHaveCount(0);
       await close(page);
       await page.getByTestId('identity-switch').click();
-      await button(page, '#1 · Testdev-member-0').click();
+      await button(page, '#1 · Test链群主').click();
       await expect(button(page, '关注')).toBeVisible();
       await control(page, 'content').fill('签名前保留草稿');
       const nonce = await client.getTransactionCount({ address: owner });
@@ -1170,7 +1170,7 @@ test('普通未读、全体和个人提及去重定位第 7 条，拒签后从�
       await post(page, '补充说明', 6n);
       await control(page, 'mention').click();
       await page.getByPlaceholder('NFT 编号').fill('  #2  ');
-      await expect(dialog(page)).toContainText('Testdev-member-1 #2');
+      await expect(dialog(page)).toContainText('Test行动者 #2');
       await control(page, 'add').click();
       await post(page, '请成员二核对内容', 7n);
       await post(page, '下一条不含提及', 8n);

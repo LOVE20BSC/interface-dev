@@ -206,7 +206,7 @@ async function installWallet(page: Page, mode: WalletMode) {
     },
     {
       account: mode === 'noNft' ? newcomer : String(partner.address),
-      alternative: String(member.address),
+      alternative: newcomer,
       rpc: endpoint.href,
       mode,
     },
@@ -420,7 +420,12 @@ test('连接后未选 NFT 就关闭面板，重开时保留钱包并可直接选
   await expect(identity).toHaveText('');
   await identity.click();
   await connect.click();
-  await expect(nft).toBeVisible();
+  for (const role of roles) {
+    expect(role.address).toBe(partner.address);
+    await expect(
+      sheet.getByRole('button', { name: '#' + role.memberId + ' · ' + role.name }),
+    ).toBeVisible();
+  }
   await close.click();
   await expect(sheet).toHaveCount(0);
   await expect(identity).toHaveText('选择 NFT');
@@ -512,9 +517,7 @@ test('刷新验证期间切换账户，旧账户的校验结果不能恢复连�
   await expect(page.getByRole('main').getByRole('button', { name: '连接钱包' })).toBeVisible();
   await expect(identity).toHaveText('');
   const switched = await recordWallet(page);
-  expect(switched.find((item) => item.method === 'accountsChanged')?.params).toEqual([
-    [member.address],
-  ]);
+  expect(switched.find((item) => item.method === 'accountsChanged')?.params).toEqual([[newcomer]]);
   expect(
     switched.every(({ method }) =>
       ['eth_accounts', 'eth_chainId', 'accountsChanged'].includes(method),
@@ -575,7 +578,7 @@ test('钱包已连接但 NFT 名单加载失败，原地重试不重复授权，
   const trace = await recordWallet(page);
   await verifyMember(trace);
   expect(trace).toEqual(initial);
-  await emitWalletEvent(page, 'accountsChanged', [member.address]);
+  await emitWalletEvent(page, 'accountsChanged', [newcomer]);
   await expect(nft).toHaveCount(0);
   await expect(identity).toHaveText('');
   await expect(connect).toBeVisible();
@@ -956,7 +959,8 @@ test('钱包拒签后仍可铸造，切换账户或网络清除身份，社区�
   const head = await client.getBlockNumber();
   expect(await state(head)).toEqual(before);
   expect(head).toBe(initial);
-  await change('accountsChanged', [member.address]);
+  await change('accountsChanged', [newcomer]);
+  await emitWalletEvent(page, 'accountsChanged', [member.address]);
   await connect(member);
   await change('chainChanged', '0x38');
 

@@ -695,14 +695,10 @@ test('激活前按 NFT 名称预供，按身份校验成员关系和金额，激
 });
 test('分享邀请、受助 NFT 和绑定核对，追加与自有出资混合后撤销仅退还资助部分', async ({ page }) => {
   await scenario(page, 3n, async () => {
-    const provider = account(3n);
     const actor = account(2n);
+    expect(account(3n)).toBe(actor);
     const escrow = address('GroupJoin');
-    const [initial, ownBefore, pool] = await Promise.all([
-      wallet(provider),
-      wallet(actor),
-      wallet(escrow),
-    ]);
+    const [ownBefore, pool] = await Promise.all([wallet(actor), wallet(escrow)]);
     const quotaAmount = 200n * unit;
     const inUse = 100n * unit;
     await ui(page, 'open-provider').click();
@@ -786,8 +782,7 @@ test('分享邀请、受助 NFT 和绑定核对，追加与自有出资混合后
     await expect(ui(page, 'quota-impact')).toContainText(fmt(quotaAmount));
     await expect(ui(page, 'quota-impact')).toContainText(fmt(own));
     await quota(1n, 3n, 2n, 0n, 0n, 0n, revoke.block);
-    expect(await wallet(provider, revoke.block)).toBe(initial + quotaAmount);
-    expect(await wallet(actor, revoke.block)).toBe(ownBefore - own);
+    expect(await wallet(actor, revoke.block)).toBe(ownBefore - own + quotaAmount);
     expect(await wallet(escrow, revoke.block)).toBe(pool + own - quotaAmount);
     expect(
       await read('GroupJoin', 'joinInfo', [token, joining, 1n, 2n], revoke.block),

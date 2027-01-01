@@ -131,7 +131,7 @@ async function inspect(options, record) {
             role.id === id &&
             role.memberId === String(index + 1) &&
             role.name?.trim() &&
-            isAddressEqual(role.address, accounts[index]),
+            isAddressEqual(role.address, accounts[0]),
         ),
       ),
     '场景角色与本次部署不符',

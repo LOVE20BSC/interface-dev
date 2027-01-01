@@ -352,7 +352,7 @@ test('链群行动 · 退出后仍可补铸，两项得分、合并铸造和余�
     for (const row of rows) {
       await expect(ui('card-' + row.id)).toContainText(brief(row.reward));
       await ui('details-' + row.id).click();
-      await expect(ui('card-' + row.id)).toContainText('Testdev-verifier #6');
+      await expect(ui('card-' + row.id)).toContainText('Test公共验证者 #6');
       await expect(ui('card-' + row.id)).toContainText('复算与合约一致');
       await ui('select-' + row.id).check();
     }
@@ -556,10 +556,9 @@ test('链群服务 · 群主封顶与实际销毁，再切公共验证者按贡�
     expect(paid.burn).toBeGreaterThan(0n);
     const owner = role('owner').address;
     const verifier = role('verifier').address;
-    const [balanceBefore, supply, verifierBefore] = await Promise.all([
+    const [balanceBefore, supply] = await Promise.all([
       balance(owner, block),
       read('LOVE20Token', 'totalSupply', [], block),
-      balance(verifier, block),
     ]);
     expect(await read(service, 'groupOwnerReward', [...key, 1n], block)).toEqual([
       paid.owner,
@@ -612,6 +611,7 @@ test('链群服务 · 群主封顶与实际销毁，再切公共验证者按贡�
       round,
     ]);
     await choose(page, 'verifier');
+    const verifierBefore = await balance(verifier, result.block);
     await expect(card).toContainText('本人验证贡献');
     await expect(card).toContainText(amount(paid.verifier));
     await card

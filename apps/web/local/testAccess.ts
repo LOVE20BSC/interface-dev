@@ -54,7 +54,6 @@ export async function verifyTestAccess() {
   if (
     roles.length !== required.length ||
     !required.every((id) => roles.some((role) => role.id === id)) ||
-    new Set(roles.map((role) => role.address.toLowerCase())).size !== roles.length ||
     new Set(roles.map((role) => role.memberId)).size !== roles.length
   )
     throw Error('scenarios');

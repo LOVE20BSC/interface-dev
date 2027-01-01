@@ -97,6 +97,13 @@ it.each([
   await expect(verifyTestAccess()).rejects.toThrow('network');
 });
 
+it('accepts six distinct NFTs held by one verified wallet', async () => {
+  const address = roles[0].address;
+  vi.stubGlobal('__SCENARIOS__', { roles: roles.map((role) => ({ ...role, address })) });
+  mock.owner.mockResolvedValue(address);
+  await expect(verifyTestAccess()).resolves.toBe(metadata.instanceId);
+});
+
 it('rejects incomplete or duplicated scenario roles', async () => {
   vi.stubGlobal('__SCENARIOS__', { roles: roles.slice(1) });
   await expect(verifyTestAccess()).rejects.toThrow('scenarios');

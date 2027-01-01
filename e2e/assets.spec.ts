@@ -21,6 +21,7 @@ import {
   type Hex,
 } from 'viem';
 import manifest from '../networks/dev/manifest.json' with { type: 'json' };
+import snapshotAccounts from '../networks/dev/airdrop.json' with { type: 'json' };
 import scenario from '../networks/dev/scenarios.json' with { type: 'json' };
 import { recordedFetch, test, expect } from './evidence';
 import { endpoint } from './endpoint';
@@ -32,8 +33,9 @@ const client = createPublicClient({
 });
 const role = (name: string) => scenario.roles.find((item) => item.id === name)!;
 const member = getAddress(role('member').address);
-const provider = getAddress(role('provider').address);
-const owner = getAddress(role('owner').address);
+// Payment recipients must be distinct even though all six identities share a signer.
+const provider = getAddress(snapshotAccounts.entries[1].account);
+const recipient = getAddress(snapshotAccounts.entries[2].account);
 type Contract = keyof typeof manifest.contracts;
 const addr = (contract: Contract) => getAddress(manifest.contracts[contract].address);
 const abi = (contract: Contract) =>
@@ -542,6 +544,7 @@ test('钱包已持有 NFT 但未选择身份 · 账户资产、转账与交易�
 
 test('按 NFT 和名称单笔转账 · 变更持有人后退回重查，确认地址、回执和草稿', async ({ page }) => {
   await isolated(page, 'assets', async () => {
+    await fixture(member, 'MemberNFT', 'transferFrom', [member, provider, 3n]);
     await page.getByRole('link', { name: '转账', exact: true }).click();
     const { ui, asset, submit, button } = controls(page);
     await expect(asset.locator('option')).toHaveCount(4);
@@ -575,23 +578,23 @@ test('按 NFT 和名称单笔转账 · 变更持有人后退回重查，确认�
     await ui('review').click();
     const before = await balance(token, member);
     expect(await read('MemberNFT', 'ownerOf', [3n])).toBe(provider);
-    const events = await fixture(provider, 'MemberNFT', 'transferFrom', [provider, owner, 3n]);
+    const events = await fixture(provider, 'MemberNFT', 'transferFrom', [provider, recipient, 3n]);
     expect(events.find((e) => e.eventName === 'Transfer')?.args).toMatchObject({
       from: provider,
-      to: owner,
+      to: recipient,
       tokenId: 3n,
     });
-    expect(await read('MemberNFT', 'ownerOf', [3n])).toBe(owner);
+    expect(await read('MemberNFT', 'ownerOf', [3n])).toBe(recipient);
     await ui('submit').click();
     await expect(page.getByText(/NFT 持有人已变更/)).toBeVisible();
-    await expect(ui('recipient')).toContainText(owner);
+    await expect(ui('recipient')).toContainText(recipient);
     await expect(ui('amount')).toHaveValue('1.25');
     expect(await balance(token, member)).toBe(before);
     await ui('review').click();
-    await expect(ui('recipient')).toContainText(owner);
-    await submit(token, [owner], [(unit * 5n) / 4n]);
+    await expect(ui('recipient')).toContainText(recipient);
+    await submit(token, [recipient], [(unit * 5n) / 4n]);
     await expect(ui('receipt')).toContainText(role('provider').name + ' #3');
-    await expect(ui('receipt')).toContainText(owner);
+    await expect(ui('receipt')).toContainText(recipient);
     await button('按地址').click();
     await expect(ui('to')).toHaveValue(provider);
     await expect(ui('amount')).toHaveValue('2');
@@ -602,6 +605,7 @@ test('按 NFT 和名称单笔转账 · 变更持有人后退回重查，确认�
 
 test('批量 NFT 转账 · 按需授权、重复地址、自转净额以及单笔 Gas', async ({ page }) => {
   await isolated(page, 'transfer', async () => {
+    await fixture(member, 'MemberNFT', 'transferFrom', [member, provider, 3n]);
     const { ui, button, submit } = controls(page);
     expect(await approved()).toBe(0n);
     const block = await client.getBlockNumber();
@@ -667,10 +671,10 @@ test('原生币单笔与批量按地址 · 调用参数、交易费、余额与�
   await isolated(page, 'transfer', async () => {
     const { ui, asset, button, submit } = controls(page);
     await asset.selectOption(zeroAddress);
-    await ui('to').fill(owner);
+    await ui('to').fill(recipient);
     await ui('amount').fill('0.25');
     await ui('review').click();
-    await submit(zeroAddress, [owner], [unit / 4n]);
+    await submit(zeroAddress, [recipient], [unit / 4n]);
     await button('批量转账').click();
     await reject('batchTransferNative', [[provider], [unit], 0n], 'ZeroGasLimit');
     await reject('batchTransferNative', [[provider], [unit], 100000n], 'NativeValueMismatch', [
@@ -717,12 +721,12 @@ test('钱包授权开关 · 最大授权、关闭保留、按合约清零', asyn
     await dialog.getByRole('button', { name: '确认开启无限额度授权' }).click();
     await expect(toggle).toBeChecked();
     await choose(page, 'owner');
-    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeChecked();
     await choose(page, 'member');
     await expect(toggle).toBeChecked();
     await page.goto('/#/transfer');
     await button('批量转账').click();
-    await ui('rows').fill(owner + ' 0.125');
+    await ui('rows').fill(recipient + ' 0.125');
     await ui('review').click();
     const preview = page.getByTestId('approval-preview');
     await expect(preview).toContainText('无限额度授权');
@@ -730,7 +734,7 @@ test('钱包授权开关 · 最大授权、关闭保留、按合约清零', asyn
     await expect(preview).toContainText(batch);
     await expect(preview).toContainText(token);
     await expect(preview).toContainText('直至撤销授权');
-    const receipt = await submit(token, [owner], [unit / 8n], 100000n);
+    const receipt = await submit(token, [recipient], [unit / 8n], 100000n);
     const approvals = await client.getContractEvents({
       address: token,
       abi: erc20Abi,
@@ -782,7 +786,7 @@ test('钱包 LP 双币折算 · 真实组池后转出 LP 和封装币', async ({
     const before = await balance(pair, member);
     await reject(
       'batchTransferERC20',
-      [pair, [owner], [before + 1n], 100000n],
+      [pair, [recipient], [before + 1n], 100000n],
       'ERC20InsufficientBalance',
       [pair, member, before + 1n, before],
     );
@@ -852,12 +856,12 @@ test('同时到账 · 批量转账按钱包列出真实差额', async ({ page })
     const { ui, button, submit } = controls(page);
     await reject(
       'batchTransferERC20',
-      [token, [provider, owner], [unit], 100000n],
+      [token, [provider, recipient], [unit], 100000n],
       'ArrayLengthMismatch',
       [2n, 1n],
     );
     await button('批量转账').click();
-    await ui('rows').fill(provider + ' 2\n' + owner + ' 3');
+    await ui('rows').fill(provider + ' 2\n' + recipient + ' 3');
     await ui('review').click();
     await page.route(endpoint.href, async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();
@@ -870,7 +874,7 @@ test('同时到账 · 批量转账按钱包列出真实差额', async ({ page })
             call.method === 'eth_sendTransaction' && getAddress(call.params[0].to) === batch,
         )
       ) {
-        const third = getAddress(role('verifier').address);
+        const third = getAddress(snapshotAccounts.entries[3].account);
         const transfer = await fixture(third, 'LOVE20Token', 'transfer', [provider, unit]);
         expect(transfer.find((e) => e.eventName === 'Transfer')?.args).toEqual({
           from: third,
@@ -880,9 +884,9 @@ test('同时到账 · 批量转账按钱包列出真实差额', async ({ page })
       }
       return route.fallback();
     });
-    await submit(token, [provider, owner], [2n * unit, 3n * unit], 100000n, unit);
+    await submit(token, [provider, recipient], [2n * unit, 3n * unit], 100000n, unit);
     await expect(ui('result-' + provider).getByRole('alert')).toHaveText('差额 1 TestLOVE20');
-    await expect(ui('result-' + owner)).toContainText('余额相符');
+    await expect(ui('result-' + recipient)).toContainText('余额相符');
   });
 });
 
@@ -1047,7 +1051,7 @@ test('治理质押 · 解锁阶段的前一块与首块，五种主题和中英�
     const stake = await read<bigint[]>('Stake', 'memberStake', [token, 1n]);
     const phase = await read('Phase', 'currentPhase');
     const until = phase + stake[2] + 1n;
-    const logs = await fixture(owner, 'Stake', 'unstake', [token, 1n]);
+    const logs = await fixture(member, 'Stake', 'unstake', [token, 1n]);
     expect(logs.find((e) => e.eventName === 'Unstaked')?.args).toMatchObject({
       tokenAddress: token,
       memberId: 1n,
@@ -1065,7 +1069,7 @@ test('治理质押 · 解锁阶段的前一块与首块，五种主题和中英�
       'UnlockRoundNotReached',
       [until - 1n, until - 1n],
       'Stake',
-      owner,
+      member,
     );
     await expect(page.getByText('解锁中 · 第 ' + until + ' 阶段可取回')).toBeVisible();
     await expect(page.getByTestId('asset-liquidity')).toContainText(
@@ -1088,7 +1092,7 @@ test('治理质押 · 解锁阶段的前一块与首块，五种主题和中英�
       await page.getByRole('link', { name: en ? 'Send' : '转账', exact: true }).click();
       await page.getByRole('button', { name: en ? 'By NFT' : '按 NFT', exact: true }).click();
       await page.getByTestId('transfer-to').fill('3');
-      await expect(page.getByTestId('transfer-recipient')).toContainText(provider);
+      await expect(page.getByTestId('transfer-recipient')).toContainText(member);
       await width(page);
       await page.goto('/#/approval');
       await expect(page.getByRole('switch')).toHaveText(en ? 'Unlimited approval' : '无限额度授权');

@@ -110,6 +110,10 @@ test('我的 · 成员 #2 共用参与明细和待处理，链群停用后从提
     const positionKey = [token, round, actionId, memberId];
     const original = await read<Position>('GroupJoin', 'joinInfo', positionKey);
     const balance = () => read('LOVE20Token', 'balanceOf', [member]);
+    const stake = await read('GroupManager', 'requiredGroupActivationStakeAmount', [
+      token,
+      actionId,
+    ]);
     const before = await balance();
     expect(original.ownAmount).toBeGreaterThan(0n);
     await test.step('群主仅停用行动 #2，成员仍有原持仓', async () => {
@@ -118,10 +122,6 @@ test('我的 · 成员 #2 共用参与明细和待处理，链群停用后从提
       await ui('group-action-2').click();
       await expect(ui('group-status')).toHaveText('已激活');
       expect(await read('GroupManager', 'isGroupActive', groupKey)).toBe(true);
-      const stake = await read('GroupManager', 'requiredGroupActivationStakeAmount', [
-        token,
-        actionId,
-      ]);
       await ui('group-deactivate').click();
       const event = await confirm(page, 'group');
       expect(event('GroupDeactivated')).toMatchObject({
@@ -133,7 +133,7 @@ test('我的 · 成员 #2 共用参与明细和待处理，链群停用后从提
       });
       await expect(ui('group-status')).toHaveText('已停用');
       expect(await read('GroupJoin', 'joinInfo', positionKey)).toEqual(original);
-      expect(await balance()).toBe(before);
+      expect(await balance()).toBe(before + stake);
       await ui('nav-apps').click();
       await choose('member');
     });
@@ -267,7 +267,7 @@ test('我的 · 成员 #2 共用参与明细和待处理，链群停用后从提
         amount: original.ownAmount,
         providerId: 0n,
       });
-      expect(await balance()).toBe(before + original.ownAmount);
+      expect(await balance()).toBe(before + stake + original.ownAmount);
       expect(await read('GroupJoin', 'joinedAmountByMemberId', positionKey)).toBe(0n);
       expect(await read('GroupJoin', 'currentActionIdsByMemberId', indexKey)).toEqual([[1n], 1n]);
       await expect(ui('action-join')).toBeVisible();

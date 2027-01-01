@@ -251,12 +251,12 @@ test('治理者 #5 在两个行动分别选举、混合批量投票、单项追�
       expect(await tally()).toEqual([53n, 33n, 40n, 15n].map((n) => n * unit));
       await ui('success').locator('..').getByRole('link', { name: '我的治理记录' }).click();
       await checkAmount('history-line', line);
-      await expect(ui('row-2')).toContainText('Testdev-member-0 #1 · 12 票');
-      await expect(ui('row-2')).toContainText('Testdev-verifier #6 · 20 票');
+      await expect(ui('row-2')).toContainText('Test链群主 #1 · 12 票');
+      await expect(ui('row-2')).toContainText('Test公共验证者 #6 · 20 票');
       await expect(ui('row-2')).toContainText('只投提案 · 1 票');
       await checkWidth(page);
       await ui('history-round').selectOption(String(round - 1n));
-      await expect(ui('row-1')).toContainText('Testdev-verifier #6 · 40 票');
+      await expect(ui('row-1')).toContainText('Test公共验证者 #6 · 40 票');
       const previous = await read('Vote', 'totalVoteAmount', token, round - 1n);
       await checkAmount('history-line', (previous * ratio + unit - 1n) / unit);
       const selector = toFunctionSelector(
@@ -388,7 +388,7 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
       await ui('amount-2').fill(formatEther(gap));
       await ui('candidates-2').click();
       await ui('person-1')
-        .getByRole('button', { name: /Testdev-member-0/ })
+        .getByRole('button', { name: /Test链群主/ })
         .click();
       await expect(ui('person-1')).toContainText(statement);
       await expect(ui('person-1')).toContainText('参选轮次第 ' + round + ' 轮');
@@ -566,7 +566,7 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
       await ui('success').locator('..').getByRole('link', { name: '投票支持 #2' }).click();
       await ui('candidates-2').click();
       await ui('person-1')
-        .getByRole('button', { name: /Testdev-member-0/ })
+        .getByRole('button', { name: /Test链群主/ })
         .click();
       await expect(ui('person-1')).toContainText(nextStatement);
       await ui('candidate-round').selectOption(String(round));
@@ -574,7 +574,7 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
       await expect(ui('registration-2')).toHaveCount(0);
       await expect(dialog.getByRole('button', { name: '对比' })).toHaveCount(0);
       await ui('person-1')
-        .getByRole('button', { name: /Testdev-member-0/ })
+        .getByRole('button', { name: /Test链群主/ })
         .click();
       await expect(ui('person-1')).toContainText(statement);
       await expect(ui('person-1')).toContainText('#512 票');

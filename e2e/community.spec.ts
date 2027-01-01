@@ -64,8 +64,8 @@ async function revert(
 }
 test('创世空投 · 按未用份额复算，签名后核对余额、事件与重复铸造错误', async ({ page }) =>
   isolated(async () => {
-    const sender = account('verifier');
-    const entry = snapshot.entries.find((e) => getAddress(e.account) === sender)!;
+    const entry = snapshot.entries[manifest.params.seedMemberCount];
+    const sender = getAddress(entry.account);
     const share = BigInt(entry.share);
     const balance = () => read('LOVE20Token', 'balanceOf', [sender]);
     type Info = {
@@ -85,7 +85,33 @@ test('创世空投 · 按未用份额复算，签名后核对余额、事件与�
     await page.setViewportSize({ width: 320, height: 750 });
     await page.goto('/#/airdrop');
     await ui('identity-switch').click();
-    await ui('identity-verifier').click();
+    const claim = encodeFunctionData({
+      abi: abi('AirdropDistributor'),
+      functionName: 'claim',
+      args: [token, share, entry.proof],
+    });
+    await page.exposeFunction(
+      'claimRequest',
+      async ({ method, params = [] }: { method: string; params?: unknown[] }) => {
+        if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [sender];
+        if (method === 'eth_sendTransaction') {
+          expect(params[0]).toMatchObject({
+            from: sender,
+            to: address('AirdropDistributor'),
+            data: claim,
+          });
+        } else if (!['eth_chainId', 'eth_getBlockByNumber'].includes(method)) throw Error(method);
+        return rpc(method, ...params);
+      },
+    );
+    await page.evaluate(() => {
+      Object.assign(window, {
+        ethereum: { on() {}, removeListener() {}, request: Reflect.get(window, 'claimRequest') },
+      });
+    });
+    await page.getByRole('button', { name: '连接钱包', exact: true }).click();
+    await expect(page.getByTestId('identity-switch')).toHaveText('选择 NFT');
+    await page.goto('/#/airdrop');
     await expect(ui('airdrop-quote')).toHaveText(expectedNumber(expected) + ' TestLOVE20');
     const start = await client.getBlockNumber();
     await ui('airdrop-send').click();

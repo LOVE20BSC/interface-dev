@@ -2,10 +2,8 @@ import {
   BaseError,
   ContractFunctionRevertedError,
   decodeFunctionData,
-  encodeFunctionData,
   formatEther,
   getAddress,
-  parseEventLogs,
   toHex,
   type Address,
   type Hex,
@@ -14,6 +12,7 @@ import { endpoint } from './endpoint';
 import { expect, test } from './evidence';
 import { expectedNumber } from './numbers';
 import { abi, account, address, client, read, rpc, token } from './launchFixture';
+import { submit, type Call } from './rosterFixture';
 import { createLpAction } from './actionFixture';
 
 const owner = account('owner');
@@ -27,53 +26,6 @@ const last = 144n;
 const members = Array.from({ length: 138 }, (_, i) => 7n + BigInt(i));
 const groups = members.filter((member) => member <= group);
 const label = (member: bigint) => 'Round-history-member-' + member;
-
-type Call = {
-  contract: Parameters<typeof address>[0];
-  name: string;
-  args: unknown[];
-  eventName: string;
-  expected: Record<string, unknown>;
-  target?: Address;
-};
-
-// Queue ordinary transactions from one unlocked test account. Mining a group
-// of requests per block lets the roster fit into the actual joining phase.
-async function submit(calls: Call[], from = owner) {
-  const events = [];
-  let nonce = await client.getTransactionCount({ address: from });
-  for (let i = 0; i < calls.length; i += 9) {
-    const page = calls.slice(i, i + 9);
-    const hashes: Hex[] = [];
-    for (const { contract, name, args, target } of page) {
-      const data = encodeFunctionData({ abi: abi(contract), functionName: name, args });
-      hashes.push(
-        await rpc<Hex>('eth_sendTransaction', {
-          from,
-          to: target ?? address(contract),
-          data,
-          nonce: toHex(nonce++),
-          gas: toHex(5_000_000n),
-        }),
-      );
-    }
-    await rpc('anvil_mine', '0x1');
-    const receipts = await Promise.all(
-      hashes.map((hash) => client.getTransactionReceipt({ hash })),
-    );
-    for (const [index, receipt] of receipts.entries()) {
-      const { contract, name, eventName, target, expected } = page[index];
-      expect(receipt.status, name + ' ' + receipt.transactionHash).toBe('success');
-      const logs = receipt.logs.filter(
-        (log) => getAddress(log.address) === (target ?? address(contract)),
-      );
-      const [event] = parseEventLogs({ abi: abi(contract), logs, eventName, strict: true });
-      expect(event?.args).toMatchObject(expected);
-      events.push(event);
-    }
-  }
-  return events;
-}
 
 function approve(spender: Address, value: bigint, target?: Address): Call {
   return {
@@ -335,9 +287,9 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
         details.getByText(formatEther(amount) + ' × 60 = ' + formatEther(amount * 60n)),
       ).toBeVisible();
       await page.getByText('候选与得票', { exact: true }).click();
-      await expect(ui('action-history')).toContainText('Testdev-verifier #6');
+      await expect(ui('action-history')).toContainText('Test公共验证者 #6');
       await page.getByText(/^投票人 ·/).click();
-      await expect(ui('action-history')).toContainText('Testdev-member-4 #5');
+      await expect(ui('action-history')).toContainText('Test治理者 #5');
       await page.getByRole('link', { name: '公共验证' }).click();
       await expect(ui('verify-groups')).toContainText('1 / 129');
       await expect(ui('verify-total')).toHaveText(expectedNumber(total));
