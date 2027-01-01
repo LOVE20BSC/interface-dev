@@ -54,7 +54,7 @@ function Rules({ ctx, data, action }: DetailProps) {
               <NumberValue value={service.data.multiplier} lang={ctx.lang} />×
             </Fact>
             {service.data.layers.map((n, i) => (
-              <Fact key={i} label={t.layer(i)}>
+              <Fact key={i} label={t.layer(i + 1)}>
                 <PercentValue ratio={n} lang={ctx.lang} />
               </Fact>
             ))}

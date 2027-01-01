@@ -2,19 +2,44 @@ import { useHistorySnapshot } from '../useBlockQuery';
 import { useState } from 'react';
 import { isAddressEqual } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
-import { readAsset } from '../actions/read';
 import { Amount, Fact, useSnapshot } from '../actions/shared';
 import type { FeatureProps } from '../feature';
 import { pages } from '../overview/read';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
-import { groupReader, members, page, proposal, relationAddress, type Asset } from './read';
+import {
+  contributions,
+  groupReader,
+  members,
+  page,
+  proposal,
+  relationAddress,
+  type Asset,
+} from './read';
 
 async function relationships(ctx: FeatureProps) {
   const { memberId, token } = ctx;
   const read = groupReader(ctx);
   const relation = await relationAddress(ctx);
-  const [upstream, downstream, maxDepth] = await Promise.all([
+  async function parentPath(groupId: bigint) {
+    const ids: bigint[] = [];
+    const phases: bigint[] = [];
+    let current = memberId;
+    while (current !== groupId) {
+      const [parents, established, count] = await read<[bigint[], bigint[], bigint]>(
+        'GroupMemberRelation',
+        'parentPath',
+        [groupId, current, 32n],
+        relation,
+      );
+      ids.push(...parents.slice(0, Number(count)));
+      phases.push(...established.slice(0, Number(count)));
+      if (!count || count < BigInt(parents.length)) break;
+      current = ids[ids.length - 1];
+    }
+    return { ids, phases };
+  }
+  const [upstream, downstream] = await Promise.all([
     pages<bigint>((offset) =>
       read(
         'GroupMemberRelation',
@@ -31,24 +56,17 @@ async function relationships(ctx: FeatureProps) {
         relation,
       ),
     ),
-    read<bigint>('GroupActionExecutor', 'MAX_PROVIDER_LAYERS'),
   ]);
   const groups = await members(ctx, [...new Set([...upstream, ...downstream])]);
   return Promise.all(
     groups.map(async (group) => {
-      const key = [group.id, memberId];
-      const [[ids, phases, count], children, actions] = await Promise.all([
-        read<[bigint[], bigint[], bigint]>(
-          'GroupMemberRelation',
-          'parentPath',
-          [...key, maxDepth],
-          relation,
-        ),
+      const [{ ids, phases }, children, actions] = await Promise.all([
+        parentPath(group.id),
         pages<{ id: bigint; phase: bigint }>(async (offset) => {
           const [ids, phases, total] = await read<[bigint[], bigint[], bigint]>(
             'GroupMemberRelation',
             'memberIdsByParentId',
-            [...key, ...page(offset)],
+            [group.id, memberId, ...page(offset)],
             relation,
           );
           return [ids.map((id, i) => ({ id, phase: phases[i] })), total];
@@ -58,7 +76,7 @@ async function relationships(ctx: FeatureProps) {
         ),
       ]);
       const [parents, people, depths] = await Promise.all([
-        members(ctx, ids.slice(0, Number(count))),
+        members(ctx, ids),
         members(
           ctx,
           children.map((c) => c.id),
@@ -109,7 +127,11 @@ export function Relationships({ ctx }: { ctx: FeatureProps }) {
               <div className="act-inset">
                 <h3>{t.upstream}</h3>
                 {parents.map((p, i) => (
-                  <Fact testId={'relation-layer-' + i} key={String(p.id)} label={t.level(i)}>
+                  <Fact
+                    testId={'relation-layer-' + (i + 1)}
+                    key={String(p.id)}
+                    label={t.level(i + 1)}
+                  >
                     {p.name} #{String(p.id)}
                     <small>{t.phase(p.phase)}</small>
                   </Fact>
@@ -145,82 +167,25 @@ export function Relationships({ ctx }: { ctx: FeatureProps }) {
   );
 }
 
-async function contributions(ctx: FeatureProps, round: bigint) {
-  const { token, memberId } = ctx;
-  const read = groupReader(ctx);
-  const key = [token, round];
-  const [external, owned, asset] = await Promise.all([
-    pages<bigint>((offset) =>
-      read('GroupActionExecutor', 'groupIdsWithProviderRewardByProviderId', [
-        ...key,
-        memberId,
-        ...page(offset),
-      ]),
-    ),
-    // The provider index only lists external providers. Include the owner's own group from the join snapshot.
-    pages<bigint>((offset) =>
-      read('GroupJoin', 'actionIdsByGroupId', [...key, memberId, ...page(offset)]),
-    ),
-    readAsset(ctx, token),
-  ]);
-  const groups = await members(ctx, owned.length ? [memberId, ...external] : external);
-  const result = await Promise.all(
-    groups.map(async (group) => {
-      const owner = group.id === memberId;
-      const scope = [...key, group.id, memberId];
-      const [ids, totals] = await Promise.all([
-        owner
-          ? owned
-          : pages<bigint>((offset) =>
-              read('GroupActionExecutor', 'actionIdsWithProviderRewardByGroupIdByProviderId', [
-                ...scope,
-                ...page(offset),
-              ]),
-            ),
-        read<bigint[]>(
-          'GroupActionExecutor',
-          'totalProviderGeneratedActionRewardsByGroupId',
-          scope,
-        ),
-      ]);
-      const rewards = await Promise.all(
-        ids.map(async (id) => {
-          const [row, [depth, layers]] = await Promise.all([
-            proposal(ctx, token, id),
-            read<[bigint, bigint[]]>(
-              'GroupActionExecutor',
-              'providerGeneratedActionRewardsByGroupId',
-              [...key, id, group.id, memberId],
-            ),
-          ]);
-          // Beyond trace depth the contract assigns all rewards to the group owner.
-          return { ...row, depth, layers: owner ? layers : layers.slice(0, Number(depth)) };
-        }),
-      );
-      const actions = rewards.filter((action) => action.layers.some((value) => value > 0n));
-      if (
-        totals.some(
-          (value, i) => value !== actions.reduce((sum, act) => sum + (act.layers[i] ?? 0n), 0n),
-        )
-      )
-        throw Error('changed');
-      if (!actions.length) return null;
-      return {
-        group,
-        owner,
-        actions,
-        totals: totals.slice(0, Math.max(...actions.map((a) => a.layers.length))),
-      };
-    }),
-  );
-  return { asset, groups: result.filter((item) => item !== null) };
-}
-
-function Layers({ ctx, layers, asset }: { ctx: FeatureProps; layers: bigint[]; asset: Asset }) {
+function Layers({
+  ctx,
+  layers,
+  asset,
+  owner,
+}: {
+  ctx: FeatureProps;
+  layers: bigint[];
+  asset: Asset;
+  owner: boolean;
+}) {
+  const t = copy[ctx.lang];
   return (
     <div className="gf-facts">
       {layers.map((value, i) => (
-        <Fact key={i} label={copy[ctx.lang].level(i)}>
+        <Fact
+          key={i}
+          label={owner && i === layers.length - 1 ? t.ownerFromLayer(i + 1) : t.level(i + 1)}
+        >
           <Amount value={value} asset={asset} lang={ctx.lang} />
         </Fact>
       ))}
@@ -278,7 +243,7 @@ export function Contributions({ ctx }: { ctx: FeatureProps }) {
             </h2>
             <div className="act-inset" data-testid="contribution-total">
               <h3>{t.groupTotal}</h3>
-              <Layers ctx={ctx} asset={data.asset} layers={totals} />
+              <Layers ctx={ctx} asset={data.asset} layers={totals} owner={owner} />
             </div>
             {owner && <small>{t.ownerLayers}</small>}
             {actions.map((action) => (
@@ -293,7 +258,7 @@ export function Contributions({ ctx }: { ctx: FeatureProps }) {
                 <small>
                   {t.actionDepth} · {String(action.depth)}
                 </small>
-                <Layers ctx={ctx} asset={data.asset} layers={action.layers} />
+                <Layers ctx={ctx} asset={data.asset} layers={action.layers} owner={owner} />
               </div>
             ))}
           </section>

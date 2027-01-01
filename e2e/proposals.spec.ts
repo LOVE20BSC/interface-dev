@@ -212,17 +212,18 @@ async function create(
 async function serviceFields(page: Page) {
   await page.getByLabel('治理比例倍数', { exact: true }).fill('1.25');
   await page.getByLabel('公共验证者比例 (%)', { exact: true }).fill('12.5');
-  for (const [index, value] of ['20', '0', '80.1'].entries()) {
+  for (const [index, value] of ['20', '80.1'].entries()) {
     await named(page, '+ 添加一层').click();
     await ui(page, 'provider-' + index).fill(value);
   }
   await expect(ui(page, 'layers-total')).toHaveText('100.1% / 100%');
   await expect(page.getByRole('alert')).toContainText('合计不超过');
-  await ui(page, 'provider-2').fill('7.5');
+  await expect(named(page, '+ 添加一层')).toHaveCount(0);
+  await ui(page, 'provider-1').fill('7.5');
   await expect(ui(page, 'layers-total')).toHaveText('27.5% / 100%');
 }
 
-const shares = [unit / 5n, 0n, (unit * 75n) / 1000n];
+const shares = [unit / 5n, (unit * 75n) / 1000n];
 const multiplier = (5n * unit) / 4n;
 const verifierShare = unit / 8n;
 async function createService(page: Page, round: bigint, title: string, asset: Address) {
@@ -250,6 +251,55 @@ async function createService(page: Page, round: bigint, title: string, asset: Ad
   await expect(row).toContainText(asset);
   await expect(row).toContainText('第 2 层 (%)7.5%');
   return id;
+}
+
+for (const depth of [0n, 1n]) {
+  test('链群行动与服务可只配置 ' + depth + ' 层提供者', async ({ page }) => {
+    await isolated(page, async () => {
+      await select(page, 'governor');
+      const start = await read('Vote', 'currentRound');
+      await nextRound(page, start);
+      const title = '社区校对';
+      await openForm(page, 'group', title);
+      await named(page, '当前社区代币').click();
+      const values = {
+        链群激活质押: '0',
+        最低参与量: '1',
+        '单人参与上限比例 (%)': '50',
+        验证者质押: '0',
+        '验证者处罚比例 (%)': '25',
+      };
+      for (const [key, value] of Object.entries(values))
+        await page.getByLabel(key, { exact: true }).fill(value);
+      const input = page.getByLabel('追溯层数', { exact: true });
+      await expect(input).toHaveValue('0');
+      await input.fill(depth === 0n ? '' : '1');
+      const data = encodeAbiParameters(groupTuple, [
+        [token, 0n, unit, unit / 2n, 0n, unit / 4n, depth, [], []],
+      ]);
+      const action = await create(page, start + 1n, callbackBody(title, address(group), data));
+      expect(await read(group, 'providerTraceDepth', token, action.id)).toBe(depth);
+
+      await nextRound(page, start + 1n);
+      const serviceTitle = '社区校对服务';
+      await openForm(page, 'service', serviceTitle);
+      await page.getByLabel('公共验证者比例 (%)', { exact: true }).fill('12.5');
+      await expect(ui(page, 'provider-0')).toHaveCount(0);
+      const ratios = [];
+      if (depth === 1n) {
+        await named(page, '+ 添加一层').click();
+        await ui(page, 'provider-0').fill('20');
+        ratios.push(unit / 5n);
+      }
+      const bytes = encodeAbiParameters(serviceTuple, [[token, 0n, verifierShare, ratios]]);
+      const proposal = await create(
+        page,
+        start + 2n,
+        callbackBody(serviceTitle, address(service), bytes),
+      );
+      expect(await read(service, 'providerIncentiveRatios', token, proposal.id)).toEqual(ratios);
+    });
+  });
 }
 
 test('按轮创建 LP、链群和本币服务，核对合约配置、双字段资料与跨轮记录', async ({ page }) =>
@@ -323,10 +373,13 @@ test('按轮创建 LP、链群和本币服务，核对合约配置、双字段�
           '单人参与上限比例 (%)': '50',
           验证者质押: '2',
           '验证者处罚比例 (%)': '25',
-          追溯层数: '4',
+          追溯层数: '3',
         };
         for (const [key, value] of Object.entries(values))
           await page.getByLabel(key, { exact: true }).fill(value);
+        await ui(page, 'create-send').click();
+        await expect(page.getByRole('alert')).toContainText('请核对数量、比例、精度和层数');
+        await page.getByLabel('追溯层数', { exact: true }).fill('2');
         const names = ['公开主页', '校对记录'];
         const descriptions = ['公开页面地址', '逐条注明更正内容'];
         for (const i of [0, 1]) {
@@ -340,7 +393,7 @@ test('按轮创建 LP、链群和本币服务，核对合约配置、双字段�
         const activation = (3n * unit) / 2n;
         const deposit = 2n * unit;
         const data = encodeAbiParameters(groupTuple, [
-          [wrapped, activation, minimum, unit / 2n, deposit, unit / 4n, 4n, names, descriptions],
+          [wrapped, activation, minimum, unit / 2n, deposit, unit / 4n, 2n, names, descriptions],
         ]);
         const { id, row, events } = await create(
           page,
@@ -357,7 +410,7 @@ test('按轮创建 LP、链群和本币服务，核对合约配置、双字段�
             maxJoinAmountRatio: unit / 2n,
             verifierStakeAmount: deposit,
             verifierPunishmentRatio: unit / 4n,
-            providerTraceDepth: 4n,
+            providerTraceDepth: 2n,
             verificationKeys: names,
             verificationDescriptions: descriptions,
           },
@@ -373,7 +426,7 @@ test('按轮创建 LP、链群和本币服务，核对合约配置、双字段�
         expect(await read(group, 'requiredVerifierStake', token, id)).toBe(deposit);
         expect(await read(group, 'maxJoinAmountRatio', token, id)).toBe(unit / 2n);
         expect(await read(group, 'verifierPunishmentRatio', token, id)).toBe(unit / 4n);
-        expect(await read(group, 'providerTraceDepth', token, id)).toBe(4n);
+        expect(await read(group, 'providerTraceDepth', token, id)).toBe(2n);
         for (const field of [...names, ...descriptions, '0.123 ' + wrappedName])
           await expect(row).toContainText(field);
         return id;
@@ -381,7 +434,7 @@ test('按轮创建 LP、链群和本币服务，核对合约配置、双字段�
     await nextRound(page, second);
     const third = second + 1n;
     const assistance =
-      await test.step('本社区服务的验证比例独立计算，提供者层级从零开始', async () => {
+      await test.step('本社区服务的验证比例独立计算，提供者层级从一开始', async () => {
         const title = '日常维护服务';
         await openForm(page, 'service', title);
         await expect(ui(page, 'target')).toHaveValue(token);

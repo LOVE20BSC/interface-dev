@@ -304,7 +304,7 @@ function SourceDetails({
                 <Line label={t.after}>{money(budget, currency)}</Line>
                 {layers.map((layer, i) => (
                   <div key={i}>
-                    <Line label={t.layer(i) + ' · ' + percent(layer.ratio)}>
+                    <Line label={t.layer(i + 1) + ' · ' + percent(layer.ratio)}>
                       {money(layer.amount, currency)}
                     </Line>
                     <Line label={t.contribution}>{money(layer.weight, asset)}</Line>
@@ -473,7 +473,7 @@ function Service(props: ServiceProps) {
                 </Line>
                 {owner.layers.map((layer, i) => (
                   <div key={i}>
-                    <Line label={t.layer(i) + ' · ' + percent(layer.ratio)}>
+                    <Line label={t.layer(i + 1) + ' · ' + percent(layer.ratio)}>
                       {money(layer.pool, currency)}
                     </Line>
                     <Line label={t.ownerShare}>{money(layer.amount, currency)}</Line>

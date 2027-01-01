@@ -46,8 +46,11 @@ function ratio(s: string, allowLimits = false) {
   if (result > unit || (!allowLimits && (!result || result === unit))) throw Error('invalidParams');
   return result;
 }
+// Proposal form policy only. Existing proposals may have any number of layers.
+export const proposalProviderLayers = 2;
+
 export function providerShares(providers: readonly string[]) {
-  if (providers.length > 7) return;
+  if (providers.length > proposalProviderLayers) return;
   const shares: bigint[] = [];
   let total = 0n;
   for (const item of providers) {
@@ -78,8 +81,8 @@ export function encodeConfig(type: ActionType, values: ActionConfig, decimals: n
     ]);
   }
   const minJoinAmount = amount(values.minAmount, decimals);
-  const depth = amount(values.layers, 0);
-  if (!minJoinAmount || depth > 7n) throw Error('invalidParams');
+  const depth = amount(values.layers.trim() || '0', 0);
+  if (!minJoinAmount || depth > BigInt(proposalProviderLayers)) throw Error('invalidParams');
   const names = fields.map((field) => field.name);
   if (
     fields.length > 16 ||

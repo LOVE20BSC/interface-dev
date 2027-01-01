@@ -82,18 +82,19 @@ const config: ActionConfig = {
   asset: '0x0000000000000000000000000000000000000001',
   multiplier: '1.5',
   verifierRatio: '12.5',
-  providers: ['10', '20', '30'],
+  providers: ['10', '20'],
   minAmount: '0.123456',
   maxRatio: '5',
   activation: '5',
   deposit: '10',
   punishment: '50',
-  layers: '3',
+  layers: '2',
   fields: [{ name: '主页', description: '公开地址' }],
 };
 it('encodes executor tuples with the token precision, UTF-8 schema and layer limits', () => {
   expect(decodeConfig('group', encodeConfig('group', config, 6))).toMatchObject({
     minJoinAmount: 123456n,
+    providerTraceDepth: 2n,
     activationStakeAmount: 5n * unit,
     verifierStakeAmount: 10n * unit,
     verificationKeys: ['主页'],
@@ -103,7 +104,7 @@ it('encodes executor tuples with the token precision, UTF-8 schema and layer lim
     govRatioMultiplier: parseEther('1.5'),
   });
   expect(decodeConfig('service', encodeConfig('service', config, 18))).toMatchObject({
-    providerIncentiveRatios: [10n, 20n, 30n].map((v) => v * 10n ** 16n),
+    providerIncentiveRatios: [10n, 20n].map((v) => v * 10n ** 16n),
   });
   expect(() =>
     encodeConfig('group', { ...config, fields: [...config.fields, ...config.fields] }, 6),
@@ -117,7 +118,17 @@ it('encodes executor tuples with the token precision, UTF-8 schema and layer lim
   const service = (providers: string[]) => encodeConfig('service', { ...config, providers }, 18);
   expect(() => service(['90', '10.1'])).toThrow('invalidLayers');
   expect(() => service(['10', ''])).toThrow('invalidLayers');
-  expect(() => service(Array(8).fill('0'))).toThrow('invalidLayers');
+  expect(() => service(Array(3).fill('0'))).toThrow('invalidLayers');
+  expect(() => encodeConfig('group', { ...config, layers: '3' }, 6)).toThrow('invalidParams');
+  for (const layers of ['', '0', '1', '2']) {
+    expect(decodeConfig('group', encodeConfig('group', { ...config, layers }, 6))).toMatchObject({
+      providerTraceDepth: BigInt(layers || '0'),
+    });
+  }
+  expect(decodeConfig('service', service([]))).toMatchObject({ providerIncentiveRatios: [] });
+  expect(decodeConfig('service', service(['20']))).toMatchObject({
+    providerIncentiveRatios: [unit / 5n],
+  });
   expect(decodeConfig('service', service(['100', '0']))).toMatchObject({
     providerIncentiveRatios: [unit, 0n],
   });

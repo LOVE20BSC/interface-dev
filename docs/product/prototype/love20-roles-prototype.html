@@ -1135,7 +1135,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
 
   function newDraft(){
     return {step:0,kind:0,name:'每天拉伸 10 分钟',details:'每天拉伸至少 10 分钟。',token:0,min:5,cap:1,
-      activation:10,bond:20,penalty:30,layers:1,schema:[],ratio:25,multiplier:0,providerRatios:[20,10],
+      activation:10,bond:20,penalty:30,layers:0,schema:[],ratio:25,multiplier:0,providerRatios:[],
       target:0,lpAddress:'',creationData:'',submitData:''};
   }
   const fresh=()=>({version:13,connected:true,longApproval:false,communityRecent:[],communityPinned:[],visited:{},issuedChildren:[],originalChild:null,person:3,accounts:demo.map((d,n)=>account(n)),airdrop:false,wallet:{LOVE20:268,LP:16,USDT:150,BNB:0.08,WBNB:0.12,WULP:2,CHILD:60,BNBLP:0,ISSUED:0},
@@ -2140,14 +2140,14 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
     if(r===39){
       const groupAmount=480,uncapped=total*(1-share)*groupAmount/generated;
       const cap=total*0.10*2,budget=Math.min(uncapped,cap);
-      // 青禾群在本轮只有第 0 层有外部提供者，归属量占本群的 30%。
+      // 青禾群在本轮只有第 1 层有外部提供者，归属量占本群的 30%。
       const external=budget*rules.layers[0]/100*0.30;
       const base=budget-external,partners=base*0.5;
       detail+=fold('链群主与合伙人 · '+groupLabel(62),kv('群预算',fmt(total*(1-share))+' × 480 ÷ '+fmt(generated)+' = '+fmt(uncapped))+
         kv('验证结束时的治理权上限',fmt(total)+' × 10% × 2 = '+fmt(cap))+kv('封顶后群预算',tokenAmount(budget))+
         kv('群主结算时销毁',tokenAmount(uncapped-budget),'lv-red')+
         kv('外部提供者',fmt(budget)+' × '+fmt(rules.layers[0])+'% × 30% = '+fmt(external))+
-        note('该群本轮只有第 0 层有外部提供者，归属量占本群的 30%。其余各层份额归链群主，计入分账基数。')+
+        note('该群本轮只有第 1 层有外部提供者，归属量占本群的 30%。其余各层份额归链群主，计入分账基数。')+
         kv('各行动分账基数合计',tokenAmount(base))+kv('合伙人合计',tokenAmount(partners))+kv('链群主',tokenAmount(base-partners))+
         note('各行动先按本群贡献分摊剩余预算，加回链群主的各层份额，再按该行动合伙比例逐人分账。示例中各项分账合计占基数的 50%。'));
     }
@@ -2227,8 +2227,9 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
   }
 
   const actionSchema=i=>plan(i).config?.schema||plan(i).schema||[];
+  const proposalProviderLayers=2;
   function parameterHelp(id){
-    if(id.startsWith('layer'))return '该层提供者按本层贡献占比瓜分这部分链群预算。例如填 20，表示拿出封顶后预算的 20%。0 层对应直接归属，1 层间隔 1 层，依次类推。每行新增一层，最多七层（0 至 6 层），合计不超过 100%。';
+    if(id.startsWith('layer'))return '该层提供者按本层贡献占比瓜分这部分链群预算。例如填 20，表示拿出封顶后预算的 20%。第 1 层是直接上游，第 2 层是直接上游的上游。各层比例合计不超过 100%。';
     if(/^(key|description)\d+$/.test(id))return '加入时每个字段都会要求成员填写并公开上链。名称须唯一，例如“个人主页地址”。说明写清支持的平台、格式及用途，例如“推特、微博或币安广场的主页链接”。每项各限 1024 字节。';
     const hints={
       cname:'标题用于列表识别，可与其他提案重名，编号由合约分配。最多 256 字节。',
@@ -2240,7 +2241,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
       cactivation:'创建时固定本行动每个链群的质押量。填 10 表示每个群激活时质押 10 LOVE20，可填 0。最早在下一阶段停用并取回。',
       cbond:'成为本行动公共验证候选人时质押的社区代币数量。可填 0，验证责任仍须结清。每个行动分别质押。',
       cpenalty:'填 30 即 30%，须大于 0 且小于 100。结清时销毁额 = 质押量 × 比例 × 最近至多三次当选中的失职次数 ÷ 3。质押 20、失职一次将销毁 2 枚。',
-      clayers:'填 0 至 7 的整数。填 2 时，沿链群关系向上记录两层贡献。服务提案再按各层的激励比例分配。',
+      clayers:'留空或填 0 不追溯，填 1 追溯直接上游，依此类推。此表单最多可填 '+proposalProviderLayers+' 层。服务提案再按各层的激励比例分配。',
       clpaddress:'选择已登记交易对，或粘贴 LP 凭证合约地址。例如共建 U 池使用 LOVE20 / USDT 的 LP 地址。正式端需按工厂登记核验交易对。',
       cmultiplier:s.create.kind===1?'个人激励上限按加入结束时的治理权占比 × 倍数计算。填 2 且占比 5% 时，最多获得本轮提案激励的 10%，超额销毁。填 0 关闭上限。':'链群预算上限按验证结束时群主在目标社区的治理权占比 × 倍数计算。占比 10%、倍数 2 时，上限为服务提案激励的 20%。填 0 关闭上限。',
       ctarget:'选择贡献来源。只能选本社区或一个直属子币社区，按目标社区当轮有效链群行动分配，激励币种取决于发起社区。',
@@ -2288,15 +2289,15 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
     return section('加入时填写的验证资料',note('可选，最多 16 项。名称须唯一。成员提交的资料公开上链，参与期间可单独更新。')+entries+
       (c.schema.length<16?secondary('addField','＋ 添加验证资料'):'')+(!c.schema.length?link('exampleField','使用社交网络主页示例'):''));
   }
-  function layerSummary(ratios){return ratios.map((x,j)=>kv('提供者第 '+j+' 层',fmt(x)+'%')).join('');}
+  function layerSummary(ratios){return ratios.map((x,j)=>kv('提供者第 '+(j+1)+' 层',fmt(x)+'%')).join('');}
   function serviceEditor(c){
     const targets=targetCommunities();
-    const layers=c.providerRatios.map((ratio,j)=>'<div class="layerLine">'+number('layer'+j,'第 '+j+' 层（%）',ratio)+link('deleteLayer:'+j,'移除')+'</div>').join('');
+    const layers=c.providerRatios.map((ratio,j)=>'<div class="layerLine">'+number('layer'+j,'第 '+(j+1)+' 层（%）',ratio)+link('deleteLayer:'+j,'移除')+'</div>').join('');
     return select('ctarget','激励哪个社区的链群行动',targets.map(x=>x.name+' · '+x.relation),c.target)+
       note(targets.length===1?'当前只有 LOVE20。发射直属子币后可选择对应社区。':'每份服务只选择本社区或一个已发射的直属子币社区。')+kv('目标代币地址',targets[c.target].address)+
       number('cmultiplier','治理比例倍数',c.multiplier)+number('cratio','公共验证者比例（%）',c.ratio)+
       section('代币提供者激励',layers+kv('各层比例合计','<span id="layerTotal">'+fmt(sum(c.providerRatios.map(Number)))+'%</span>')+
-        (c.providerRatios.length<7?secondary('addLayer','＋ 添加一层'):'')+note('逐层分配链群可分配的服务激励，最多 7 层，比例合计不超过 100%。'));
+        (c.providerRatios.length<proposalProviderLayers?secondary('addLayer','＋ 添加一层'):'')+note('可不设。此表单最多可填 '+proposalProviderLayers+' 层，比例合计不超过 100%。'));
   }
   function lpEditor(c){
     const matches=s.poolState.find(pool=>pool.address.toLowerCase()===c.lpAddress.toLowerCase());
@@ -3476,7 +3477,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
       const depth=Math.max(...items.map(x=>x.attributed.length));
       const totals=Array.from({length:depth},(_,j)=>sum(items.map(x=>x.attributed[j]||0)));
       const amounts=(label,values)=>'<div class="contribution"><h3>'+label+'</h3><div class="layerAmounts">'+values.map((value,j)=>
-        '<div><span>'+j+' 层</span><strong>'+tokenAmount(value)+'</strong></div>').join('')+'</div></div>';
+        '<div><span>'+(j+1)+' 层</span><strong>'+tokenAmount(value)+'</strong></div>').join('')+'</div></div>';
       const actions=items.map(x=>amounts(actionName(x.action),x.attributed)).join('');
       return section(groupLabel(g),panel(amounts('本群合计',totals)+actions),status('归属行动激励'));
     }).join('');
@@ -3513,7 +3514,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
     const sources=id===me&&i===9&&r===39?serviceSources(6):[];
     const fullClaim=id===me&&i===13?additionalEntries(r).find(item=>item.action===i):null;
     const summary=layers.map(({ratio,pool,attributed},j)=>
-      kv('第 '+j+' 层 · '+fmt(ratio)+'% 预算',tokenAmount(pool))+kv('本层归属行动激励',tokenAmount(attributed))+
+      kv('第 '+(j+1)+' 层 · '+fmt(ratio)+'% 预算',tokenAmount(pool))+kv('本层归属行动激励',tokenAmount(attributed))+
       kv('本层提供者激励',tokenAmount(sum(rows.map(x=>x.parts[j]))),'lv-green')).join('');
     const body=rows.map(record=>{
       const source=sources.find(x=>x.action===record.action&&x.g===g)||fullClaim;
@@ -3521,7 +3522,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
       const lines=layers.map(({pool},j)=>{
         if(selected&&selected!==j+1)return '';
         const attributed=record.attributed[j]||0;
-        return kv('第 '+j+' 层',fmt(pool)+' × '+fmt(attributed)+' ÷ '+fmt(groupAmount)+' = '+fmt(record.parts[j]));
+        return kv('第 '+(j+1)+' 层',fmt(pool)+' × '+fmt(attributed)+' ÷ '+fmt(groupAmount)+' = '+fmt(record.parts[j]));
       }).join('');
       return panel(row('history:'+record.action+':'+r,actionName(record.action),state,tokenAmount(record.value))+lines);
     }).join('');
@@ -3531,7 +3532,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
       kv('群主治理权上限',fmt(total)+' × '+split.power+'% × '+split.multiplier+' = '+fmt(split.limit))+kv('封顶后群预算',tokenAmount(budget));
     return header+panel(kv(id===me?'我的提供者激励':'提供者示例 · '+publicName(id),tokenAmount(split.value),'lv-green')+
       kv('所属链群',groupLabel(g))+fold('链群预算怎么算',detail)+summary)+
-      section('按来源行动分解',tabs(['全部层级',...layers.map((_,k)=>'第 '+k+' 层')],'providerLayer',selected)+body)+
+      section('按来源行动分解',tabs(['全部层级',...layers.map((_,k)=>'第 '+(k+1)+' 层')],'providerLayer',selected)+body)+
       note('每层按该行动的归属额占本群归属总额的比例分配。超出行动追溯深度的贡献归链群主。各项按代币最小单位向下取整。')+
       (sources.length?secondary('sources:6','查看来源与铸造状态'):'');
   }
@@ -3592,12 +3593,14 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
       const direct=children.filter(x=>x.group===g);
       const path=[];
       let id=me;
-      while(id!==g&&path.length<7){
+      const seen=new Set();
+      while(id!==g&&!seen.has(id)){
+        seen.add(id);
         const parent=relations.find(x=>x.group===g&&x.member===id);
         if(!parent)break;
         id=parent.parent;
-        const layer=path.length;
-        const depth=layer?layer+' 层 · 间隔 '+layer+' 层':'0 层 · 直接归属';
+        const layer=path.length+1;
+        const depth=layer===1?'1 层 · 直接归属':layer+' 层 · 间隔 '+(layer-1)+' 层';
         path.push(kv(depth,publicName(id))+note((id===g?'链群主':'体验代币提供者')+' · 第 '+parent.phase+' 阶段建立'));
       }
       const more=direct.length>pageSize?link('relationMembers:'+g,'查看全部 · '+direct.length+' 位成员'):'';
@@ -6063,7 +6066,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
       if(verb==='addField'&&c.schema.length<16)c.schema.push({key:'',description:''});
       if(verb==='exampleField'&&!c.schema.length)c.schema.push({...socialProfile});
       if(verb==='deleteField')c.schema.splice(i,1);
-      if(verb==='addLayer'&&c.providerRatios.length<7)c.providerRatios.push(0);
+      if(verb==='addLayer'&&c.providerRatios.length<proposalProviderLayers)c.providerRatios.push(0);
       if(verb==='deleteLayer')c.providerRatios.splice(i,1);
       render();main.scrollTop=scroll;
       if(verb==='addField')byId('lv-key'+(c.schema.length-1)).focus();
@@ -6570,7 +6573,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
     if(c.kind===0){
       if(c.min<=0||c.cap<0||c.cap>100||c.activation<0||c.bond<0)return showError('最低参与数量需大于零，上限比例为 0—100%，激活和验证者质押数量允许为零。');
       if(c.penalty<=0||c.penalty>=100)return showError('扣罚比例需大于 0% 且小于 100%。');
-      if(!Number.isInteger(c.layers)||c.layers<0||c.layers>7)return showError('提供者追溯层数为 0 到 7 的整数。');
+      if(!Number.isInteger(c.layers)||c.layers<0||c.layers>proposalProviderLayers)return showError('此表单可填 0 到 '+proposalProviderLayers+' 的整数。');
       const seen=new Set();
       for(const item of c.schema){
         item.key=item.key.trim();item.description=item.description.trim();
@@ -6585,7 +6588,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
     if(c.kind===2){
       const ratios=c.providerRatios.map(Number);
       if(!targetCommunities()[c.target])return showError('请选择本社区或直属子币社区。');
-      if(c.providerRatios.some(value=>value==='')||ratios.length>7)return showError('请补全每层比例，最多 7 层。');
+      if(c.providerRatios.some(value=>value==='')||ratios.length>proposalProviderLayers)return showError('请补全每层比例，此表单最多可填 '+proposalProviderLayers+' 层。');
       if(c.ratio<=0||c.ratio>=100)return showError('公共验证者比例需大于 0% 且小于 100%。');
       if(ratios.some(x=>!Number.isFinite(x)||x<0||x>100)||sum(ratios)>100)return showError('各层提供者比例需在 0—100%，逐层比例合计不超过 100%。');
     }
@@ -6606,7 +6609,7 @@ body.preview #love20-redesign{grid-column:1}body.preview #review,body.preview .d
     const parameters=[
       [['固定参与资产',c.asset?.label],['代币合约',c.asset?.address],['最低参与量',fmt(c.min)],['上限比例',fmt(c.cap)+'%'],['链群激活质押',fmt(c.activation)],['验证者质押',fmt(c.bond)],['扣罚比例',fmt(c.penalty)+'%'],['提供者追溯层数',String(c.layers)],...c.schema.map(item=>[item.key,item.description])],
       [['参与 LP 地址',c.lpAddress],['治理比例倍数',fmt(c.multiplier)]],
-      [['来源行动代币',c.actionToken],['公共验证者比例',fmt(c.ratio)+'%'],['治理比例倍数',fmt(c.multiplier)],...c.providerRatios.map((value,j)=>['提供者第 '+j+' 层',fmt(value)+'%'])],
+      [['来源行动代币',c.actionToken],['公共验证者比例',fmt(c.ratio)+'%'],['治理比例倍数',fmt(c.multiplier)],...c.providerRatios.map((value,j)=>['提供者第 '+(j+1)+' 层',fmt(value)+'%'])],
         [['提案类型','普通提案'],['执行地址',c.address]],
 
     ][c.kind];

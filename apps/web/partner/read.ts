@@ -453,7 +453,6 @@ export async function readProof(
     actionReward,
     totalScore,
     chainActionWeight,
-    [, chainContributions],
     [chainBudget, chainBeforeCap],
   ] = await Promise.all([
     currency(ctx, token),
@@ -477,27 +476,25 @@ export async function readProof(
     read<bigint>('GroupActionExecutor', 'generatedActionReward', actionKey),
     read<bigint>('GroupActionExecutor', 'totalActionFinalScore', actionKey),
     read<bigint>('GroupActionExecutor', 'generatedActionRewardByGroupId', [...actionKey, groupId]),
-    read<[bigint, bigint[]]>('GroupActionExecutor', 'providerGeneratedActionRewardsByGroupId', [
-      ...actionKey,
-      groupId,
-      groupId,
-    ]),
     read<[bigint, bigint]>('GroupServiceExecutor', 'groupOwnerRewardBudget', [
       ...proposalKey,
       groupId,
     ]),
   ]);
   // The second return value gives the group score even if no provider layers were configured.
-  const scores = await Promise.all(
-    Array.from({ length: Math.max(providerRatios.length, 1) }, (_, layer) =>
-      read<[bigint, bigint]>('GroupActionExecutor', 'providerScoreAtLayer', [
-        ...actionKey,
-        groupId,
-        groupId,
-        BigInt(layer),
-      ]),
+  const layers = providerRatios.map((_, index) => BigInt(index));
+  const scope = [...actionKey, groupId, groupId];
+  const [scores, chainContributions] = await Promise.all([
+    Promise.all(
+      (layers.length ? layers : [0n]).map((layer) =>
+        read<[bigint, bigint]>('GroupActionExecutor', 'providerScoreAtLayer', [...scope, layer]),
+      ),
     ),
-  );
+    read<bigint[]>('GroupActionExecutor', 'providerGeneratedActionRewardsByGroupIdByLayers', [
+      ...scope,
+      layers,
+    ]),
+  ]);
   const inputs: RewardInputs = {
     votes,
     totalVotes,

@@ -5,6 +5,7 @@ import { readChildren } from '../../../packages/chain/community';
 import {
   byteLength,
   decodeConfig,
+  proposalProviderLayers,
   providerShares,
   validAddress,
   type ActionConfig,
@@ -54,7 +55,7 @@ export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
       [t.actionToken, p.actionTokenAddress],
       [t.verifierRatio, ratio(p.publicVerifierRatio)],
     );
-    p.providerIncentiveRatios.forEach((share, i) => params.push([t.layer(i), ratio(share)]));
+    p.providerIncentiveRatios.forEach((share, i) => params.push([t.layer(i + 1), ratio(share)]));
     if (!p.providerIncentiveRatios.length) params.push([t.providers, '—']);
   }
   if ('minJoinAmount' in p) {
@@ -282,7 +283,7 @@ function ProviderLayers({
       {values.map((value, index) => (
         <div className="gov-line" key={index}>
           <label>
-            {t.layer(index)}
+            {t.layer(index + 1)}
             <input
               data-testid={'gov-provider-' + index}
               inputMode="decimal"
@@ -294,7 +295,7 @@ function ProviderLayers({
           </label>
           <button
             type="button"
-            aria-label={t.remove + ' · ' + t.layer(index)}
+            aria-label={t.remove + ' · ' + t.layer(index + 1)}
             onClick={() => change(values.filter((_, i) => i !== index))}
           >
             {t.remove}
@@ -302,7 +303,7 @@ function ProviderLayers({
         </div>
       ))}
       <div className="gov-line">
-        {values.length < 7 && (
+        {values.length < proposalProviderLayers && (
           <button type="button" onClick={() => change([...values, ''])}>
             + {t.addLayer}
           </button>

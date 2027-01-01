@@ -188,7 +188,7 @@ export default function Proof({
               <p>{t.layerRule}</p>
               {result.layers.map((layer, index) => (
                 <div key={index} className="ps-layer">
-                  <Line label={t.layer(index)}>{percent(layer.ratio)}</Line>
+                  <Line label={t.layer(index + 1)}>{percent(layer.ratio)}</Line>
                   <Line label={t.layerBudget}>{serviceAmount(layer.budget)}</Line>
                   {inputs.actionReward > 0n && (
                     <Line label={t.layerScore}>{decimal(layer.score)}</Line>

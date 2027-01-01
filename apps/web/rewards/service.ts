@@ -113,36 +113,32 @@ export async function providerProof(ctx: Snapshot, row: ServiceEntry, source: So
   const read = actionReader(ctx);
   const { token, round, id } = row;
   const { groupId, actionId } = source;
-  const [asset, groupWeight, [budget, beforeCap], ratios, [depth, contributions]] =
-    await Promise.all([
-      readAsset(ctx, row.source),
-      read<bigint>('GroupActionExecutor', 'totalGeneratedActionRewardByGroupId', [
-        row.source,
-        round,
-        groupId,
-      ]),
-      read<[bigint, bigint]>('GroupServiceExecutor', 'groupOwnerRewardBudget', [
-        token,
-        round,
-        id,
-        groupId,
-      ]),
-      read<bigint[]>('GroupServiceExecutor', 'providerIncentiveRatios', [token, id]),
-      read<[bigint, bigint[]]>('GroupActionExecutor', 'providerGeneratedActionRewardsByGroupId', [
-        row.source,
-        round,
-        actionId,
-        groupId,
-        ctx.memberId,
-      ]),
-    ]);
+  const [asset, groupWeight, [budget, beforeCap], ratios] = await Promise.all([
+    readAsset(ctx, row.source),
+    read<bigint>('GroupActionExecutor', 'totalGeneratedActionRewardByGroupId', [
+      row.source,
+      round,
+      groupId,
+    ]),
+    read<[bigint, bigint]>('GroupServiceExecutor', 'groupOwnerRewardBudget', [
+      token,
+      round,
+      id,
+      groupId,
+    ]),
+    read<bigint[]>('GroupServiceExecutor', 'providerIncentiveRatios', [token, id]),
+  ]);
+  const contributions = await read<bigint[]>(
+    'GroupActionExecutor',
+    'providerGeneratedActionRewardsByGroupIdByLayers',
+    [row.source, round, actionId, groupId, ctx.memberId, ratios.map((_, i) => BigInt(i))],
+  );
   const layers = providerShares(budget, ratios, contributions, groupWeight);
   return {
     asset,
     groupWeight,
     budget,
     beforeCap,
-    depth,
     layers,
     matched: layers.reduce((sum, layer) => sum + layer.amount, 0n) === source.amount,
   };
@@ -152,11 +148,12 @@ async function ownerProof(ctx: Snapshot, row: ServiceEntry, ratios: bigint[], gr
   const read = reader(ctx);
   const { source: token, round, memberId: groupId } = row;
   const [weights, actionIds] = await Promise.all([
-    read<bigint[]>('GroupActionExecutor', 'totalProviderGeneratedActionRewardsByGroupId', [
+    read<bigint[]>('GroupActionExecutor', 'totalProviderGeneratedActionRewardsByGroupIdByLayers', [
       token,
       round,
       groupId,
       groupId,
+      ratios.map((_, i) => BigInt(i)),
     ]),
     pages<bigint>((offset) =>
       read('GroupServiceExecutor', 'actionIdsWithPartners', [

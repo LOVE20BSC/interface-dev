@@ -1,3 +1,4 @@
+import { proposalProviderLayers } from '../../../packages/protocol/voteProposal';
 import { copy as overview } from '../overview/copy';
 
 const zh = {
@@ -160,14 +161,17 @@ const zh = {
   invalidParams: '请核对数量、比例、精度和层数。',
   helpMultiplier: '治理权占比乘此倍数决定激励上限。填 0 关闭上限，最多 18 位小数。',
   helpRatio: '公共验证者分得服务激励的百分比，剩余部分归链群。须大于 0 且小于 100。',
-  helpLayers: '按链群预算分给各层提供者。第 0 层为直接上游，最多 7 层，合计不超过 100%。',
+  helpLayers:
+    '可不设。第 1 层是直接上游，最多可设 ' +
+    proposalProviderLayers +
+    ' 层，合计不超过链群预算的 100%。',
   helpCap: '在 0 到 100 之间，按供应量和行动票数占比计算。',
   zeroCap: '上限为零时，成员无法新增参与量。',
   helpAmount: '按参与代币精度填写大于 0 的数量。首次使用自有或资助代币时各自须达标。',
   helpDeposit: '报名参选时按行动质押的社区代币数量，可填 0。退出并结清后退还扣罚以外的余额。',
   helpActivation: '群主激活本行动时须质押的社区代币数量，可填 0。',
   helpPunishment: '须大于 0 且小于 100。每次失职销毁质押额乘此比例的三分之一，最多计三次。',
-  helpDepth: '可填 0 到 7，决定向上追溯的提供者层数。',
+  helpDepth: '留空或填 0 不追溯，填 1 追溯直接上游。最多可填 ' + proposalProviderLayers + ' 层。',
 };
 const en: typeof zh = {
   ...overview.en,
@@ -334,7 +338,9 @@ const en: typeof zh = {
   helpRatio:
     'Verifiers receive this percentage of the service reward. Groups share the remainder. Use a value above 0 and below 100.',
   helpLayers:
-    'Each layer gets a share of the group budget. Layer 0 is the direct provider. Use up to 7 layers totaling at most 100%.',
+    'Optional. Layer 1 is the direct provider. Add up to ' +
+    proposalProviderLayers +
+    ' layers totaling at most 100% of the group budget.',
   helpCap: 'Enter 0–100. The cap uses supply and the action’s share of votes.',
   zeroCap: 'A zero cap prevents any new contributions.',
   helpAmount:
@@ -344,7 +350,10 @@ const en: typeof zh = {
   helpActivation: 'Community tokens the owner stakes to activate this action. Zero is allowed.',
   helpPunishment:
     'Use a percentage above 0 and below 100. Each missed duty burns one third of this percentage of stake, up to three duties.',
-  helpDepth: 'Use 0–7 to set how many layers of providers to trace.',
+  helpDepth:
+    'Leave blank or enter 0 to skip tracing. Enter 1 for the direct provider. You can trace up to ' +
+    proposalProviderLayers +
+    ' layers.',
 };
 export const copy = { zh, en };
 export type Labels = typeof zh;

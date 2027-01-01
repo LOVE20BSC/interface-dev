@@ -30,6 +30,95 @@ export async function proposal(ctx: FeatureProps, token: Address, id: bigint) {
   return { token, id, title: row.body.title, executor: row.body.executor };
 }
 
+export async function contributions(ctx: FeatureProps, round: bigint) {
+  const { token, memberId } = ctx;
+  const read = groupReader(ctx);
+  const key = [token, round];
+  const [external, owned, asset] = await Promise.all([
+    pages<bigint>((offset) =>
+      read('GroupActionExecutor', 'groupIdsWithProviderRewardByProviderId', [
+        ...key,
+        memberId,
+        ...page(offset),
+      ]),
+    ),
+    // The provider index only lists external providers. Include the owner's own group from the join snapshot.
+    pages<bigint>((offset) =>
+      read('GroupJoin', 'actionIdsByGroupId', [...key, memberId, ...page(offset)]),
+    ),
+    readAsset(ctx, token),
+  ]);
+  const groups = await members(ctx, owned.length ? [memberId, ...external] : external);
+  const result = await Promise.all(
+    groups.map(async (group) => {
+      const owner = group.id === memberId;
+      const scope = [...key, group.id, memberId];
+      const [ids, recorded, groupReward] = await Promise.all([
+        owner
+          ? owned
+          : pages<bigint>((offset) =>
+              read('GroupActionExecutor', 'actionIdsWithProviderRewardByGroupIdByProviderId', [
+                ...scope,
+                ...page(offset),
+              ]),
+            ),
+        read<bigint[]>(
+          'GroupActionExecutor',
+          'totalProviderGeneratedActionRewardsByGroupId',
+          scope,
+        ),
+        owner
+          ? read<bigint>('GroupActionExecutor', 'totalGeneratedActionRewardByGroupId', [
+              ...key,
+              group.id,
+            ])
+          : 0n,
+      ]);
+      // One extra owner row covers every layer beyond the deepest recorded path.
+      const totals = owner ? [...recorded, groupReward] : recorded;
+      const rewards = await Promise.all(
+        ids.map(async (id) => {
+          const [row, [depth, layers], fallback] = await Promise.all([
+            proposal(ctx, token, id),
+            read<[bigint, bigint[]]>(
+              'GroupActionExecutor',
+              'providerGeneratedActionRewardsByGroupId',
+              [...key, id, group.id, memberId],
+            ),
+            owner
+              ? read<bigint>('GroupActionExecutor', 'generatedActionRewardByGroupId', [
+                  ...key,
+                  id,
+                  group.id,
+                ])
+              : 0n,
+          ]);
+          return {
+            ...row,
+            depth,
+            layers: owner ? totals.map((_, i) => layers[i] ?? fallback) : layers,
+          };
+        }),
+      );
+      const actions = rewards.filter((action) => action.layers.some((value) => value > 0n));
+      if (
+        totals.some(
+          (value, i) => value !== actions.reduce((sum, act) => sum + (act.layers[i] ?? 0n), 0n),
+        )
+      )
+        throw Error('changed');
+      if (!actions.length) return null;
+      return {
+        group,
+        owner,
+        actions,
+        totals: totals.slice(0, Math.max(...actions.map((a) => a.layers.length))),
+      };
+    }),
+  );
+  return { asset, groups: result.filter((item) => item !== null) };
+}
+
 export async function accountAsset(ctx: FeatureProps, address: Address, spender: Address) {
   const read = groupReader(ctx);
   const [asset, balance, allowance] = await Promise.all([

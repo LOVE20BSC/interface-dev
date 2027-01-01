@@ -1,6 +1,6 @@
 {
   "profile": "anvil31337_dev",
-  "manifestSha256": "f822aae62f412f49b75ef6396e850d6be5a4fea55fd41233ee02bcc14dfe7043",
+  "manifestSha256": "b14250071c6de09f64bb779e8e79f986f006d230009fdd7a93b3529d2947fabf",
   "runtimeKeccak256": {
     "WETH9": "0x7c4590f4497ccebf23aabd4a1afd1677f4d42e3552a56d4474faf8ac156642de",
     "UniswapV2Factory": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
@@ -20,8 +20,8 @@
     "GroupManager": "0x0a43c36d4d8c90c25bf7e1bf4985e3e4b5b629f42fe5a3bde7f458823c2a2b45",
     "GroupMemberRelation": "0x4ebda4beab40a4dbe9aa1fd138c803f73a24aff0d60d9685f49bdc1e5936a466",
     "GroupJoin": "0x0b87ebd9f52c980bf2fe535eef6afd80d8f49294ce890fecc083eff73a444ac8",
-    "GroupActionExecutor": "0x5c3aa9983eb25ba0a343240188fa75246075b0fd00b5ca9baa8d763238e42c5a",
-    "GroupServiceExecutor": "0x9b4323eb59fa91be42d507d911c0d6cf820b1d231cd86bfa716b38a101fab2e4",
+    "GroupActionExecutor": "0xac1bae8d8249e9c8df51f4b36c678caf1174fe3d2ea1e214c6160f9f84301aa6",
+    "GroupServiceExecutor": "0xca8f0215dc354b3ca68d2097cac0fdc101b8e45e9e3a22ac8b8ffdbc1747794e",
     "GroupAdmin": "0x9fd6003b3670cc2832c9a87b9772f970a50c477612762571216680a78a88ed65",
     "GroupChat": "0x5e2ae9297aa2901cad9f82792a7b3b812ade2e3e040b90daecc4fd27136968b7",
     "GroupChatBanList": "0x8e1877907ec85626c16085317893c2fa5b875f7efdaed3633262478f7e8ba5bc",
@@ -37,8 +37,8 @@
     "BatchTransfer": "0x48e968ea80c61e7a17f81e21d7b46ffa92506f7dd78d3f130aa96ca7eed7ee8c",
     "LOVE20Hub": "0x6a173b039bcb6719f58d12f80b20e51c3715b92f1bf2c9e041f3e6fe6017a60e",
     "GroupJoinStorage": "0x4b58b973ac40c473fd7304704359f49e6d60b0700294920d634a7d943002a690",
-    "GroupActionRewards": "0xbf53423dddadebdaf6c11c6d86783f50734774678f274afd83e53923b351fa53",
-    "GroupActionVerify": "0x50973e68ca807a0687521db5f1edeec2ff854b3fc18f9ed6a63e404d3ded15ea",
+    "GroupActionRewards": "0x546472d77e4c6aead99b88e69509a16a0bcfb413586356c46613b24080a5e74c",
+    "GroupActionVerify": "0x5b05d476d4ea4dff716175e82040eabc1b65dd37ea9caa4d564ecba9bb004817",
     "GroupServiceMemberRewards": "0x7e7a30447e0ce3b40087c6fe488e1b78ff497404d953175979859efb31eb506c",
     "GroupServicePartners": "0x8c4072de62e4a4a0c233c3732a86e91f3af7673824d1f87d20f7b3c68b5d76a2"
   }

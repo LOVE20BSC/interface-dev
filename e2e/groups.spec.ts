@@ -689,7 +689,7 @@ test('激活前按 NFT 名称预供，按身份校验成员关系和金额，激
       expectedNumber(grant - spent) + ' TestLOVE20',
     );
     await ui(page, 'quota-relation').click();
-    await expect(ui(page, 'relation-group-5')).toContainText('0 层');
+    await expect(ui(page, 'relation-group-5')).toContainText('1 层');
     await expect(ui(page, 'relation-group-5')).toContainText('第 ' + phase + ' 阶段');
   });
 });
@@ -822,9 +822,8 @@ async function layerRewards(action: bigint, block: bigint) {
   const score = (actorAmount < own ? actorAmount : own) * actorScore;
   const external = (actionReward * score) / denominator;
   const owner = (actionReward * (denominator - score)) / denominator;
-  const rest = Array.from({ length: 6 }, () => actionReward);
-  const layers = [owner, ...rest];
-  const calculated = [external, ...rest.map(() => 0n)];
+  const layers = [owner];
+  const calculated = [external];
   expect(
     await read(
       'GroupActionExecutor',
@@ -841,7 +840,7 @@ async function layerRewards(action: bigint, block: bigint) {
       block,
     ),
   ).toEqual([1n, layers]);
-  return { layers, calculated };
+  return { layers, calculated, actionReward };
 }
 
 test('成员关系和分层历史贡献 · 归属上限、跨行动逐项取整与群主余量，五主题中英文布局', async ({
@@ -882,7 +881,7 @@ test('成员关系和分层历史贡献 · 归属上限、跨行动逐项取整�
     ).toEqual(provider);
     await ui(page, 'quota-book').click();
     await ui(page, 'quota-relation').click();
-    await expect(ui(page, 'relation-layer-0')).toContainText(role(1n).name + ' #1');
+    await expect(ui(page, 'relation-layer-1')).toContainText(role(1n).name + ' #1');
     await expect(ui(page, 'relation-group-1')).toContainText(role(2n).name + ' #2');
     expect(await read('GroupMemberRelation', 'parentPath', [1n, 2n, 2n], award.block)).toEqual([
       [3n, 1n],
@@ -900,8 +899,12 @@ test('成员关系和分层历史贡献 · 归属上限、跨行动逐项取整�
     await expect(page.getByRole('main')).toContainText('这轮还没有归属行动激励');
     await choose(page, 2n);
     await ui(page, 'quota-relation').click();
-    await expect(ui(page, 'relation-layer-0')).toContainText(role(3n).name + ' #3');
-    await expect(ui(page, 'relation-layer-1')).toContainText(role(1n).name + ' #1');
+    await expect(ui(page, 'relation-layer-1')).toContainText(role(3n).name + ' #3');
+    await expect(ui(page, 'relation-layer-2')).toContainText(role(1n).name + ' #1');
+    await ui(page, 'quota-received').click();
+    await ui(page, 'quota-contribution').click();
+    await ui(page, 'contribution-round').fill(String(history));
+    await expect(page.getByRole('main')).toContainText('这轮还没有归属行动激励');
     await choose(page, 5n);
     await ui(page, 'quota-offered').click();
     await ui(page, 'quota-new').click();
@@ -938,12 +941,15 @@ test('成员关系和分层历史贡献 · 归属上限、跨行动逐项取整�
         lang === 'zh' ? '本群合计' : 'Group total',
       );
       for (const [name, expected] of [
-        ['total', owner],
-        ['action-1', a.layers],
-        ['action-2', b.layers],
+        ['total', [...owner, a.actionReward + b.actionReward]],
+        ['action-1', [...a.layers, a.actionReward]],
+        ['action-2', [...b.layers, b.actionReward]],
       ] as const) {
         const rows = ui(page, 'contribution-' + name).locator('.act-fact');
-        await expect(rows).toHaveCount(7);
+        await expect(rows).toHaveCount(expected.length);
+        await expect(rows.last()).toContainText(
+          lang === 'zh' ? '第 2 层起，每层' : 'Per layer from layer 2',
+        );
         const amounts = rows.locator('strong');
         await expect(amounts).toHaveText(
           expected.map((value) => expectedNumber(value) + ' TestLOVE20'),
