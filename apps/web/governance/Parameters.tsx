@@ -1,12 +1,13 @@
 import { useBlockQuery, useHistorySnapshot } from '../useBlockQuery';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type ChangeEventHandler, type HTMLAttributes } from 'react';
 import { formatUnits, type Address } from 'viem';
 import { readChildren } from '../../../packages/chain/community';
 import {
   byteLength,
   decodeConfig,
   proposalProviderLayers,
-  providerShares,
+  type ConfigCheck,
+  type NumericField,
   validAddress,
   type ActionConfig,
   type ActionType,
@@ -133,6 +134,44 @@ export function useAsset(ctx: FeatureProps, asset: string, kind: Category) {
   });
 }
 
+type ProposalInputProps = {
+  id: string;
+  value: string;
+  error?: string;
+  hint?: string;
+  rows?: number;
+  placeholder?: string;
+  onChange: ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement>;
+} & HTMLAttributes<HTMLInputElement | HTMLTextAreaElement>;
+
+export function ProposalInput({ error, hint, ...props }: ProposalInputProps) {
+  const [touched, setTouched] = useState(false);
+  const message = touched || props.value ? error : undefined;
+  const noteId = props.id + '-note';
+  const feedback = {
+    'aria-invalid': !!message,
+    'aria-describedby': message || hint ? noteId : undefined,
+    onBlur: () => setTouched(true),
+    onInput: () => setTouched(true),
+  };
+  return (
+    <>
+      {props.rows !== undefined ? (
+        <textarea {...props} {...feedback} />
+      ) : (
+        <input {...props} {...feedback} />
+      )}
+      {message ? (
+        <small id={noteId} role="alert">
+          {message}
+        </small>
+      ) : (
+        hint && <small id={noteId}>{hint}</small>
+      )}
+    </>
+  );
+}
+
 interface AssetProps {
   ctx: FeatureProps;
   value: string;
@@ -193,7 +232,13 @@ function ServiceTarget({ ctx, value, select }: AssetProps) {
   );
 }
 
-function ParticipationAsset({ ctx, value, select, lp }: AssetProps & { lp: boolean }) {
+function ParticipationAsset({
+  ctx,
+  value,
+  select,
+  lp,
+  error,
+}: AssetProps & { lp: boolean; error?: string }) {
   const t = copy[ctx.lang];
   const snapshot = useHistorySnapshot(ctx, 'common-assets');
   const query = useBlockQuery(snapshot, {
@@ -218,7 +263,8 @@ function ParticipationAsset({ ctx, value, select, lp }: AssetProps & { lp: boole
     <div>
       <div>
         <FieldLabel id="gov-asset" lang={ctx.lang} topic={lp ? 'pair' : 'asset'} />
-        <input
+        <ProposalInput
+          error={error}
           id="gov-asset"
           value={value}
           data-testid="gov-asset"
@@ -244,17 +290,23 @@ function ParticipationAsset({ ctx, value, select, lp }: AssetProps & { lp: boole
   );
 }
 
+function isZero(value: string) {
+  return /^0+(?:\.0+)?$/.test(value.trim());
+}
+
 function ProviderLayers({
   ctx,
   values,
+  check,
   change,
 }: {
   ctx: FeatureProps;
+  check: ConfigCheck;
   values: string[];
   change: (values: string[]) => void;
 }) {
   const t = copy[ctx.lang];
-  const shares = providerShares(values);
+  const { total, providers } = check;
   return (
     <section className="gov-fields">
       <h3>
@@ -271,7 +323,9 @@ function ProviderLayers({
               topic="providers"
               label={t.layer(index + 1)}
             />
-            <input
+            <ProposalInput
+              error={providers[index] && t[providers[index]]}
+              hint={!value || isZero(value) ? t.zeroProvider : undefined}
               id={'gov-provider-' + index}
               data-testid={'gov-provider-' + index}
               inputMode="decimal"
@@ -296,11 +350,13 @@ function ProviderLayers({
             + {t.addLayer}
           </button>
         )}
-        {shares && (
-          <strong data-testid="gov-layers-total">{formatUnits(shares.total, 16)}% / 100%</strong>
+        {total !== undefined && (
+          <strong data-testid="gov-layers-total">{formatUnits(total, 16)}% / 100%</strong>
         )}
       </div>
-      {(!shares || shares.total > 10n ** 18n) && <p role="alert">{t.invalidLayers}</p>}
+      {check.issue === 'invalidLayers' && !providers.some(Boolean) && (
+        <p role="alert">{t.invalidLayers}</p>
+      )}
     </section>
   );
 }
@@ -309,11 +365,13 @@ export function ActionFields({
   ctx,
   kind,
   values,
+  check,
   change,
   metadata,
 }: {
   ctx: FeatureProps;
   kind: ActionType;
+  check: ConfigCheck;
   values: ActionConfig;
   change: (patch: Partial<ActionConfig>) => void;
   metadata: ReturnType<typeof useAsset>;
@@ -321,14 +379,27 @@ export function ActionFields({
   const t = copy[ctx.lang];
   const assetProps = { ctx, value: values.asset, select: (asset: string) => change({ asset }) };
   const fields = values.fields;
-  function field(key: Exclude<keyof ActionConfig, 'asset' | 'fields' | 'providers'>) {
+  const zeroHints: Partial<Record<NumericField, string>> = {
+    multiplier: kind === 'lp' ? t.zeroLp : t.zeroService,
+    activation: t.zeroActivation,
+    deposit: t.zeroDeposit,
+    maxRatio: t.zeroCap,
+    layers: t.zeroDepth,
+  };
+  function field(key: NumericField) {
+    const issue = check.errors[key];
+    const value = values[key];
+    const error =
+      issue === 'positiveAmount' ? t.positiveAmount(metadata.data!.decimals) : issue && t[issue];
     return (
-      <div>
+      <div key={key}>
         <FieldLabel id={key} lang={ctx.lang} topic={key} />
-        <input
+        <ProposalInput
           id={key}
-          inputMode="decimal"
-          value={values[key]}
+          inputMode={key === 'layers' ? 'numeric' : 'decimal'}
+          value={value}
+          error={error}
+          hint={!value.trim() || isZero(value) ? zeroHints[key] : undefined}
           onChange={(event) => change({ [key]: event.target.value })}
         />
       </div>
@@ -339,7 +410,17 @@ export function ActionFields({
       {kind === 'service' ? (
         <ServiceTarget {...assetProps} />
       ) : (
-        <ParticipationAsset {...assetProps} lp={kind === 'lp'} />
+        <ParticipationAsset
+          {...assetProps}
+          lp={kind === 'lp'}
+          error={
+            !validAddress(values.asset)
+              ? t.invalidAddress
+              : metadata.isError
+                ? t.invalidAsset
+                : undefined
+          }
+        />
       )}
       {metadata.data ? (
         <p className="gov-dim" data-testid="gov-metadata">
@@ -351,16 +432,10 @@ export function ActionFields({
             lang={ctx.lang}
           />
         </p>
+      ) : metadata.isFetching ? (
+        <p className="gov-dim">{t.loading}</p>
       ) : (
-        values.asset && (
-          <p className="gov-dim">
-            {metadata.isFetching
-              ? t.loading
-              : kind === 'service'
-                ? t.invalidTarget
-                : t.invalidAsset}
-          </p>
-        )
+        kind === 'service' && metadata.isError && <p role="alert">{t.invalidTarget}</p>
       )}
       {kind !== 'group' && (
         <div className="gov-numbers">
@@ -372,6 +447,7 @@ export function ActionFields({
         <>
           <ProviderLayers
             ctx={ctx}
+            check={check}
             values={values.providers}
             change={(providers) => change({ providers })}
           />
@@ -383,7 +459,6 @@ export function ActionFields({
             {field('activation')}
             {field('minAmount')}
             {field('maxRatio')}
-            {/^0+(?:\.0+)?$/.test(values.maxRatio) && <p className="gov-dim">{t.zeroCap}</p>}
             {field('deposit')}
             {field('punishment')}
             {field('layers')}
@@ -395,38 +470,43 @@ export function ActionFields({
           </h3>
           {fields.map((item, i) => (
             <section key={i} className="gov-fields">
-              {(['name', 'description'] as const).map((key) => (
-                <div key={key}>
-                  <div className="gov-counted">
-                    <FieldLabel
+              {(['name', 'description'] as const).map((key) => {
+                const issue = check.fields[i][key];
+                return (
+                  <div key={key}>
+                    <div className="gov-counted">
+                      <FieldLabel
+                        id={'gov-' + key + '-' + i}
+                        lang={ctx.lang}
+                        topic={key === 'name' ? 'field' : 'description'}
+                      />
+                      <small>
+                        {byteLength(item[key])} / 1,024 {t.bytes}
+                      </small>
+                    </div>
+                    <ProposalInput
+                      error={issue && t[issue]}
                       id={'gov-' + key + '-' + i}
-                      lang={ctx.lang}
-                      topic={key === 'name' ? 'field' : 'description'}
+                      data-testid={'gov-' + key + '-' + i}
+                      placeholder={key === 'description' ? t.optional : undefined}
+                      value={item[key]}
+                      onChange={(event) =>
+                        change({
+                          fields: fields.map((f, index) =>
+                            index === i ? { ...f, [key]: event.target.value } : f,
+                          ),
+                        })
+                      }
                     />
-                    <small>
-                      {byteLength(item[key])} / 1,024 {t.bytes}
-                    </small>
                   </div>
-                  <input
-                    id={'gov-' + key + '-' + i}
-                    data-testid={'gov-' + key + '-' + i}
-                    placeholder={key === 'description' ? t.optional : undefined}
-                    value={item[key]}
-                    onChange={(event) =>
-                      change({
-                        fields: fields.map((f, index) =>
-                          index === i ? { ...f, [key]: event.target.value } : f,
-                        ),
-                      })
-                    }
-                  />
-                </div>
-              ))}
+                );
+              })}
               <button onClick={() => change({ fields: fields.filter((_, index) => i !== index) })}>
                 {t.remove}
               </button>
             </section>
           ))}
+          {check.issue === 'creationTooLong' && <p role="alert">{t.creationTooLong}</p>}
           {fields.length < 16 && (
             <button onClick={() => change({ fields: [...fields, { name: '', description: '' }] })}>
               + {t.add}

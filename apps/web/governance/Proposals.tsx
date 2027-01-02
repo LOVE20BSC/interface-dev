@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { isAddressEqual, maxUint256 } from 'viem';
 import {
   byteLength,
-  encodeConfig,
+  checkConfig,
+  maxCreationBytes,
   validAddress,
   type ActionConfig,
 } from '../../../packages/protocol/voteProposal';
@@ -15,7 +16,7 @@ import { NumberValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
 import { FieldLabel, Help } from './ProposalHelp';
-import { ActionFields, useAsset } from './Parameters';
+import { ActionFields, ProposalInput, useAsset } from './Parameters';
 import { browse, pageSize, reader, readHistory, type Filter } from './read';
 import {
   Fact,
@@ -258,7 +259,6 @@ export function Create({ ctx, data }: Context) {
     fields: [],
   });
   const metadata = useAsset(ctx, values.asset, kind);
-  const [issue, setIssue] = useState('');
   const callback = kind === 'other' && advanced ? external : undefined;
   const targets = {
     other: callback?.executor ?? executor,
@@ -267,63 +267,63 @@ export function Create({ ctx, data }: Context) {
     lp: ctx.addresses.LpExecutor,
   };
   const hasTemplate = kind !== 'other';
-  async function create() {
-    setIssue('');
-    const address = targets[kind];
-    if (
-      !title.trim() ||
-      byteLength(title) > 256 ||
-      byteLength(details) > 1024 ||
-      !address ||
-      !validAddress(address)
-    )
-      return setIssue(t.invalidBody);
-    if (hasTemplate && !metadata.data)
-      return setIssue(kind === 'service' ? t.invalidTarget : t.invalidAsset);
-    if (
-      callback &&
-      [targets.lp, targets.group, targets.service].some((known) => isAddressEqual(known, address))
-    )
-      return setIssue(t.useTemplate);
-    try {
-      const creationData = hasTemplate
-        ? encodeConfig(kind, values, metadata.data!.decimals)
-        : callbackData(callback?.creationData);
-      const submitData = callbackData(callback?.submitData);
-      if (!creationData || !submitData) return setIssue(t.hex);
-      if (creationData.length > 2 + 16384 * 2) return setIssue(t.creationTooLong);
-      await tx.send(
-        {
-          type: 'create',
-          body: {
-            title,
-            details,
-            executor: address,
-            executorMode: hasTemplate || callback ? 1 : 0,
-            creationData,
-          },
-          data: submitData,
-          assetDecimals: metadata.data?.decimals,
+  const address = targets[kind];
+  const titleError = !title.trim()
+    ? t.required
+    : byteLength(title) > 256
+      ? t.titleTooLong
+      : undefined;
+  const detailsError = byteLength(details) > 1024 ? t.textTooLong : undefined;
+  const addressError = !validAddress(address)
+    ? t.invalidAddress
+    : callback &&
+        [targets.lp, targets.group, targets.service].some((known) => isAddressEqual(known, address))
+      ? t.useTemplate
+      : undefined;
+  const config = hasTemplate ? checkConfig(kind, values, metadata.data?.decimals) : undefined;
+  const creationData = config ? config.creationData : callbackData(callback?.creationData);
+  const submitData = callbackData(callback?.submitData);
+  const creationError =
+    callback && !creationData
+      ? t.hex
+      : creationData && creationData.length > 2 + maxCreationBytes * 2
+        ? t.creationTooLong
+        : undefined;
+  const disabled =
+    !data.canSubmit ||
+    !!data.submitted ||
+    data.full ||
+    tx.busy ||
+    !!titleError ||
+    !!detailsError ||
+    !!addressError ||
+    !!creationError ||
+    !creationData ||
+    !submitData ||
+    (hasTemplate && !metadata.data);
+
+  function create() {
+    if (disabled || !validAddress(address) || !creationData || !submitData) return;
+    return tx.send(
+      {
+        type: 'create',
+        body: {
+          title,
+          details,
+          executor: address,
+          executorMode: hasTemplate || callback ? 1 : 0,
+          creationData,
         },
-        data.round,
-      );
-    } catch (error) {
-      const key = error instanceof Error ? error.message : '';
-      const label = t[key as keyof typeof t];
-      setIssue(typeof label === 'string' ? label : t.invalidParams);
-    }
+        data: submitData,
+        assetDecimals: metadata.data?.decimals,
+      },
+      data.round,
+    );
   }
   return (
     <>
       <SubmissionRule ctx={ctx} data={data} />
-      <fieldset
-        disabled={tx.busy}
-        className="gov-form"
-        onChange={() => {
-          setIssue('');
-          tx.clear();
-        }}
-      >
+      <fieldset disabled={tx.busy} className="gov-form" onChange={tx.clear}>
         <section className="gov-card">
           <div>
             <FieldLabel id="gov-type" lang={ctx.lang} topic="type" />
@@ -352,7 +352,8 @@ export function Create({ ctx, data }: Context) {
                 {byteLength(title)} / 256 {t.bytes}
               </small>
             </div>
-            <input
+            <ProposalInput
+              error={titleError}
               id="gov-title"
               data-testid="gov-title"
               value={title}
@@ -366,7 +367,8 @@ export function Create({ ctx, data }: Context) {
                 {byteLength(details)} / 1,024 {t.bytes}
               </small>
             </div>
-            <textarea
+            <ProposalInput
+              error={detailsError}
               id="gov-details"
               data-testid="gov-details"
               rows={4}
@@ -384,7 +386,6 @@ export function Create({ ctx, data }: Context) {
               aria-expanded={advanced}
               onClick={() => {
                 setAdvanced(!advanced);
-                setIssue('');
                 tx.clear();
               }}
             >
@@ -392,16 +393,16 @@ export function Create({ ctx, data }: Context) {
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           )}
-          {hasTemplate ? (
+          {config && hasTemplate ? (
             <ActionFields
               ctx={ctx}
               kind={kind}
               values={values}
               change={(patch) => {
-                setIssue('');
                 tx.clear();
                 setValues((previous) => ({ ...previous, ...patch }));
               }}
+              check={config}
               metadata={metadata}
             />
           ) : callback ? (
@@ -409,7 +410,8 @@ export function Create({ ctx, data }: Context) {
               <p className="gov-dim">{t.externalHelp}</p>
               <div>
                 <FieldLabel id="gov-executor" lang={ctx.lang} topic="executor" />
-                <input
+                <ProposalInput
+                  error={addressError}
                   id="gov-executor"
                   data-testid="gov-external"
                   placeholder="0x…"
@@ -423,7 +425,8 @@ export function Create({ ctx, data }: Context) {
               {(['creationData', 'submitData'] as const).map((key) => (
                 <div key={key}>
                   <FieldLabel id={'gov-' + key} lang={ctx.lang} topic={key} />
-                  <textarea
+                  <ProposalInput
+                    error={key === 'creationData' ? creationError : !submitData ? t.hex : undefined}
                     id={'gov-' + key}
                     rows={key === 'creationData' ? 4 : 2}
                     data-testid={'gov-' + key}
@@ -431,7 +434,7 @@ export function Create({ ctx, data }: Context) {
                     value={external[key]}
                     onChange={(event) => setExternal({ ...external, [key]: event.target.value })}
                   />
-                  {key === 'creationData' && callbackData(external[key]) && (
+                  {key === 'creationData' && creationData && (
                     <small>
                       {(external[key].length - 2) / 2} / 16,384 {t.bytes}
                     </small>
@@ -443,7 +446,8 @@ export function Create({ ctx, data }: Context) {
             <>
               <div>
                 <FieldLabel id="gov-address" lang={ctx.lang} topic="address" />
-                <input
+                <ProposalInput
+                  error={addressError}
                   id="gov-address"
                   data-testid="gov-executor"
                   placeholder="0x…"
@@ -459,17 +463,10 @@ export function Create({ ctx, data }: Context) {
             </>
           )}
         </section>
-        {issue && <p role="alert">{issue}</p>}
         <button
           className="gov-action"
           data-testid="gov-create-send"
-          disabled={
-            !data.canSubmit ||
-            !!data.submitted ||
-            data.full ||
-            tx.busy ||
-            (hasTemplate && !metadata.data)
-          }
+          disabled={disabled}
           onClick={() => void create()}
         >
           {t.submitNew}

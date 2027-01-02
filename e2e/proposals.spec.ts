@@ -265,6 +265,62 @@ async function create(
   return { ...confirmed, row, id };
 }
 
+test('创建提案时逐项提示特殊值与取值范围，修正后才允许推举', async ({ page }) => {
+  await isolated(page, async () => {
+    await select(page, 'governor');
+    await nextRound(page, await read('Vote', 'currentRound'));
+    await openForm(page, 'group', '检查提案参数');
+    const send = ui(page, 'create-send');
+    const input = (id: string) => page.locator('#' + id);
+    await expect(ui(page, 'metadata')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await input('activation').fill('0');
+    await expect(input('activation')).toHaveAccessibleDescription(/无需质押/);
+    await input('deposit').fill('0.0');
+    await expect(input('deposit')).toHaveAccessibleDescription(/无质押可扣/);
+    await input('layers').fill('');
+    await expect(input('layers')).toHaveAccessibleDescription(/不追溯/);
+    await input('maxRatio').fill('0.00');
+    await expect(input('maxRatio')).toHaveAccessibleDescription(/无法新增参与量/);
+    await input('minAmount').fill('0');
+    await input('punishment').fill('100');
+    await expect(input('minAmount')).toHaveAccessibleDescription(/大于 0 的数量/);
+    await expect(input('punishment')).toHaveAccessibleDescription(/大于 0% 且小于 100%/);
+    await input('minAmount').fill('1');
+    await expect(send).toBeDisabled();
+    await input('punishment').fill('0.1');
+    await expect(send).toBeEnabled();
+    await input('maxRatio').fill('100.1');
+    await expect(input('maxRatio')).toHaveAccessibleDescription(/0% 至 100%/);
+    await expect(send).toBeDisabled();
+    await input('maxRatio').fill('100');
+    await expect(send).toBeEnabled();
+    await ui(page, 'title').fill('字'.repeat(86));
+    await expect(ui(page, 'title')).toHaveAccessibleDescription(/256 字节/);
+    await expect(send).toBeDisabled();
+    await ui(page, 'title').fill('检查提案参数');
+    await ui(page, 'type').selectOption('service');
+    await expect(input('multiplier')).toHaveAccessibleDescription(/限制链群预算/);
+    await input('verifierRatio').fill('0');
+    await expect(input('verifierRatio')).toHaveAccessibleDescription(/大于 0% 且小于 100%/);
+    await input('verifierRatio').fill('50');
+    await named(page, '+ 添加一层').click();
+    await ui(page, 'provider-0').fill('0');
+    await expect(ui(page, 'provider-0')).toHaveAccessibleDescription(/该层不分配激励/);
+    await expect(send).toBeEnabled();
+    await ui(page, 'type').selectOption('lp');
+    await named(page, '社区 LP').click();
+    await expect(input('multiplier')).toHaveAccessibleDescription(/限制个人 LP 激励/);
+    await input('multiplier').fill('-1');
+    await expect(input('multiplier')).toHaveAccessibleDescription(/大于或等于 0/);
+    await expect(send).toBeDisabled();
+    await input('multiplier').fill('1');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(send).toBeEnabled();
+    await checkWidth(page);
+  });
+});
+
 async function serviceFields(page: Page) {
   await page.getByLabel('治理比例倍数', { exact: true }).fill('1.25');
   await page.getByLabel('公共验证者比例 (%)', { exact: true }).fill('12.5');
@@ -274,6 +330,7 @@ async function serviceFields(page: Page) {
   }
   await expect(ui(page, 'layers-total')).toHaveText('100.1% / 100%');
   await expect(page.getByRole('alert')).toContainText('合计不超过');
+  await expect(ui(page, 'create-send')).toBeDisabled();
   await expect(named(page, '+ 添加一层')).toHaveCount(0);
   await ui(page, 'provider-1').fill('7.5');
   await expect(ui(page, 'layers-total')).toHaveText('27.5% / 100%');
@@ -434,8 +491,8 @@ test('按轮创建 LP、链群和本币服务，核对合约配置、双字段�
         };
         for (const [key, value] of Object.entries(values))
           await page.getByLabel(key, { exact: true }).fill(value);
-        await ui(page, 'create-send').click();
-        await expect(page.getByRole('alert')).toContainText('请核对数量、比例、精度和层数');
+        await expect(page.getByRole('alert')).toContainText('0 至 2 的整数');
+        await expect(ui(page, 'create-send')).toBeDisabled();
         await page.getByLabel('追溯层数', { exact: true }).fill('2');
         const names = ['公开主页', '校对记录'];
         const descriptions = ['公开页面地址', '逐条注明更正内容'];
@@ -444,8 +501,8 @@ test('按轮创建 LP、链群和本币服务，核对合约配置、双字段�
           await ui(page, 'name-' + i).fill(names[0]);
           await ui(page, 'description-' + i).fill(descriptions[i]);
         }
-        await ui(page, 'create-send').click();
         await expect(page.getByRole('alert')).toContainText('唯一的字段名');
+        await expect(ui(page, 'create-send')).toBeDisabled();
         await ui(page, 'name-1').fill(names[1]);
         const activation = (3n * unit) / 2n;
         const deposit = 2n * unit;
@@ -581,8 +638,8 @@ test('外部执行器原始回调字节随创建、再推举和投票传递，�
     await ui(page, 'external').fill(executor);
     await ui(page, 'creationData').fill(bytes);
     await ui(page, 'submitData').fill('0x123');
-    await ui(page, 'create-send').click();
     await expect(page.getByRole('alert')).toContainText('完整十六进制字节');
+    await expect(ui(page, 'create-send')).toBeDisabled();
     await advanced.click();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await advanced.click();

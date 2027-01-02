@@ -157,17 +157,32 @@ const zh = {
   add: '添加字段',
   remove: '移除',
   invalidAsset: '请核对代币地址、合约能力和交易对工厂。',
-  invalidBody: '请填写标题和有效的非零地址，并检查字节数。',
-  invalidField: '请填写唯一的字段名，名称与说明各限 1,024 字节。',
-  invalidParams: '请核对数量、比例、精度和层数。',
+  required: '请填写此项。',
+  invalidAddress: '请输入有效的非零地址。',
+  titleTooLong: '标题最多 256 字节。',
+  textTooLong: '最多 1,024 字节。',
+  duplicateField: '字段名已存在，请填写唯一的字段名。',
+  invalidDepth: '请输入 0 至 ' + proposalProviderLayers + ' 的整数，或留空。',
+  openRatio: '比例须大于 0% 且小于 100%，最多 16 位小数。',
+  closedRatio: '比例须在 0% 至 100% 之间（含两端），最多 16 位小数。',
+  nonnegativeAmount: '请输入大于或等于 0 的数，最多 18 位小数。',
+  positiveAmount: (decimals: number) =>
+    decimals ? '请输入大于 0 的数量，最多 ' + decimals + ' 位小数。' : '请输入大于 0 的整数。',
+  tooLarge: '数值超过合约允许的最大值。',
+  zeroLp: '填 0 表示不按治理权限制个人 LP 激励。',
+  zeroService: '填 0 表示不按链群主的治理权限制链群预算。',
+  zeroActivation: '填 0 表示群主激活此行动时无需质押。',
+  zeroDeposit: '填 0 表示验证者参选无需质押，失职时也无质押可扣。',
+  zeroDepth: '填 0 或留空表示不追溯上游提供者。',
+  zeroProvider: '填 0 表示该层不分配激励，后续层级仍按原顺序计算。',
   helpMultiplier: '治理权占比乘此倍数决定激励上限。填 0 关闭上限，最多 18 位小数。',
   helpRatio: '公共验证者分得服务激励的百分比，剩余部分归链群。须大于 0 且小于 100。',
   helpLayers:
-    '可不设。第 1 层是直接上游，最多可设 ' +
+    '不设层级时，提供者不分配激励。第 1 层是直接上游，最多可设 ' +
     proposalProviderLayers +
     ' 层，合计不超过链群预算的 100%。',
   helpCap: '在 0 到 100 之间，按供应量和行动票数占比计算。',
-  zeroCap: '上限为零时，成员无法新增参与量。',
+  zeroCap: '填 0 表示成员无法新增参与量。',
   helpAmount: '按参与代币精度填写大于 0 的数量。首次使用自有或资助代币时各自须达标。',
   helpDeposit: '报名参选时按行动质押的社区代币数量，可填 0。退出并结清后退还扣罚以外的余额。',
   helpActivation: '群主激活本行动时须质押的社区代币数量，可填 0。',
@@ -332,15 +347,32 @@ const en: typeof zh = {
   add: 'Add field',
   remove: 'Remove',
   invalidAsset: 'Check token address, contract support and LP factory.',
-  invalidBody: 'Enter a title and a nonzero address. Check the byte limits.',
-  invalidField: 'Enter unique field names. Names and descriptions allow up to 1,024 bytes each.',
-  invalidParams: 'Check amounts, percentages, precision and depth.',
+  required: 'This field is required.',
+  invalidAddress: 'Enter a valid nonzero address.',
+  titleTooLong: 'The title can be at most 256 bytes.',
+  textTooLong: 'Use at most 1,024 bytes.',
+  duplicateField: 'This field name is already in use. Enter a unique name.',
+  invalidDepth: 'Enter a whole number from 0 to ' + proposalProviderLayers + ' or leave blank.',
+  openRatio: 'Enter more than 0% and less than 100%, with up to 16 decimal places.',
+  closedRatio: 'Enter 0% to 100% inclusive, with up to 16 decimal places.',
+  nonnegativeAmount: 'Enter zero or a positive number with up to 18 decimal places.',
+  positiveAmount: (decimals) =>
+    decimals
+      ? 'Enter a positive amount with up to ' + decimals + ' decimal places.'
+      : 'Enter a positive whole number.',
+  tooLarge: 'This value exceeds the contract limit.',
+  zeroLp: 'Enter 0 to remove the governance cap on individual LP rewards.',
+  zeroService: 'Enter 0 to remove the governance cap on each group’s budget.',
+  zeroActivation: 'Enter 0 to let group owners activate this action without staking.',
+  zeroDeposit: 'Enter 0 to require no verifier stake. Missed duties then incur no stake deduction.',
+  zeroDepth: 'Enter 0 or leave blank to skip upstream providers.',
+  zeroProvider: 'Enter 0 to skip rewards for this layer. Later layers keep their positions.',
   helpMultiplier:
     'Governance share times this multiplier caps rewards. Zero turns the cap off. Use up to 18 decimals.',
   helpRatio:
     'Verifiers receive this percentage of the service reward. Groups share the remainder. Use a value above 0 and below 100.',
   helpLayers:
-    'Optional. Layer 1 is the direct provider. Add up to ' +
+    'With no layers, providers receive no rewards. Layer 1 is the direct provider. Add up to ' +
     proposalProviderLayers +
     ' layers totaling at most 100% of the group budget.',
   helpCap: 'Enter 0–100. The cap uses supply and the action’s share of votes.',

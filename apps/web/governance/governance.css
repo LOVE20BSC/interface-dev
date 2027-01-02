@@ -489,6 +489,14 @@
   align-items: center;
   gap: 4px;
 }
+.gov-form [aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.gov-form [id$='-note'] {
+  display: block;
+  grid-column: 1 / -1;
+  line-height: 1.5;
+}
 .gov-numbers input {
   text-align: right;
   font-variant-numeric: tabular-nums;
