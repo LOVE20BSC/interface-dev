@@ -42,6 +42,7 @@ test('创建提案时钱包拒签，保留草稿且链上没有新提案', async
     const owner = account('owner');
     const requests = await connectRejectingWallet(page);
     await page.goto('/#/governance?view=create');
+    await ui(page, 'type').selectOption('other');
     const title = page.getByTestId('gov-title');
     await title.fill('拒签后保留草稿');
     await page.getByTestId('gov-details').fill('拒签检查');
@@ -111,7 +112,16 @@ test('轮次切换后推举原提案、创建即推举、保留零票项与唯�
     await ui('create').click();
     const title = '公开社区周报';
     const details = '每周整理社区参与记录。';
-    await expect(ui('type')).toHaveValue('other');
+    await expect(ui('type')).toHaveValue('group');
+    await expect(ui('type').locator('option')).toHaveText([
+      '链群行动',
+      '链群服务',
+      'LP 行动',
+      '普通提案',
+    ]);
+    await ui('type').selectOption('other');
+    const advanced = named(page, '高级选项 · 外部执行器');
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByText('creationData')).toHaveCount(0);
     await expect(page.getByText('submitData')).toHaveCount(0);
     await ui('title').fill(title);
@@ -121,6 +131,10 @@ test('轮次切换后推举原提案、创建即推举、保留零票项与唯�
     await page.keyboard.press('Escape');
     await expect(ui('title')).toHaveValue(title);
     await page.getByRole('button', { name: '使用当前钱包' }).click();
+    await advanced.click();
+    await ui('submitData').fill('0x123');
+    await advanced.click();
+    await expect(ui('executor')).toHaveValue(account('owner'));
     const [, count] = await read<[bigint[], bigint]>('Submit', 'proposalIds', token, 0n, 0n, false);
     const proposalId = count + 1n;
     await ui('create-send').click();
@@ -560,12 +574,19 @@ test('外部执行器原始回调字节随创建、再推举和投票传递，�
     const bytes = encodeAbiParameters(groupTuple, [
       [token, 0n, unit, unit, 0n, unit / 4n, 0n, [], []],
     ]);
-    await openForm(page, 'external', title);
+    await openForm(page, 'other', title);
+    const advanced = named(page, '高级选项 · 外部执行器');
+    await advanced.click();
+    await expect(ui(page, 'executor')).toBeHidden();
     await ui(page, 'external').fill(executor);
     await ui(page, 'creationData').fill(bytes);
     await ui(page, 'submitData').fill('0x123');
     await ui(page, 'create-send').click();
     await expect(page.getByRole('alert')).toContainText('完整十六进制字节');
+    await advanced.click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await advanced.click();
+    await expect(ui(page, 'submitData')).toHaveValue('0x123');
     await ui(page, 'submitData').fill('0x1234');
     const { id, events, row } = await create(
       page,

@@ -7,7 +7,7 @@ import { copy } from './copy';
 
 const zh = {
   type: [
-    '普通提案只记录执行地址。提供流动性选 LP 行动，组织成员参与和验证选链群行动，分配服务激励选链群服务。其他回调合约选外部执行器。',
+    '组织成员参与和验证选链群行动，分配服务激励选链群服务，提供流动性选 LP 行动。普通提案默认只记录执行地址，需要合约回调时展开“高级选项”。',
     '核对类型、执行器和正文是否一致。例如要求成员提交资料的链群行动，应能看到参与门槛和验证规则。',
   ],
   title: [
@@ -117,7 +117,7 @@ const zh = {
 };
 const en: typeof zh = {
   type: [
-    'Use an ordinary proposal to record an address, LP for liquidity, a group action for participation and verification, or group service for service rewards. Use an external executor for other callbacks.',
+    'Choose group action for participation and verification, group service for service rewards, or LP for liquidity. Standard proposals record an execution address by default. Expand Advanced options for contract callbacks.',
     'Match the type and contract to the task. A group action should specify entry and verification rules.',
   ],
   title: [
@@ -129,7 +129,7 @@ const en: typeof zh = {
     'Try applying the criteria to a sample submission. Compare the promised assets, thresholds and shares with the parameters.',
   ],
   address: [
-    'Enter the responsible party’s nonzero address. Choose your wallet if you will execute the task. Ordinary proposals skip contract callbacks.',
+    'Enter the responsible party’s nonzero address. Choose your wallet if you will execute the task. Standard proposals skip contract callbacks by default.',
     'Confirm the full address with the party carrying out the work.',
   ],
   executor: [

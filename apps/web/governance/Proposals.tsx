@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { isAddressEqual, maxUint256 } from 'viem';
 import {
@@ -233,11 +233,13 @@ export function Endorse({ ctx, data }: Context) {
   );
 }
 
-type ProposalType = Category | 'external';
+const proposalTypes = ['group', 'service', 'lp', 'other'] as const;
+
 export function Create({ ctx, data }: Context) {
   const t = copy[ctx.lang];
   const tx = useTransaction(ctx);
-  const [kind, setKind] = useState<ProposalType>('other');
+  const [kind, setKind] = useState<Category>(proposalTypes[0]);
+  const [advanced, setAdvanced] = useState(false);
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [executor, setExecutor] = useState('');
@@ -257,14 +259,14 @@ export function Create({ ctx, data }: Context) {
   });
   const metadata = useAsset(ctx, values.asset, kind);
   const [issue, setIssue] = useState('');
+  const callback = kind === 'other' && advanced ? external : undefined;
   const targets = {
-    other: executor,
-    external: external.executor,
+    other: callback?.executor ?? executor,
     group: ctx.addresses.GroupActionExecutor,
     service: ctx.addresses.GroupServiceExecutor,
     lp: ctx.addresses.LpExecutor,
   };
-  const hasTemplate = kind !== 'other' && kind !== 'external';
+  const hasTemplate = kind !== 'other';
   async function create() {
     setIssue('');
     const address = targets[kind];
@@ -279,15 +281,15 @@ export function Create({ ctx, data }: Context) {
     if (hasTemplate && !metadata.data)
       return setIssue(kind === 'service' ? t.invalidTarget : t.invalidAsset);
     if (
-      kind === 'external' &&
+      callback &&
       [targets.lp, targets.group, targets.service].some((known) => isAddressEqual(known, address))
     )
       return setIssue(t.useTemplate);
     try {
       const creationData = hasTemplate
         ? encodeConfig(kind, values, metadata.data!.decimals)
-        : callbackData(kind === 'external' ? external.creationData : undefined);
-      const submitData = callbackData(kind === 'external' ? external.submitData : undefined);
+        : callbackData(callback?.creationData);
+      const submitData = callbackData(callback?.submitData);
       if (!creationData || !submitData) return setIssue(t.hex);
       if (creationData.length > 2 + 16384 * 2) return setIssue(t.creationTooLong);
       await tx.send(
@@ -297,7 +299,7 @@ export function Create({ ctx, data }: Context) {
             title,
             details,
             executor: address,
-            executorMode: kind === 'other' ? 0 : 1,
+            executorMode: hasTemplate || callback ? 1 : 0,
             creationData,
           },
           data: submitData,
@@ -330,17 +332,17 @@ export function Create({ ctx, data }: Context) {
               data-testid="gov-type"
               value={kind}
               onChange={(e) => {
-                const type = e.target.value as ProposalType;
+                const type = e.target.value as Category;
                 setKind(type);
+                setAdvanced(false);
                 setValues({ ...values, asset: type === 'lp' ? '' : ctx.token });
               }}
             >
-              {(['other', 'lp', 'group', 'service'] as const).map((key) => (
+              {proposalTypes.map((key) => (
                 <option key={key} value={key}>
                   {key === 'other' ? t.ordinary : t.kind[key]}
                 </option>
               ))}
-              <option value="external">{t.external}</option>
             </select>
           </div>
           <div>
@@ -375,25 +377,34 @@ export function Create({ ctx, data }: Context) {
         </section>
         <section className="gov-card">
           <h3>{t.execution}</h3>
-          {kind === 'other' ? (
-            <>
-              <div>
-                <FieldLabel id="gov-address" lang={ctx.lang} topic="address" />
-                <input
-                  id="gov-address"
-                  data-testid="gov-executor"
-                  placeholder="0x…"
-                  value={executor}
-                  onChange={(e) => setExecutor(e.target.value)}
-                />
-              </div>
-              {ctx.account && (
-                <button type="button" onClick={() => setExecutor(ctx.account!)}>
-                  {t.useWallet}
-                </button>
-              )}
-            </>
-          ) : kind === 'external' ? (
+          {!hasTemplate && (
+            <button
+              type="button"
+              className="gov-line gov-advanced"
+              aria-expanded={advanced}
+              onClick={() => {
+                setAdvanced(!advanced);
+                setIssue('');
+                tx.clear();
+              }}
+            >
+              {t.advancedExecutor}
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          )}
+          {hasTemplate ? (
+            <ActionFields
+              ctx={ctx}
+              kind={kind}
+              values={values}
+              change={(patch) => {
+                setIssue('');
+                tx.clear();
+                setValues((previous) => ({ ...previous, ...patch }));
+              }}
+              metadata={metadata}
+            />
+          ) : callback ? (
             <>
               <p className="gov-dim">{t.externalHelp}</p>
               <div>
@@ -429,17 +440,23 @@ export function Create({ ctx, data }: Context) {
               ))}
             </>
           ) : (
-            <ActionFields
-              ctx={ctx}
-              kind={kind}
-              values={values}
-              change={(patch) => {
-                setIssue('');
-                tx.clear();
-                setValues((previous) => ({ ...previous, ...patch }));
-              }}
-              metadata={metadata}
-            />
+            <>
+              <div>
+                <FieldLabel id="gov-address" lang={ctx.lang} topic="address" />
+                <input
+                  id="gov-address"
+                  data-testid="gov-executor"
+                  placeholder="0x…"
+                  value={executor}
+                  onChange={(e) => setExecutor(e.target.value)}
+                />
+              </div>
+              {ctx.account && (
+                <button type="button" onClick={() => setExecutor(ctx.account!)}>
+                  {t.useWallet}
+                </button>
+              )}
+            </>
           )}
         </section>
         {issue && <p role="alert">{issue}</p>}

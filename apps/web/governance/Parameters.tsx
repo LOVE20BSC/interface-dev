@@ -12,7 +12,7 @@ import {
   type ActionType,
 } from '../../../packages/protocol/voteProposal';
 import type { FeatureProps } from '../feature';
-import type { Row } from '../overview/read';
+import type { Category, Row } from '../overview/read';
 import { NumberValue, PercentValue } from '../ui/NumberValue';
 import { Load } from '../ui/Shared';
 import { copy } from './copy';
@@ -118,12 +118,8 @@ export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
   );
 }
 
-export function useAsset(
-  ctx: FeatureProps,
-  asset: string,
-  kind: ActionType | 'other' | 'external',
-) {
-  const enabled = kind !== 'other' && kind !== 'external' && validAddress(asset);
+export function useAsset(ctx: FeatureProps, asset: string, kind: Category) {
+  const enabled = kind !== 'other' && validAddress(asset);
   const snapshot = useHistorySnapshot(ctx, enabled ? 'new-asset:' + kind + ':' + asset : undefined);
   return useBlockQuery(snapshot, {
     queryKey: ['newAsset', asset, kind],

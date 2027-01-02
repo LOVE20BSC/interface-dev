@@ -207,6 +207,12 @@
   width: 100%;
   justify-content: space-between;
 }
+.gov-form .gov-advanced {
+  width: 100%;
+  min-height: 44px;
+  color: var(--accent);
+}
+.gov-advanced[aria-expanded='true'] svg,
 .gov-content > details[open] > summary svg {
   transform: rotate(90deg);
 }

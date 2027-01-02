@@ -122,8 +122,9 @@ const zh = {
   type: '提案类型',
   ordinary: '普通提案',
   external: '外部执行器',
+  advancedExecutor: '高级选项 · 外部执行器',
   unadapted: '外部执行器尚未适配。支持推举和投票，可按执行器要求填写回调参数。',
-  externalHelp: '按外部合约定义填写创建、推举回调字节。留空数据请填 0x。',
+  externalHelp: '展开时使用外部合约执行。按合约要求填写创建和推举参数，无需参数时填 0x。',
   invalidExecutor: '该地址没有执行器合约。请核对执行器地址。',
   useTemplate: '请选择对应的行动类型填写执行参数。',
   creationTooLong: '创建参数超过 16,384 字节，请缩短资料或回调数据。',
@@ -294,10 +295,11 @@ const en: typeof zh = {
   type: 'Proposal type',
   ordinary: 'Standard proposal',
   external: 'External executor',
+  advancedExecutor: 'Advanced options · External executor',
   unadapted:
     'This external executor has no dedicated interface. You can submit and vote with its callback data.',
   externalHelp:
-    'Enter creation and submission bytes as specified by the external contract. Use 0x for empty data.',
+    'While expanded, this proposal uses contract callbacks. Enter creation and submission data as required by the contract, or 0x for empty data.',
   invalidExecutor: 'No executor contract found at this address.',
   useTemplate: 'Choose the matching action type to configure this executor.',
   creationTooLong: 'Creation data exceeds 16,384 bytes. Shorten the fields or callback data.',
