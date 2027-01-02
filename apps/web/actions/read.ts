@@ -35,7 +35,11 @@ export async function groupParticipation(ctx: Snapshot, id: bigint, executor: Ad
     read<Address>('GroupJoin', 'joinTokenAddress', key),
   ]);
   if (asset === zeroAddress || !isAddressEqual(registered, executor)) return false;
-  const participation = await read<Address>(
+  return usesGroupJoin(ctx, executor);
+}
+
+export async function usesGroupJoin(ctx: Snapshot, executor: Address) {
+  const participation = await actionReader(ctx)<Address>(
     'GroupActionExecutor',
     'GROUP_JOIN_ADDRESS',
     [],

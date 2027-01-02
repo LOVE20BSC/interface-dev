@@ -52,16 +52,24 @@ export function rpc<T>(method: string, ...params: unknown[]) {
 
 export async function connectRejectingWallet(page: Page) {
   const requests: unknown[] = [];
+  await connectOwnerWallet(page, (tx) => {
+    requests.push(tx);
+  });
+  return requests;
+}
+
+export async function connectOwnerWallet(
+  page: Page,
+  send: (tx: { from: Hex; to: Hex; data: Hex; gas?: Hex }) => Promise<Hex> | void,
+) {
   await page.exposeFunction('readWalletBlock', (params: unknown[]) =>
     rpc('eth_getBlockByNumber', ...params),
   );
-  await page.exposeFunction('recordTransaction', (transaction: unknown) => {
-    requests.push(transaction);
-  });
+  await page.exposeFunction('sendWalletTransaction', send);
   await page.evaluate((owner) => {
     const wallet = window as typeof window & {
       readWalletBlock: (params: unknown[]) => Promise<unknown>;
-      recordTransaction: (transaction: unknown) => Promise<void>;
+      sendWalletTransaction: (transaction: unknown) => Promise<Hex | undefined>;
     };
     Object.assign(window, {
       ethereum: {
@@ -72,7 +80,8 @@ export async function connectRejectingWallet(page: Page) {
           if (method === 'eth_chainId') return '0x7a69';
           if (method === 'eth_getBlockByNumber') return wallet.readWalletBlock(params);
           if (method === 'eth_sendTransaction') {
-            await wallet.recordTransaction(params[0]);
+            const hash = await wallet.sendWalletTransaction(params[0]);
+            if (hash) return hash;
             throw { code: 4001 };
           }
           throw Error(method);
@@ -83,7 +92,6 @@ export async function connectRejectingWallet(page: Page) {
   await page.getByTestId('identity-switch').click();
   await page.getByRole('button', { name: '连接钱包', exact: true }).click();
   await page.getByRole('button', { name: /^#1 · / }).click();
-  return requests;
 }
 
 // A second instance linked to the same libraries and GroupJoin. Use only inside

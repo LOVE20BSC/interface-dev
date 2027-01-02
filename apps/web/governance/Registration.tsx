@@ -263,7 +263,7 @@ export function Registration({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
             : [t.failedTx, revertReason(error)].filter(Boolean).join(' '),
       });
     } finally {
-      await ctx.refresh().catch(() => setState((prev) => ({ ...prev, error: t.failed })));
+      await ctx.refresh().catch(() => setState((prev) => ({ ...prev, error: t.readFailed })));
       busy.current = false;
     }
   }

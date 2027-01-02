@@ -561,9 +561,13 @@ test('两名候选人的履约、同票试算、退选保票、结清后恢复�
       await select(page, 'governor');
       await ui('endorse').click();
       await ui('row-2').locator('.ov-row').click();
+      await expect(ui('submit-2')).toBeVisible();
+      await expect(ui('row-2')).not.toContainText('公共验证者选举');
       await ui('submit-2').click();
       await expect(ui('success')).toHaveText('已推举提案 #2');
+      await expect(ui('row-2')).not.toContainText('公共验证者选举');
       await ui('success').locator('..').getByRole('link', { name: '投票支持 #2' }).click();
+      await expect(ui('row-2')).toContainText('公共验证者选举');
       await ui('candidates-2').click();
       await ui('person-1')
         .getByRole('button', { name: /Test链群主/ })

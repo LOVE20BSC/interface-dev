@@ -301,7 +301,8 @@ test('按行动管理链群 · 只读说明、阶段质押、停用退款、原�
     );
     expect(joined).toBe(80n * unit);
     await ui(page, 'open-groups').click();
-    await expect(ui(page, 'group-locked')).toContainText(fmt(stake + otherStake));
+    await expect(ui(page, 'group-action-2')).toContainText(fmt(stake));
+    await expect(ui(page, 'group-locked')).toHaveCount(0);
     await ui(page, 'group-action-2').click();
     const check = async (active: boolean, description: string, block: bigint) => {
       const refund = active ? 0n : stake;
@@ -327,12 +328,33 @@ test('按行动管理链群 · 只读说明、阶段质押、停用退款、原�
       await expect(ui(page, 'group-status')).toHaveText(active ? '已激活' : '已停用');
       await expect(ui(page, 'group-description')).toHaveText(description);
       await expect(ui(page, 'group-input')).toHaveCount(0);
-      await expect(ui(page, 'group-locked')).toContainText(fmt(otherStake + stake - refund));
+      await expect(ui(page, 'group-locked')).toHaveCount(0);
+      await expect(ui(page, 'group-stake')).toHaveText(
+        (active ? '已质押' : '激活需质押') + fmt(stake),
+      );
+      await expect(page.locator('main .address-copy[title="' + token + '"]')).toHaveText(token);
       await width(page);
     };
     await check(true, '社群共建小组', await client.getBlockNumber());
-    await page.getByText('本群参与成员', { exact: true }).click();
-    await expect(page.getByRole('main')).toContainText(fmt(joined));
+    await page.getByRole('link', { name: '本群参与成员' }).click();
+    await expect(page.getByRole('heading', { name: '链群成员公示' })).toBeVisible();
+    await expect(ui(page, 'action-round')).toHaveValue(String(joining));
+    const roundInput = await ui(page, 'action-round').boundingBox();
+    const previous = await page.getByRole('button', { name: '上一轮', exact: true }).boundingBox();
+    expect(
+      Math.abs(previous!.y + previous!.height / 2 - roundInput!.y - roundInput!.height / 2),
+    ).toBeLessThan(2);
+    await expect(ui(page, 'history-member-2')).toContainText(fmt(joined));
+    await ui(page, 'history-member-2').click();
+    await expect(ui(page, 'action-member-details')).toContainText('参与量' + fmt(joined));
+    await page.getByRole('button', { name: '上一轮', exact: true }).click();
+    await expect(ui(page, 'action-round')).toHaveValue(String(joining - 1n));
+    await expect(ui(page, 'action-member-details')).toHaveCount(0);
+    await ui(page, 'action-round').fill(String(history));
+    await ui(page, 'history-member-2').click();
+    await expect(ui(page, 'action-member-details')).toContainText('最终分8,000');
+    await width(page);
+    await page.goBack();
     await expect(page.getByRole('link', { name: '设置合伙分账' })).toHaveAttribute(
       'href',
       /^#\/partner/,
@@ -371,7 +393,12 @@ test('按行动管理链群 · 只读说明、阶段质押、停用退款、原�
     await check(false, description, stop.block);
     await expect(ui(page, 'group-receipt')).toContainText(fmt(stake));
     await ui(page, 'group-activate').click();
-    await expect(page.getByRole('main')).toContainText('GroupManager');
+    const preview = ui(page, 'approval-preview');
+    await expect(preview).toContainText('GroupManager');
+    await expect(preview).toContainText('激活需质押' + fmt(stake));
+    await expect(preview.locator('.address-copy').first()).toHaveText(token);
+    await expect(page.getByRole('link', { name: '本群参与成员' })).toHaveCount(0);
+    await width(page);
     const start = await submit(page, 1n, 'group', 'GroupActivated', {
       ...common,
       stakeAmount: stake,
@@ -396,6 +423,22 @@ test('按行动管理链群 · 只读说明、阶段质押、停用退款、原�
     await approval(1n, 'GroupManager', stake, start.block);
   });
 });
+test('成员公示直链区分无效行动和轮次，切换身份后保留所选轮次', async ({ page }) => {
+  await scenario(page, 1n, async () => {
+    await page.goto('/#/actions?id=999&tab=members&group=1');
+    await expect(page.getByText('请核对行动编号和链群编号。')).toBeVisible();
+    await page.goto('/#/actions?id=2&tab=members&group=1&round=0');
+    await expect(page.getByText('请输入已开始的参与轮次。')).toBeVisible();
+    await expect(ui(page, 'group-members')).toHaveCount(0);
+    await ui(page, 'action-round').fill(String(history));
+    await expect(ui(page, 'history-member-2')).toBeVisible();
+    await choose(page, 2n);
+    await expect(ui(page, 'action-round')).toHaveValue(String(history));
+    await ui(page, 'history-member-2').click();
+    await expect(ui(page, 'action-member-details')).toContainText('最终分8,000');
+  });
+});
+
 const providerKey = { quotaTokenAddress: token, groupId: 1n, providerId: 3n, memberId: 2n };
 async function providerBalances() {
   const [initial, escrow] = await Promise.all([wallet(account(3n)), wallet(address('GroupJoin'))]);
@@ -1089,9 +1132,11 @@ test('公示 · 参与与评分名单分开，停用前后按阶段核对质押�
     });
     expect(await wallet(account(1n), stop.block)).toBe(initial + stake);
     await expect(ui(page, 'group-status')).toHaveText('已停用');
-    await page.getByText('本群跨行动成员', { exact: true }).click();
-    await ui(page, 'current-second').selectOption('2');
-    await expect(ui(page, 'current-actions')).toContainText('新成员答疑 #2');
+    await expect(page.getByText('本群跨行动成员')).toHaveCount(0);
+    await page.getByRole('link', { name: '本群参与成员' }).click();
+    await expect(ui(page, 'action-round')).toHaveValue(String(joining));
+    await expect(ui(page, 'history-member-2')).toContainText(fmt(amount));
+    await page.goBack();
     const totals = async (block: bigint, at: bigint, active: boolean, description: string) => {
       const remaining = active ? stake * 2n : stake;
       expect(
@@ -1171,6 +1216,15 @@ test('公示 · 参与与评分名单分开，停用前后按阶段核对质押�
     await expect(ui(page, 'action-member-details')).toContainText('最终分8,000');
     await ui(page, 'action-member-details').getByText('得分计算').click();
     await expect(ui(page, 'action-member-details').getByText('80 × 100 = 8000')).toBeVisible();
+    await ui(page, 'history-group-1').getByRole('link').click();
+    await expect(ui(page, 'action-round')).toHaveValue(String(history));
+    await expect(ui(page, 'history-member-2')).toContainText(fmt(amount));
+    await ui(page, 'action-round').fill(String(joining + 1n));
+    await expect(page.getByText('请输入已开始的参与轮次。')).toBeVisible();
+    await expect(ui(page, 'group-members')).toHaveCount(0);
+    await page.goBack();
+    await expect(ui(page, 'action-round')).toHaveValue(String(history));
+    await expect(ui(page, 'history-group-1')).toBeVisible();
   });
 });
 

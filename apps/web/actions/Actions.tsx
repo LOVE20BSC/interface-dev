@@ -22,6 +22,9 @@ import { Discover, readChatIds } from './Discover';
 import './actions.css';
 
 const History = lazy(() => import('./History'));
+const GroupMembers = lazy(() =>
+  import('./History').then((module) => ({ default: module.GroupMembers })),
+);
 const ActionChats = lazy(() =>
   import('../chat/Chats').then((module) => ({ default: module.ActionChats })),
 );
@@ -274,6 +277,8 @@ function Detail({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
 export default function Actions(ctx: FeatureProps) {
   const t = copy[ctx.lang];
   const id = positiveId(ctx.params.get('id'));
+  const members = ctx.params.get('tab') === 'members';
+  const group = members && positiveId(ctx.params.get('group'));
   const scope = [
     ctx.client.uid,
     ctx.token,
@@ -283,10 +288,17 @@ export default function Actions(ctx: FeatureProps) {
     ctx.phase,
   ].join(':');
   if (ctx.phase < 2n) return <p className="notice">{t.notStarted}</p>;
+  if (members && (!id || !group)) return <p className="notice">{t.invalidScope}</p>;
   if (!id && ctx.params.has('id')) return <p className="notice">{t.invalidId}</p>;
   return (
     <div className="act-root act-stack" key={scope}>
-      {id ? <Detail ctx={ctx} id={id} /> : <Discover ctx={ctx} />}
+      {!id ? (
+        <Discover ctx={ctx} />
+      ) : group ? (
+        <GroupMembers ctx={ctx} id={id} group={group} />
+      ) : (
+        <Detail ctx={ctx} id={id} />
+      )}
     </div>
   );
 }

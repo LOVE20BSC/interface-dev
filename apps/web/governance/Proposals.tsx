@@ -130,7 +130,7 @@ export function Endorse({ ctx, data }: Context) {
               </h3>
               <div className="ov-list">
                 <SingleProposal
-                  expandInfo
+                  mode="endorse"
                   key={focus}
                   ctx={{ ...ctx, blockNumber: result.blockNumber, blockHash: result.blockHash }}
                   data={data}

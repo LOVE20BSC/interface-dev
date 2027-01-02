@@ -3,29 +3,25 @@ import { ChevronRight } from 'lucide-react';
 import { zeroAddress } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
 import type { FeatureProps } from '../feature';
-import { Amount, Fact, useSnapshot } from '../actions/shared';
-import { Load } from '../ui/Shared';
+import { Amount, Fact, groupMembersHref, useSnapshot } from '../actions/shared';
+import { AddressCopy, Load } from '../ui/Shared';
 import { Approval, Nav, Receipt, useWrite } from './Shared';
-import { ownerIndex, ownerState, roster, type OwnerState } from './read';
+import { ownerIndex, ownerState, type OwnerState } from './read';
 import { submitGroup, type Confirmation, type GroupOperation } from './transactions';
 import { copy } from './copy';
-import { CurrentMembers } from './Disclosure';
 
 function GroupList({ ctx }: { ctx: FeatureProps }) {
   const t = copy[ctx.lang];
   const query = useSnapshot(ctx, ['groups-index'], () => ownerIndex(ctx));
   if (!query.data)
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
-  const { member, locked, asset, actions } = query.data;
+  const { member, asset, actions } = query.data;
   return (
     <>
       <section className="card act-stack">
         <h2>
           {member.name} #{String(member.id)}
         </h2>
-        <Fact label={t.locked} testId="group-locked">
-          <Amount value={locked} asset={asset} lang={ctx.lang} />
-        </Fact>
         <small>{t.ownerRules}</small>
       </section>
       {actions.length ? (
@@ -60,47 +56,8 @@ function GroupList({ ctx }: { ctx: FeatureProps }) {
   );
 }
 
-function Roster({ ctx, state }: { ctx: FeatureProps; state: OwnerState }) {
-  const t = copy[ctx.lang];
-  const [open, setOpen] = useState(false);
-  const query = useSnapshot(
-    ctx,
-    ['group-roster', state.id],
-    () => roster(ctx, state),
-    open && ctx.phase > 1n,
-  );
-  return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{t.roster}</summary>
-      {ctx.phase < 2n ? (
-        <small>{t.notStarted}</small>
-      ) : query.data ? (
-        <>
-          <small>
-            {t.joining(ctx.phase - 1n)} · {t.people(query.data.items.length)}
-          </small>
-          {query.data.items.length ? (
-            query.data.items.map((item) => (
-              <Fact key={String(item.id)} label={item.name + ' #' + item.id}>
-                <Amount value={item.amount} asset={query.data.asset} lang={ctx.lang} />
-              </Fact>
-            ))
-          ) : (
-            <p>{t.emptyRoster}</p>
-          )}
-        </>
-      ) : (
-        open && (
-          <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />
-        )
-      )}
-    </details>
-  );
-}
-
 function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
   const t = copy[ctx.lang];
-  const [currentMembers, setCurrentMembers] = useState(false);
   const query = useSnapshot(ctx, ['groups-state', id], () => ownerState(ctx, id));
   const [edit, setEdit] = useState<{
     state: OwnerState;
@@ -117,6 +74,7 @@ function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
   const bytes = new TextEncoder().encode(edit?.description).length;
   const activating = edit?.kind === 'activateGroup';
   const stopping = edit?.kind === 'deactivateGroup';
+  const statusPhase = active ? activated : deactivated;
   const needsApproval = activating && stake > asset.allowance;
   function begin(kind: GroupOperation) {
     tx.clear();
@@ -144,30 +102,34 @@ function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
           <strong>
             {member.name} #{String(member.id)}
           </strong>
-          <span data-testid="group-status" className={active ? 'act-good' : 'act-id'}>
-            {active ? t.active : deactivated ? t.deactivated : t.availableToActivate}
-          </span>
+          <div className="gf-count">
+            {!!statusPhase && <small>{t.phase(statusPhase)}</small>}
+            <span data-testid="group-status" className={active ? 'act-good' : 'act-id'}>
+              {active ? t.active : deactivated ? t.deactivated : t.availableToActivate}
+            </span>
+          </div>
         </div>
-        <div>
-          <Fact label={t.stake} testId="group-stake">
-            <Amount value={stake} asset={asset} lang={ctx.lang} exact={activating} />
-          </Fact>
-          <Fact label={t.locked} testId="group-locked">
-            <Amount value={state.locked} asset={asset} lang={ctx.lang} />
-          </Fact>
-          {!!activated && <Fact label={t.activatedPhase}>{t.phase(activated)}</Fact>}
-          {!!deactivated && <Fact label={t.deactivatedPhase}>{t.phase(deactivated)}</Fact>}
-        </div>
+        {activating && !!stake && (
+          <Approval ctx={ctx} amount={stake} asset={asset} contract="GroupManager" />
+        )}
+        {(!edit || (activating && !stake)) && (
+          <div className="act-inset gf-stake">
+            <Fact label={active ? t.staked : t.stake} testId="group-stake">
+              <Amount value={stake} asset={asset} lang={ctx.lang} />
+            </Fact>
+            {!!stake && <AddressCopy lang={ctx.lang} value={asset.address} full />}
+          </div>
+        )}
         {!active && (
           <small>
-            {t.ownerRules} {state.created >= ctx.phase && t.inactiveTip}
+            {stake ? t.reclaim : t.samePhase} {state.created >= ctx.phase && t.inactiveTip}
           </small>
         )}
-        {(!edit || stopping) && (
+        {!edit && (active || state.description) && (
           <div className="act-inset">
             <div className="act-row">
               <small>{t.description}</small>
-              {active && !edit && (
+              {active && (
                 <button
                   className="link"
                   disabled={tx.busy}
@@ -203,23 +165,18 @@ function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
                 </Fact>
               </>
             ) : (
-              <>
-                <label>
-                  {t.description}
-                  <textarea
-                    data-testid="group-input"
-                    rows={4}
-                    placeholder={t.optional}
-                    value={edit.description}
-                    onChange={(event) => setEdit({ ...edit, description: event.target.value })}
-                    aria-invalid={bytes > 1024}
-                  />
-                  <small className={bytes > 1024 ? 'act-warning' : ''}>{bytes} / 1,024 B</small>
-                </label>
-                {activating && (
-                  <Approval ctx={ctx} amount={stake} asset={asset} contract="GroupManager" />
-                )}
-              </>
+              <label>
+                {t.description}
+                <textarea
+                  data-testid="group-input"
+                  rows={3}
+                  placeholder={t.optional}
+                  value={edit.description}
+                  onChange={(event) => setEdit({ ...edit, description: event.target.value })}
+                  aria-invalid={bytes > 1024}
+                />
+                <small className={bytes > 1024 ? 'act-warning' : ''}>{bytes} / 1,024 B</small>
+              </label>
             )}
             <button
               className="cta gf-confirm"
@@ -262,33 +219,33 @@ function Manage({ ctx, id }: { ctx: FeatureProps; id: bigint }) {
           )
         )}
       </section>
-      <section className="card">
-        {active && ctx.phase > 2n && (
+      {!edit && (
+        <section className="card">
+          {state.joinAsset !== zeroAddress && (
+            <Nav href={groupMembersHref(id, member.id)}>{t.roster}</Nav>
+          )}
+          {active && ctx.phase > 2n && (
+            <Nav
+              href={'#/partner?round=' + (ctx.phase - 2n) + '&id=' + id + '&group=' + ctx.memberId}
+            >
+              {t.partner}
+            </Nav>
+          )}
+          <Nav href={'#/chats?id=' + ctx.memberId}>{state.chat ? t.groupChat : t.activateChat}</Nav>
           <Nav
-            href={'#/partner?round=' + (ctx.phase - 2n) + '&id=' + id + '&group=' + ctx.memberId}
+            href={
+              '#/provider?' +
+              (state.joinAsset !== zeroAddress ? 'id=' + id + '&' : '') +
+              'group=' +
+              ctx.memberId +
+              '&tab=offered'
+            }
           >
-            {t.partner}
+            {t.grants}
           </Nav>
-        )}
-        <Nav href={'#/chats?id=' + ctx.memberId}>{state.chat ? t.groupChat : t.activateChat}</Nav>
-        <Nav
-          href={
-            '#/provider?' +
-            (state.joinAsset !== zeroAddress ? 'id=' + id + '&' : '') +
-            'group=' +
-            ctx.memberId +
-            '&tab=offered'
-          }
-        >
-          {t.grants}
-        </Nav>
-        {state.joinAsset !== zeroAddress && <Roster state={state} ctx={ctx} />}
-        <details onToggle={(event) => setCurrentMembers(event.currentTarget.open)}>
-          <summary>{t.currentGroupMembers}</summary>
-          {currentMembers && <CurrentMembers ctx={ctx} group={ctx.memberId} />}
-        </details>
-        <Nav href={'#/actions?id=' + id + '&tab=history'}>{t.history}</Nav>
-      </section>
+          <Nav href={'#/actions?id=' + id + '&tab=history'}>{t.history}</Nav>
+        </section>
+      )}
       {active && !edit && (
         <section className="card gf-gap">
           <button

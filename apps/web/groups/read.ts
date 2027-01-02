@@ -5,7 +5,7 @@ import Stake from '../../../networks/abis/Stake.json';
 import { summarizeGrants, type Grant } from '../../../packages/protocol/groups';
 import type { Position } from '../../../packages/protocol/action';
 import { pages, reader, type Proposal } from '../overview/read';
-import { readAsset } from '../actions/read';
+import { readAsset, usesGroupJoin } from '../actions/read';
 import type { FeatureProps } from '../feature';
 
 export const groupReader = (ctx: FeatureProps) =>
@@ -132,11 +132,10 @@ export async function accountAsset(ctx: FeatureProps, address: Address, spender:
 export async function ownerIndex(ctx: FeatureProps) {
   const { token, memberId } = ctx;
   const read = groupReader(ctx);
-  const [active, locked, asset, [member]] = await Promise.all([
+  const [active, asset, [member]] = await Promise.all([
     pages<bigint>((offset) =>
       read('GroupManager', 'actionIdsByGroupId', [token, memberId, ...page(offset)]),
     ),
-    read<bigint>('GroupManager', 'activationStakeByGroupId', [token, memberId]),
     readAsset(ctx, token),
     members(ctx, [memberId]),
   ]);
@@ -165,7 +164,7 @@ export async function ownerIndex(ctx: FeatureProps) {
     actions.push(...rows.filter((row) => row !== null));
   }
   actions.sort((a, b) => Number(b.active) - Number(a.active));
-  return { actions, locked, asset, member };
+  return { actions, asset, member };
 }
 
 export async function ownerState(ctx: FeatureProps, id: bigint) {
@@ -180,7 +179,6 @@ export async function ownerState(ctx: FeatureProps, id: bigint) {
     asset,
     [member],
     stake,
-    locked,
     description,
     [active, activated, deactivated],
     chat,
@@ -191,7 +189,6 @@ export async function ownerState(ctx: FeatureProps, id: bigint) {
     accountAsset(ctx, token, ctx.addresses.GroupManager),
     members(ctx, [memberId]),
     read<bigint>('GroupManager', 'requiredGroupActivationStakeAmount', key),
-    read<bigint>('GroupManager', 'activationStakeByGroupId', [token, memberId]),
     read<string>('GroupManager', 'groupDescription', groupKey),
     read<[boolean, bigint, bigint, Address]>('GroupManager', 'groupActivation', groupKey),
     read<{ activated: boolean }>('GroupChat', 'chatInfo', [memberId]),
@@ -204,7 +201,6 @@ export async function ownerState(ctx: FeatureProps, id: bigint) {
     asset,
     member,
     stake,
-    locked,
     description,
     active,
     activated,
@@ -217,25 +213,30 @@ export async function ownerState(ctx: FeatureProps, id: bigint) {
 }
 export type OwnerState = NonNullable<Awaited<ReturnType<typeof ownerState>>>;
 
-export async function roster(ctx: FeatureProps, state: OwnerState) {
+export async function groupParticipationInfo(ctx: FeatureProps, id: bigint) {
   const read = groupReader(ctx);
-  const items = await pages<{ id: bigint; amount: bigint }>(async (offset) => {
-    const [ids, amounts, count] = await read<[bigint[], bigint[], bigint]>(
-      'GroupJoin',
-      'memberAmountsByGroupId',
-      [ctx.token, ctx.phase - 1n, state.id, ctx.memberId, ...page(offset)],
-    );
-    if (ids.length !== amounts.length) throw Error('changed');
-    return [ids.map((id, i) => ({ id, amount: amounts[i] })), count];
-  });
-  const [people, asset] = await Promise.all([
-    members(
-      ctx,
-      items.map((row) => row.id),
-    ),
-    readAsset(ctx, state.joinAsset),
+  const key = [ctx.token, id];
+  const [address, executor, round] = await Promise.all([
+    read<Address>('GroupJoin', 'joinTokenAddress', key),
+    read<Address>('GroupManager', 'actionExecutor', key),
+    read<bigint>('GroupJoin', 'currentJoinRound'),
   ]);
-  return { asset, items: people.map((member, i) => ({ ...member, amount: items[i].amount })) };
+  if (address === zeroAddress || executor === zeroAddress) return null;
+  const [row, asset, created, bound] = await Promise.all([
+    proposal(ctx, ctx.token, id),
+    readAsset(ctx, address),
+    read<bigint>('Submit', 'proposalCreatedRound', key),
+    usesGroupJoin(ctx, executor),
+  ]);
+  if (!bound) return null;
+  if (!isAddressEqual(row.executor, executor) || round !== ctx.phase - 1n) throw Error('changed');
+  return {
+    title: row.title,
+    created,
+    round,
+    asset,
+    sharedJoin: !isAddressEqual(executor, ctx.addresses.GroupActionExecutor),
+  };
 }
 
 export async function listedForVerification(
@@ -243,6 +244,7 @@ export async function listedForVerification(
   token: Address,
   id: bigint,
   groupId: bigint,
+  round = ctx.phase - 1n,
 ) {
   if (ctx.phase < 2n) return false;
   const read = groupReader(ctx);
@@ -251,7 +253,7 @@ export async function listedForVerification(
   const groups = await pages<bigint>((offset) =>
     read('GroupActionExecutor', 'verificationGroupIdsByActionId', [
       token,
-      ctx.phase - 1n,
+      round,
       id,
       ...page(offset),
     ]),
@@ -439,13 +441,7 @@ export async function compatibleActions(
               : undefined,
           ]);
           if (!isAddressEqual(executor, action.executor)) return null;
-          const join = await read<Address>(
-            'GroupActionExecutor',
-            'GROUP_JOIN_ADDRESS',
-            [],
-            executor,
-          );
-          if (!isAddressEqual(join, ctx.addresses.GroupJoin)) return null;
+          if (!(await usesGroupJoin(ctx, executor))) return null;
           const open = created < ctx.phase;
           const maximum = open
             ? await read<bigint>('GroupActionExecutor', 'maxJoinAmount', key, executor)

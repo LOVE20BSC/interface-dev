@@ -15,7 +15,7 @@ import { AddressCopy, Load } from '../ui/Shared';
 import { copy } from './copy';
 import { findGroup, groupById, readQuotas, type Action, type Group } from './read';
 import { actionError, submitAction, type Operation } from './transactions';
-import { Amount, Fact, Fields, useSnapshot } from './shared';
+import { groupMembersHref, Amount, Fact, Fields, useSnapshot } from './shared';
 
 type Props = { ctx: FeatureProps; action: Action };
 type Mode = 'info' | 'lookup' | Operation['kind'];
@@ -286,7 +286,9 @@ export default function Participation({ ctx, action }: Props) {
           {action.group && (
             <>
               <Fact label={t.group}>
-                {action.group.name} #{String(position.groupId)}
+                <a className="link" href={groupMembersHref(id, position.groupId)}>
+                  {action.group.name} #{String(position.groupId)}
+                </a>
               </Fact>
               <Fact label={t.joinedAt}>{t.round(position.joinedRound)}</Fact>
               <Fact label={t.own} testId="action-own">

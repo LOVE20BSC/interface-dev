@@ -76,7 +76,7 @@ function Details({
     <div className="gov-profile">
       <p className="ov-prose">{person.description || '—'}</p>
       <Fact label={t.joinedRound}>
-        {joined.data ? t.round(joined.data) : joined.isError ? t.failed : t.loading}
+        {joined.data ? t.round(joined.data) : joined.isError ? t.readFailed : t.loading}
       </Fact>
       {current && (
         <>

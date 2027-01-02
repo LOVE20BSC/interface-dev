@@ -157,7 +157,7 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
         await read('GroupJoin', 'memberAmountsByGroupId', [...scope, group, 0n, 12n, false]),
       ).toEqual([members.slice(-10), Array(10).fill(amount), 10n]);
     });
-    await test.step('只取首屏 6 个群，展开前不读名册，按编号跨两页索引直查', async () => {
+    await test.step('只取首屏 6 个群，进入公示前不读名册，按编号跨两页索引直查', async () => {
       await page.goto(path);
       const summary = ui('history-participation');
       await expect(summary).toContainText(expectedNumber(expectedAmount) + ' TestLOVE20');
@@ -177,13 +177,32 @@ test('历轮公示 · 130 群 139 人、停用保留余额、交错评分、跨�
       await expect(ui('action-member-details')).toContainText(label(last));
       await ui('history-group-input').fill(String(group));
       await expect(rows).toHaveCount(1);
-      await rows.getByRole('button', { name: label(group) + ' #' + group }).click();
-      const roster = rows.locator('[data-testid^="history-member-"]');
+      await rows.getByRole('link', { name: label(group) + ' #' + group }).click();
+      await expect(rows).toHaveCount(0);
+      await expect(ui('action-round')).toHaveValue(String(round));
+      await expect(ui('group-members')).toContainText('参与人数10');
+      const roster = ui('group-members').locator('[data-testid^="history-member-"]');
       await page.getByRole('button', { name: '加载更多' }).scrollIntoViewIfNeeded();
       await expect(roster).toHaveCount(10);
-      await ui('history-member-143').click();
-      await expect(ui('action-member-details')).toContainText(label(143n));
-      await expect(ui('action-member')).toBeInViewport();
+      const member = ui('history-member-143');
+      await member.click();
+      await expect(member).toHaveAttribute('aria-expanded', 'true');
+      await expect(member.locator('..').getByTestId('action-member-details')).toBeInViewport();
+      await expect(member).toBeInViewport();
+      await expect(ui('action-member-details')).toContainText('参与量' + expectedNumber(amount));
+      await width();
+      await member.click();
+      await expect(ui('action-member-details')).toHaveCount(0);
+      await ui('action-member').fill(String(last));
+      await expect(ui('action-member-details')).toContainText(label(last));
+      await ui('action-member').fill('7');
+      await expect(ui('group-members')).toContainText('该成员本轮未在本群参与。');
+      await expect(ui('action-member-details')).toHaveCount(0);
+      await ui('action-round').fill(String(round - 1n));
+      await expect(ui('group-members')).toContainText('本轮还没有成员参与。');
+      await expect(roster).toHaveCount(0);
+      await width();
+      await page.goBack();
       await page.getByText('当前参与成员', { exact: true }).click();
       await expect(ui('current-first').locator('option')).toHaveCount(8);
       await page.getByRole('searchbox', { name: 'NFT 编号' }).fill(String(group));

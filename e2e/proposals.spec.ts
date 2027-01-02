@@ -17,6 +17,7 @@ import {
   account,
   address,
   client,
+  connectOwnerWallet,
   connectRejectingWallet,
   deployExtraExecutor,
   earnLaunchRight,
@@ -58,6 +59,28 @@ test('创建提案时钱包拒签，保留草稿且链上没有新提案', async
     await expect(page.getByTestId('gov-details')).toHaveValue('拒签检查');
     expect(await proposals()).toEqual(before);
     expect(await client.getTransactionCount({ address: owner })).toBe(nonce);
+  });
+});
+
+test('钱包推举 #2 使用预估 Gas，交易回滚后可以重试', async ({ page }) => {
+  await isolated(page, async () => {
+    const round = await read('Vote', 'currentRound');
+    await nextRound(page, round);
+    const lowLimit = numberToHex(359754n);
+    let override = true;
+    await connectOwnerWallet(page, (tx) =>
+      rpc<Hex>('eth_sendTransaction', { ...tx, gas: override ? lowLimit : (tx.gas ?? lowLimit) }),
+    );
+    await page.goto('/#/governance?view=endorse&id=2');
+    const submit = page.getByTestId('gov-submit-2');
+    await submit.click();
+    await expect(page.locator('.gov-notice[role="alert"]')).toContainText('交易失败');
+    const submitted = () => read('Submit', 'proposalIdBySubmitterId', token, round + 1n, 1n);
+    expect(await submitted()).toBe(0n);
+    override = false;
+    await submit.click();
+    await expect(page.getByTestId('gov-success')).toHaveText('已推举提案 #2');
+    expect(await submitted()).toBe(2n);
   });
 });
 

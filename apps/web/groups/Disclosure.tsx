@@ -394,25 +394,14 @@ async function currentActions(ctx: FeatureProps, group: bigint, member: bigint) 
   );
 }
 
-export function CurrentMembers({
-  ctx,
-  group,
-  byGroup = true,
-}: {
-  ctx: FeatureProps;
-  group?: bigint;
-  byGroup?: boolean;
-}) {
+function CurrentMembers({ ctx, byGroup }: { ctx: FeatureProps; byGroup: boolean }) {
   const t = copy[ctx.lang];
   const [first, setFirst] = useState<bigint>();
   const [other, setOther] = useState<bigint>();
-  const query = useSnapshot(
-    ctx,
-    ['participation-index', String(byGroup)],
-    () => currentIndex(ctx, byGroup),
-    !group,
+  const query = useSnapshot(ctx, ['participation-index', String(byGroup)], () =>
+    currentIndex(ctx, byGroup),
   );
-  const id = group ?? (first && query.data?.includes(first) ? first : query.data?.[0]);
+  const id = first && query.data?.includes(first) ? first : query.data?.[0];
   const people = useSnapshot(
     ctx,
     ['participation-ids', String(byGroup), id ?? 0n],
@@ -428,24 +417,22 @@ export function CurrentMembers({
     () => currentActions(ctx, groupId!, memberId!),
     !!groupId && !!memberId,
   );
-  if (!group && !query.data)
+  if (!query.data)
     return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
   if (!id) return <small>{t.noJoined}</small>;
   return (
     <div className="gf-gap">
-      {query.data && (
-        <CurrentSelect
-          ctx={ctx}
-          ids={query.data}
-          value={id}
-          label={byGroup ? t.selectGroup : t.selectedMember}
-          testId="current-first"
-          select={(value) => {
-            setFirst(value);
-            setOther(undefined);
-          }}
-        />
-      )}
+      <CurrentSelect
+        ctx={ctx}
+        ids={query.data}
+        value={id}
+        label={byGroup ? t.selectGroup : t.selectedMember}
+        testId="current-first"
+        select={(value) => {
+          setFirst(value);
+          setOther(undefined);
+        }}
+      />
       {!people.data ? (
         <Load lang={ctx.lang} retry={people.isError ? () => void people.refetch() : undefined} />
       ) : !second ? (

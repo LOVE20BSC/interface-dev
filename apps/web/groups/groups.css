@@ -119,6 +119,11 @@
   gap: 6px;
   min-height: 44px;
 }
+.gf-root .gf-stake .address-copy {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+}
 .gf-root .gf-line .address-copy {
   flex-shrink: 0;
 }

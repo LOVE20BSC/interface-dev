@@ -331,7 +331,7 @@ function Voting({ ctx, data }: Context) {
                     );
                   if (single)
                     return (
-                      <SingleProposal key={String(id)} ctx={ctx} data={data} row={row}>
+                      <SingleProposal key={String(id)} ctx={ctx} data={data} row={row} mode="vote">
                         {form}
                       </SingleProposal>
                     );

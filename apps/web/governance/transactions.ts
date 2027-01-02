@@ -113,6 +113,8 @@ export function request(ctx: Snapshot, round: bigint, draft: Operation): WriteRe
     address,
     data,
     memberId,
+    // Submission may run executor callbacks beyond the wallet's default gas limit.
+    estimateGas: op.type !== 'vote',
     async check(call) {
       if (
         !isAddressEqual(address, call.address) ||

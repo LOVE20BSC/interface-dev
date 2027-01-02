@@ -1,6 +1,6 @@
 import { useHistorySnapshot } from '../useBlockQuery';
-import { useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { formatUnits, type Hex } from 'viem';
 import { positiveId } from '../../../packages/protocol/action';
 import { sharePercent } from '../../../packages/protocol/numbers';
@@ -26,7 +26,8 @@ import {
 } from './historyRead';
 import { historyCopy } from './historyCopy';
 import { mintMemberReward, type MemberReward } from './rewards';
-import { Amount, Fact, Fields, useSnapshot } from './shared';
+import { Amount, Fact, Fields, groupMembersHref, useSnapshot } from './shared';
+import { groupParticipationInfo, listedForVerification, type Asset } from '../groups/read';
 import GroupDisclosure from '../groups/Disclosure';
 
 type Props = { ctx: FeatureProps; round: bigint; id: bigint };
@@ -135,8 +136,8 @@ function MemberInput({
   );
 }
 
-function useMemberLookup(ctx: FeatureProps) {
-  const [input, setInput] = useState(ctx.memberId ? String(ctx.memberId) : '');
+function useMemberLookup(initial: bigint) {
+  const [input, setInput] = useState(initial ? String(initial) : '');
   const target = useRef<HTMLDivElement>(null);
   const select = (member: bigint) => {
     setInput(String(member));
@@ -149,9 +150,73 @@ function useMemberLookup(ctx: FeatureProps) {
 type RosterProps = Props & {
   roster: Roster;
   offset?: bigint;
-  action?: Action;
+  action?: Asset;
   select?: (member: bigint) => void;
+  selected?: bigint;
 };
+
+function GroupMemberRow({
+  ctx,
+  id,
+  round,
+  group,
+  action,
+  member,
+  name,
+  amount,
+  select,
+  open,
+}: Props & {
+  group: bigint;
+  action: Asset;
+  member: bigint;
+  name: string;
+  amount: bigint;
+  select?: (member: bigint) => void;
+  open: boolean;
+}) {
+  const identity = (
+    <span>
+      {name} <small>#{String(member)}</small>
+    </span>
+  );
+  return (
+    <div className="act-member">
+      {select ? (
+        <button
+          className="act-member-row"
+          aria-expanded={open}
+          onClick={() => select(member)}
+          data-testid={'history-member-' + member}
+        >
+          {identity}
+          <strong>
+            <Amount value={amount} asset={action} />
+          </strong>
+          <ChevronDown size={16} />
+        </button>
+      ) : (
+        <div className="act-member-row">
+          {identity}
+          <strong>
+            <Amount value={amount} asset={action} lang={ctx.lang} />
+          </strong>
+        </div>
+      )}
+      {open && (
+        <MemberDetails
+          ctx={ctx}
+          id={id}
+          round={round}
+          action={action}
+          group={group}
+          input={String(member)}
+          inline
+        />
+      )}
+    </div>
+  );
+}
 
 function RosterPage(props: RosterProps) {
   const { ctx, id, round, roster, action, select, offset = 0n } = props;
@@ -167,6 +232,22 @@ function RosterPage(props: RosterProps) {
     <>
       {!items.length && !offset && <small>{t.empty}</small>}
       {items.map(({ member, name, amount }) => {
+        if (typeof roster === 'bigint' && action)
+          return (
+            <GroupMemberRow
+              key={String(member)}
+              ctx={ctx}
+              id={id}
+              round={round}
+              group={roster}
+              action={action}
+              member={member}
+              name={name}
+              amount={amount}
+              select={select}
+              open={props.selected === member}
+            />
+          );
         const label = name + ' #' + member;
         return action && select ? (
           <button
@@ -250,8 +331,14 @@ type Progress = Awaited<ReturnType<typeof verificationProgress>>;
 type GroupListProps = PositionProps & {
   history: GroupHistory;
   results?: Progress;
-  select: (member: bigint) => void;
 };
+
+function saveRound(ctx: FeatureProps, tab: 'history' | 'members', round: bigint) {
+  const params = new URLSearchParams(ctx.params);
+  params.set('tab', tab);
+  params.set('round', String(round));
+  history.replaceState(history.state, '', '#/actions?' + params);
+}
 
 function HistoryGroup({
   ctx,
@@ -261,10 +348,8 @@ function HistoryGroup({
   group,
   history,
   results,
-  select,
 }: GroupListProps & { group: bigint }) {
   const t = historyCopy[ctx.lang];
-  const [open, setOpen] = useState(false);
   const listed = history.required.has(group);
   const query = useSnapshot(ctx, ['history-group', round, id, group, history.generated], () =>
     groupRow(ctx, id, round, group, listed ? history.generated : 0n),
@@ -286,17 +371,16 @@ function HistoryGroup({
   }
   return (
     <section className="act-inset" data-testid={'history-group-' + group}>
-      <button
+      <a
         className="act-nav"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        disabled={!count}
+        href={groupMembersHref(id, group, round)}
+        onClick={() => saveRound(ctx, 'history', round)}
       >
         <span>
           {name} #{String(group)}
         </span>
-        {!!count && (open ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
-      </button>
+        <ChevronRight size={16} />
+      </a>
       <Fact label={t.total}>
         <Amount value={total} asset={action} lang={ctx.lang} />
       </Fact>
@@ -312,16 +396,6 @@ function HistoryGroup({
             <NumberValue value={score} decimals={action.decimals} lang={ctx.lang} />
           )}
         </Fact>
-      )}
-      {open && !!count && (
-        <RosterPage
-          ctx={ctx}
-          id={id}
-          round={round}
-          roster={group}
-          action={action}
-          select={select}
-        />
       )}
     </section>
   );
@@ -402,14 +476,7 @@ function GroupDetails({
   history,
 }: PositionProps & { history: GroupHistory }) {
   const t = historyCopy[ctx.lang];
-  const { input, setInput, select, target } = useMemberLookup(ctx);
-  const member = positiveId(input);
-  const detail = useSnapshot(
-    ctx,
-    ['group-member', round, id, input],
-    () => groupMember(ctx, id, round, member!),
-    !!member,
-  );
+  const [input, setInput] = useState(ctx.memberId ? String(ctx.memberId) : '');
   const {
     election: [winner, votes, status],
     required,
@@ -430,9 +497,6 @@ function GroupDetails({
     ? counted.data
     : { progress: new Map(), completed: verified ? required.size : 0 };
   const progress = round + 2n < ctx.phase ? t.overdue : t.ongoing;
-  const data = detail.data;
-  const listed = data && required.has(data.position.groupId);
-  const amount = data ? data.position.ownAmount + data.position.providerAmount : 0n;
   return (
     <div className="act-stack">
       <div>
@@ -477,55 +541,16 @@ function GroupDetails({
         asset={action}
       />
       <h3>{t.roster}</h3>
-      <div ref={target} tabIndex={-1}>
+      <div>
         <MemberInput ctx={ctx} value={input} select={setInput} />
-        {input &&
-          (!member ? (
-            <small>{t.invalidNft}</small>
-          ) : !data ? (
-            <Load
-              lang={ctx.lang}
-              retry={detail.isError ? () => void detail.refetch() : undefined}
-            />
-          ) : !amount ? (
-            <small>{t.notFound}</small>
-          ) : (
-            <div data-testid="action-member-details" className="act-inset">
-              <strong>
-                {data.name} #{input}
-              </strong>
-              <Fact label={t.group}>#{String(data.position.groupId)}</Fact>
-              <Fact label={t.own}>
-                <Amount value={data.position.ownAmount} asset={action} lang={ctx.lang} />
-              </Fact>
-              {!!data.position.providerId && (
-                <Fact label={t.funded}>
-                  #{String(data.position.providerId)} ·{' '}
-                  <Amount value={data.position.providerAmount} asset={action} lang={ctx.lang} />
-                </Fact>
-              )}
-              {!listed ? (
-                <p>{t.outside}</p>
-              ) : !data.origin[1] ? (
-                <p>{t.unrated}</p>
-              ) : (
-                <>
-                  <Fact label={t.original}>{String(data.origin[0])}</Fact>
-                  <Fact label={t.final}>
-                    <NumberValue value={data.final[0]} decimals={action.decimals} lang={ctx.lang} />
-                  </Fact>
-                  <details key={input}>
-                    <summary>{t.scoreCalculation}</summary>
-                    <p className="act-prose">
-                      {formatUnits(amount, action.decimals)} × {String(data.origin[0])} ={' '}
-                      {formatUnits(data.final[0], action.decimals)}
-                    </p>
-                  </details>
-                </>
-              )}
-              <Fields data={data.fields} />
-            </div>
-          ))}
+        <MemberDetails
+          ctx={ctx}
+          id={id}
+          round={round}
+          action={action}
+          input={input}
+          required={required}
+        />
       </div>
       <GroupList
         ctx={ctx}
@@ -534,15 +559,202 @@ function GroupDetails({
         action={action}
         history={history}
         results={results}
-        select={select}
       />
+    </div>
+  );
+}
+
+function revealMember(element: HTMLDivElement | null) {
+  element?.parentElement?.scrollIntoView({ block: 'nearest' });
+}
+
+function MemberDetails({
+  ctx,
+  id,
+  round,
+  action,
+  input,
+  required,
+  group,
+  inline,
+}: Props & {
+  action: Asset;
+  input: string;
+  required?: Set<bigint>;
+  group?: bigint;
+  inline?: boolean;
+}) {
+  const t = historyCopy[ctx.lang];
+  const member = positiveId(input);
+  const detail = useSnapshot(
+    ctx,
+    ['group-member', round, id, input],
+    () => groupMember(ctx, id, round, member!),
+    !!member,
+  );
+  const verification = useSnapshot(
+    ctx,
+    ['group-listed', id, round, group ?? 0n],
+    () => listedForVerification(ctx, ctx.token, id, group!, round),
+    !!group && !!member,
+  );
+  const data = detail.data;
+  const listed = required && data ? required.has(data.position.groupId) : verification.data;
+  const amount = data ? data.position.ownAmount + data.position.providerAmount : 0n;
+  if (!input) return null;
+  if (!member) return <small>{t.invalidNft}</small>;
+  if (!data)
+    return (
+      <Load lang={ctx.lang} retry={detail.isError ? () => void detail.refetch() : undefined} />
+    );
+  if (group && group !== data.position.groupId) return <small>{t.notInGroup}</small>;
+  if (!amount) return <small>{t.notFound}</small>;
+  return (
+    <div
+      data-testid="action-member-details"
+      className="act-inset"
+      ref={inline ? revealMember : undefined}
+    >
+      {!inline && (
+        <strong>
+          {data.name} #{input}
+        </strong>
+      )}
+      {!group && <Fact label={t.group}>#{String(data.position.groupId)}</Fact>}
+      {group && (
+        <Fact label={t.memberAmount}>
+          <Amount value={amount} asset={action} lang={ctx.lang} />
+        </Fact>
+      )}
+      <Fact label={t.own}>
+        <Amount value={data.position.ownAmount} asset={action} lang={ctx.lang} />
+      </Fact>
+      {!!data.position.providerId && (
+        <Fact label={t.funded}>
+          #{String(data.position.providerId)} ·{' '}
+          <Amount value={data.position.providerAmount} asset={action} lang={ctx.lang} />
+        </Fact>
+      )}
+      {!required && verification.data === undefined ? (
+        <Load
+          lang={ctx.lang}
+          retry={verification.isError ? () => void verification.refetch() : undefined}
+        />
+      ) : !listed ? (
+        <p>{t.outside}</p>
+      ) : !data.origin[1] ? (
+        <p>{t.unrated}</p>
+      ) : (
+        <>
+          <Fact label={t.original}>{String(data.origin[0])}</Fact>
+          <Fact label={t.final}>
+            <NumberValue value={data.final[0]} decimals={action.decimals} lang={ctx.lang} />
+          </Fact>
+          <details key={input}>
+            <summary>{t.scoreCalculation}</summary>
+            <p className="act-prose">
+              {formatUnits(amount, action.decimals)} × {String(data.origin[0])} ={' '}
+              {formatUnits(data.final[0], action.decimals)}
+            </p>
+          </details>
+        </>
+      )}
+      <Fields data={data.fields} />
+    </div>
+  );
+}
+
+function GroupRoster({
+  ctx,
+  id,
+  round,
+  action,
+  group,
+  sharedJoin,
+}: Props & { action: Asset; group: bigint; sharedJoin: boolean }) {
+  const t = historyCopy[ctx.lang];
+  const [input, setInput] = useState('');
+  const [selected, setSelected] = useState<bigint>();
+  function toggle(member: bigint) {
+    setSelected((current) => (current === member ? undefined : member));
+  }
+  const query = useSnapshot(ctx, ['history-group', round, id, group, 0n], () =>
+    groupRow(ctx, id, round, group, 0n),
+  );
+  if (!query.data)
+    return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
+  const { name, count, total } = query.data;
+  if (!name) return <small>{t.invalidScope}</small>;
+  return (
+    <div className="act-stack" data-testid="group-members">
+      <div className="act-inset act-group-summary">
+        <h3>
+          {name} #{String(group)}
+        </h3>
+        <Fact label={t.memberCount}>{String(count)}</Fact>
+        <Fact label={t.total}>
+          <Amount value={total} asset={action} lang={ctx.lang} />
+        </Fact>
+      </div>
+      {!count ? (
+        <small>{t.emptyGroup}</small>
+      ) : (
+        <>
+          {!sharedJoin && (
+            <div>
+              <label className="act-member-search">
+                <Search size={17} />
+                <input
+                  type="search"
+                  inputMode="numeric"
+                  aria-label={t.member}
+                  placeholder={t.findMember}
+                  data-testid="action-member"
+                  value={input}
+                  onChange={(event) => {
+                    setSelected(undefined);
+                    setInput(event.currentTarget.value);
+                  }}
+                />
+              </label>
+              <MemberDetails
+                ctx={ctx}
+                id={id}
+                round={round}
+                action={action}
+                input={input}
+                group={group}
+              />
+            </div>
+          )}
+          <div hidden={!!input}>
+            <div
+              className={
+                sharedJoin ? 'act-row act-member-head' : 'act-row act-member-head with-toggle'
+              }
+            >
+              <small>{t.members}</small>
+              <small>{t.memberAmount}</small>
+            </div>
+            <RosterPage
+              ctx={ctx}
+              id={id}
+              round={round}
+              roster={group}
+              action={action}
+              select={sharedJoin ? undefined : toggle}
+              selected={selected}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 function LpResults({ ctx, id, round, action }: PositionProps) {
   const t = historyCopy[ctx.lang];
-  const { input, setInput, select, target } = useMemberLookup(ctx);
+  const { input, setInput, select, target } = useMemberLookup(ctx.memberId);
   const member = positiveId(input);
   const query = useSnapshot(ctx, ['lp-history', round, id], () => lpHistory(ctx, id, round));
   const detail = useSnapshot(
@@ -727,6 +939,40 @@ function RecordView({
   );
 }
 
+export function GroupMembers({ ctx, id, group }: { ctx: FeatureProps; id: bigint; group: bigint }) {
+  const t = historyCopy[ctx.lang];
+  const query = useSnapshot(ctx, ['group-participation-info', id], () =>
+    groupParticipationInfo(ctx, id),
+  );
+  if (query.data === null) return <p className="notice">{t.invalidScope}</p>;
+  if (!query.data)
+    return <Load lang={ctx.lang} retry={query.isError ? () => void query.refetch() : undefined} />;
+  const { title, created, round: latest, asset, sharedJoin } = query.data;
+  return (
+    <HistoryRounds
+      ctx={ctx}
+      id={id}
+      created={created}
+      latest={latest}
+      verifying
+      group={group}
+      title={title}
+    >
+      {(snapshot, round) => (
+        <GroupRoster
+          key={String(round)}
+          ctx={snapshot}
+          id={id}
+          action={asset}
+          group={group}
+          round={round}
+          sharedJoin={sharedJoin}
+        />
+      )}
+    </HistoryRounds>
+  );
+}
+
 export default function History({
   ctx,
   data,
@@ -736,21 +982,73 @@ export default function History({
   data: ProposalData;
   action?: Action;
 }) {
+  const verifying =
+    data.row.kind === 'group' || data.row.kind === 'service' || !!action?.sharedJoin;
+  return (
+    <HistoryRounds
+      ctx={ctx}
+      id={data.row.head.id}
+      created={data.created}
+      latest={data.round}
+      verifying={verifying}
+    >
+      {(snapshot, round) => (
+        <RecordView key={String(round)} ctx={snapshot} data={data} action={action} round={round} />
+      )}
+    </HistoryRounds>
+  );
+}
+
+function HistoryRounds({
+  ctx,
+  id,
+  created,
+  latest,
+  verifying,
+  group,
+  title,
+  children,
+}: {
+  ctx: FeatureProps;
+  id: bigint;
+  created: bigint;
+  latest: bigint;
+  verifying: boolean;
+  group?: bigint;
+  title?: string;
+  children: (snapshot: FeatureProps, round: bigint) => ReactNode;
+}) {
   const t = historyCopy[ctx.lang];
-  const requested = positiveId(ctx.params.get('round'));
-  const [input, setInput] = useState(String(requested ?? data.round));
+  const [input, setInput] = useState(() => {
+    // replaceState skips hashchange. Restore the selected round after a phase or identity change.
+    const params = group ? new URLSearchParams(location.hash.split('?')[1]) : ctx.params;
+    return params.get('round') ?? String(latest);
+  });
   const round = positiveId(input);
   // Group and service scores can still change during the verification round.
-  const verifying = data.row.kind === 'group' || data.row.kind === 'service' || action?.sharedJoin;
   const lastClosed = ctx.phase - (verifying ? 3n : 2n);
   const snapshot = useHistorySnapshot(
     ctx,
-    round && round <= lastClosed ? 'action:' + data.row.head.id + ':' + round : undefined,
+    round && round <= lastClosed ? 'action:' + id + ':' + round : undefined,
   );
-  const step = (delta: bigint) => setInput(String((round ?? data.round) + delta));
+  function choose(value: string) {
+    setInput(value);
+    const selected = positiveId(value);
+    if (group && selected && selected <= latest) saveRound(ctx, 'members', selected);
+  }
+  const step = (delta: bigint) => choose(String((round ?? latest) + delta));
   return (
     <section className="card act-stack" data-testid="action-history">
-      <div className="act-row">
+      {group && (
+        <header>
+          <h2>{t.groupMembers}</h2>
+          <small>
+            {title} #{String(id)}
+          </small>
+        </header>
+      )}
+      <div className="act-row act-round-picker">
+        <label htmlFor="action-round">{t.chosen}</label>
         <button
           className="icon-button"
           aria-label={t.olderRound}
@@ -759,30 +1057,28 @@ export default function History({
         >
           <ChevronLeft />
         </button>
-        <label>
-          {t.chosen}
-          <input
-            data-testid="action-round"
-            inputMode="numeric"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-          />
-        </label>
+        <input
+          id="action-round"
+          data-testid="action-round"
+          inputMode="numeric"
+          value={input}
+          onChange={(e) => choose(e.target.value)}
+        />
         <button
           className="icon-button"
           aria-label={t.newerRound}
-          disabled={!round || round >= data.round}
+          disabled={!round || round >= latest}
           onClick={() => step(1n)}
         >
           <ChevronRight />
         </button>
       </div>
-      {!round || round > data.round ? (
+      {!round || round > latest ? (
         <small>{t.invalidRound}</small>
-      ) : round < data.created ? (
+      ) : round < created ? (
         <small>{t.untitled}</small>
       ) : (
-        <RecordView key={String(round)} ctx={snapshot} data={data} action={action} round={round} />
+        children(snapshot, round)
       )}
     </section>
   );

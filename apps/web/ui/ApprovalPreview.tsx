@@ -41,10 +41,12 @@ export function ApprovalPreview({
   asset,
   amount,
   allowance,
+  amountLabel,
 }: Payment & {
   ctx: FeatureProps;
   contract: string;
   allowance: bigint;
+  amountLabel?: string;
 }) {
   if (!amount) return null;
   const { lang } = ctx;
@@ -56,8 +58,11 @@ export function ApprovalPreview({
   return (
     <section className="approval-preview" data-testid="approval-preview">
       <div>
-        <span>{t.token}</span>
-        <strong>{asset.symbol}</strong>
+        <span>{amountLabel ?? t.token}</span>
+        <strong>
+          {amountLabel && exactNumber(amount, asset.decimals) + ' '}
+          {asset.symbol}
+        </strong>
       </div>
       <AddressCopy lang={lang} value={asset.address} full />
       <div>
@@ -73,7 +78,7 @@ export function ApprovalPreview({
           </strong>
         </div>
       )}
-      {cap !== amount && (
+      {!amountLabel && cap !== amount && (
         <div>
           <span>{t.amount}</span>
           <strong>

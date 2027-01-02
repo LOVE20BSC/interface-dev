@@ -318,7 +318,7 @@ export function ScoreGroup({ ctx, data, group }: Props) {
             : [t.failedTx, reason].filter(Boolean).join(' '),
       });
     } finally {
-      await ctx.refresh().catch(() => setState((prev) => ({ ...prev, error: t.failed })));
+      await ctx.refresh().catch(() => setState((prev) => ({ ...prev, error: t.readFailed })));
       lock.current = false;
       setState((prev) => ({ ...prev, busy: false }));
     }

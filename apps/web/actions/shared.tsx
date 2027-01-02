@@ -7,6 +7,10 @@ import { NumberValue } from '../ui/NumberValue';
 import { RoundClock } from '../ui/RoundClock';
 import { copy } from './copy';
 
+export function groupMembersHref(id: bigint, group: bigint, round?: bigint) {
+  return '#/actions?id=' + id + '&tab=members&group=' + group + (round ? '&round=' + round : '');
+}
+
 export function useSnapshot<T>(
   ctx: FeatureProps,
   keys: (string | bigint)[],

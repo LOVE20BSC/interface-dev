@@ -295,6 +295,14 @@ test('另一执行器共用 GroupJoin · 从邀请进入、按该提案上限参
     expect(await balance(member.address, added.block)).toBe(before - deposit);
     await ui('tab-history').click();
     await expect(page.getByText('总参与量', { exact: true })).toBeVisible();
+    await ui('position')
+      .getByRole('link', { name: group.name + ' #1' })
+      .click();
+    await expect(page.getByTestId('group-members')).toContainText(
+      member.name + ' #2' + display(deposit),
+    );
+    await page.goBack();
+    await ui('position').getByRole('button', { name: '取消', exact: true }).click();
     await ui('exit').click();
     const returned = await submit('GroupActionExited', { groupId });
     await state(0n, 0n, returned.block);
@@ -414,10 +422,9 @@ test('行动 #2 · 自有资金加入、修改资料、追加、部分取回和�
       expect(
         await read('verificationInfosByRound', [token, BigInt(round), id, memberId], block),
       ).toEqual(previous);
-      await expect(ui('position').getByRole('link')).toHaveAttribute(
-        'href',
-        'https://example.org/question/2',
-      );
+      await expect(
+        ui('position').getByRole('link', { name: 'https://example.org/question/2' }),
+      ).toHaveAttribute('href', 'https://example.org/question/2');
       await check(deposit, block);
     });
     const extra = 512_349_876_543_210_122n;
@@ -660,6 +667,14 @@ test('历史公示 · 验证得分与提案分配、原地铸造、接收记录�
     await ui('row-2').click();
     await ui('tab-history').click();
     await expect(ui('reward')).toContainText('等待参与轮结束');
+    await ui('round').fill(String(history));
+    await ui('position')
+      .getByRole('link', { name: group.name + ' #1' })
+      .click();
+    await expect(ui('round')).toHaveValue(String(joining));
+    await expect(page.getByTestId('history-member-2')).toContainText(display(80n * unit));
+    await page.goBack();
+    await ui('tab-history').click();
     await ui('round').fill(String(history));
     const accountKey = [...key, memberId];
     const [

@@ -78,7 +78,7 @@ export function Parameters({ ctx, row }: { ctx: FeatureProps; row: Row }) {
             lang={ctx.lang}
           />
         ) : metadata.isError ? (
-          t.failed
+          t.readFailed
         ) : (
           t.loading
         ),

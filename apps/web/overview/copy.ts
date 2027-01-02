@@ -1,7 +1,7 @@
 const zh = {
   kind: { lp: 'LP 行动', group: '链群行动', service: '链群服务', other: '其他提案' },
   loading: '正在读取链上记录…',
-  failed: '链上记录读取失败',
+  readFailed: '链上记录读取失败',
   retry: '重试',
   empty: {
     actions: '本轮还没有获得投票的行动',
@@ -56,7 +56,7 @@ const en: typeof zh = {
     other: 'Other proposals',
   },
   loading: 'Reading on-chain records…',
-  failed: 'Could not load on-chain records',
+  readFailed: 'Could not load on-chain records',
   retry: 'Retry',
   empty: {
     actions: 'No actions received votes this round.',

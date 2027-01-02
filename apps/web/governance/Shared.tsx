@@ -69,7 +69,7 @@ export function useTransaction(ctx: FeatureProps) {
           : [t.failedTx, revertReason(error)].filter(Boolean).join(' ');
       setState({ hash, error: hash ? t.unverified : message });
     } finally {
-      if (hash) await ctx.refresh().catch(() => setState((s) => ({ ...s, error: t.failed })));
+      if (hash) await ctx.refresh().catch(() => setState((s) => ({ ...s, error: t.readFailed })));
       lock.current = false;
     }
   }
@@ -225,9 +225,10 @@ export function SingleProposal({
   data,
   row,
   children,
-  expandInfo = false,
-}: Context & { row: Row; children: ReactNode; expandInfo?: boolean }) {
+  mode,
+}: Context & { row: Row; children: ReactNode; mode: 'endorse' | 'vote' }) {
   const t = copy[ctx.lang];
+  const expandInfo = mode === 'endorse';
   return (
     <article className="gov-single" data-testid={'gov-row-' + row.head.id}>
       <h3>
@@ -260,7 +261,7 @@ export function SingleProposal({
             <Reference ctx={ctx} data={data} />
           </div>
         )}
-        {row.kind === 'group' && (
+        {mode === 'vote' && row.kind === 'group' && (
           <section className="gov-election-summary">
             <h3>{t.electionSection}</h3>
             <Election ctx={ctx} row={row} round={data.round} />

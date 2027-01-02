@@ -51,6 +51,7 @@ export function Approval({
         asset={asset}
         amount={amount}
         allowance={asset.allowance}
+        amountLabel={contract === 'GroupManager' ? t.stake : undefined}
       />
       {amount > asset.balance && <p role="alert">{t.insufficient}</p>}
     </div>

@@ -26,6 +26,7 @@ interface WriteCall {
   readonly memberId: bigint;
 }
 export interface WriteRequest extends WriteCall {
+  readonly estimateGas?: boolean;
   readonly check: (call: WriteCall) => Promise<void>;
 }
 export type Identity = {
@@ -266,25 +267,23 @@ export async function sendWrite(
     const payment = value === undefined ? {} : { value };
     const call = { address, data, memberId, ...payment };
     await check(call);
+    const simulation = { account: identity.account, to: address, data, ...payment };
+    await client.call({ ...simulation, batch: false });
+    if (!stillCurrent()) throw Error('changed');
+    const testSigner = __E2E__ && identity.role;
+    const estimate =
+      testSigner || request.estimateGas ? await client.estimateGas(simulation) : undefined;
+    if (!stillCurrent()) throw Error('changed');
     const transaction = {
       from: identity.account,
       to: address,
       data,
+      ...(estimate === undefined ? {} : { gas: numberToHex((estimate * 12n + 9n) / 10n) }),
       ...(value === undefined ? {} : { value: numberToHex(value) }),
     } as const;
-    await client.call({ account: identity.account, to: address, data, ...payment, batch: false });
-    if (!stillCurrent()) throw Error('changed');
-    if (__E2E__ && identity.role) {
-      const estimate = await client.estimateGas({
-        account: identity.account,
-        to: address,
-        data,
-        ...payment,
-      });
-      const localTransaction = { ...transaction, gas: numberToHex((estimate * 12n + 9n) / 10n) };
-      if (!stillCurrent()) throw Error('changed');
-      hash = await client.request<{ Parameters: [typeof localTransaction]; ReturnType: Hex }>(
-        { method: 'eth_sendTransaction', params: [localTransaction] },
+    if (testSigner) {
+      hash = await client.request<{ Parameters: [typeof transaction]; ReturnType: Hex }>(
+        { method: 'eth_sendTransaction', params: [transaction] },
         { retryCount: 0 },
       );
     } else {
