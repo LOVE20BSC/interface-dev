@@ -10,6 +10,7 @@ import {
   type Hex,
   type ReplacementReturnType,
 } from 'viem';
+import { miningMode } from './anvil';
 import { addresses, client, deployment, owner, verifyDeployment } from './deployment';
 import {
   checkWalletCooldown,
@@ -50,22 +51,9 @@ export function assertTestIdentity(identity: Identity) {
     throw Error('changed');
 }
 
-async function testWallet(identity: Identity) {
-  assertTestIdentity(identity);
-  const interval = await client.request<{ Parameters: []; ReturnType: number | null }>({
-    method: 'anvil_getIntervalMining',
-    params: [],
-  });
-  const automatic = await client.request<{ Parameters: []; ReturnType: boolean }>({
-    method: 'anvil_getAutomine',
-    params: [],
-  });
-  if (!automatic && !interval) throw Error('paused');
-}
-
 async function verifySigner(identity: Identity) {
   if (__E2E__ && identity.role) {
-    await testWallet(identity);
+    assertTestIdentity(identity);
     return;
   }
   if (identity.role) throw Error('changed');
@@ -273,6 +261,7 @@ export async function sendWrite(
       memberId === 0n ? identity.account : owner(memberId),
     ]);
     if (!isAddressEqual(holder, identity.account)) throw Error('changed');
+    if (__LOCAL__ && (await miningMode(client)).mode === 'pause') throw Error('paused');
     // The adapter checks the exact call we will simulate and send, even for a copied request.
     const payment = value === undefined ? {} : { value };
     const call = { address, data, memberId, ...payment };

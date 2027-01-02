@@ -61,7 +61,7 @@ export default function PhasePanel({ client, address, lang, onChange, currentIde
   const [interrupted, setInterrupted] = useState<PhaseState>();
   const [outcome, setOutcome] = useState<Outcome>();
   const [busy, setBusy] = useState<PhaseAction>();
-  const [input, setInput] = useState('1');
+  const [input, setInput] = useState('9');
   const [refresh, setRefresh] = useState(0);
   const revision = useRef(0);
   const seconds = /^\d+$/.test(input) ? Number(input) : NaN;

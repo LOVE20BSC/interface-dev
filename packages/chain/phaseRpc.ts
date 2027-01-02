@@ -8,7 +8,7 @@ import {
   type Hash,
   type PublicClient,
 } from 'viem';
-import { anvilInstance } from './anvil';
+import { anvilInstance, miningMode } from './anvil';
 import {
   assertTestIdentity,
   verifyWalletAccount,
@@ -53,17 +53,6 @@ async function verify(client: PublicClient) {
   return instance;
 }
 
-async function mode(client: PublicClient) {
-  const [interval, auto] = await Promise.all([
-    rpc<number | null>(client, 'anvil_getIntervalMining'),
-    rpc<boolean>(client, 'anvil_getAutomine'),
-  ]);
-  return {
-    interval,
-    mode: interval ? ('speed' as const) : auto ? ('auto' as const) : ('pause' as const),
-  };
-}
-
 async function readPhase(client: PublicClient, address: Address) {
   const { number, timestamp } = await client.getBlock({ blockTag: 'latest' });
   function read<T>(functionName: string, ...args: readonly unknown[]) {
@@ -81,7 +70,7 @@ async function readPhase(client: PublicClient, address: Address) {
     read<Observation>('observations', 0n, 1n, true),
     read<bigint>('TARGET_SECONDS'),
     read<bigint>('ADJUST_THRESHOLD'),
-    mode(client),
+    miningMode(client),
   ]);
   const [current, [nextStart, nextLength]] = await Promise.all([
     phase ? read<PhaseInfo>('phaseInfo', phase) : undefined,
@@ -130,7 +119,7 @@ async function setMode(client: PublicClient, action: 'speed' | 'pause' | 'auto',
     await rpc(client, 'anvil_setIntervalMining', 0);
     await rpc(client, 'anvil_setAutomine', action === 'auto');
   }
-  const actual = await mode(client);
+  const actual = await miningMode(client);
   if (actual.mode !== action || (action === 'speed' && actual.interval !== seconds)) {
     throw Error('mode');
   }

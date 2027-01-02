@@ -4,11 +4,11 @@ import { testEndpoints } from './testEndpoints';
 
 it('keeps manual and acceptance endpoints independent', () => {
   expect(options(['start'])).toMatchObject({
-    chain: { port: 8571, pinned: false },
+    chain: { port: 8571, pinned: false, timedMining: true },
     web: { port: 5190, rpc: 'http://127.0.0.1:8571' },
   });
   expect(options(['test'])).toMatchObject({
-    chain: { port: 8614, pinned: false },
+    chain: { port: 8614, pinned: false, timedMining: false },
     web: { port: 5191, rpc: 'http://127.0.0.1:8614' },
   });
   expect(
@@ -21,7 +21,10 @@ it('keeps manual and acceptance endpoints independent', () => {
 
 it('requires explicit confirmation for a reset, including a custom chain', () => {
   expect(() => options(['reset', '--port', '8727'])).toThrow('--yes');
-  expect(options(['reset', '--yes', '--port', '8727']).chain.port).toBe(8727);
+  expect(options(['reset', '--yes', '--port', '8727']).chain).toMatchObject({
+    port: 8727,
+    timedMining: true,
+  });
   expect(() => options(['stop', '--yes'])).toThrow();
 });
 

@@ -201,7 +201,10 @@ export async function ensureChain(options, onCreated) {
       }
     });
     started ??= await owner(options);
-    for (const target of ['scenarios', 'scenarios-chat', 'scenarios-check']) {
+    // Chat seeding requires automine. Restore the configured interval only after seeding.
+    const targets = ['scenarios', 'scenarios-chat', 'scenarios-check'];
+    if (options.timedMining) targets.push('phase-resume');
+    for (const target of targets) {
       assert(started && (await owner(options)) === started, '初始化期间 Anvil 进程已变更');
       await make(options, target);
     }

@@ -1,5 +1,22 @@
 import type { PublicClient } from 'viem';
 
+export async function miningMode(client: PublicClient) {
+  const [interval, auto] = await Promise.all([
+    client.request<{ Parameters: []; ReturnType: number | null }>(
+      { method: 'anvil_getIntervalMining', params: [] },
+      { retryCount: 0 },
+    ),
+    client.request<{ Parameters: []; ReturnType: boolean }>(
+      { method: 'anvil_getAutomine', params: [] },
+      { retryCount: 0 },
+    ),
+  ]);
+  return {
+    interval,
+    mode: interval ? ('speed' as const) : auto ? ('auto' as const) : ('pause' as const),
+  };
+}
+
 type Metadata = {
   chainId: number;
   clientVersion: string;

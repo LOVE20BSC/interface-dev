@@ -65,7 +65,7 @@ it('refuses an occupied port even with an old PID file', async () => {
   expect(readFileSync(pid, 'utf8')).toBe('stale');
 });
 
-function fakeMake(failure: 'bootstrap' | 'scenarios' | 'replace') {
+function fakeMake(failure: 'bootstrap' | 'scenarios' | 'replace' | 'phase-resume') {
   writeFileSync(
     join(options.anvilDir, 'Makefile'),
     [
@@ -78,7 +78,10 @@ function fakeMake(failure: 'bootstrap' | 'scenarios' | 'replace') {
       'scenarios:',
       '\t@echo scenarios >> calls',
       ...(failure === 'replace' ? ['\t@echo 42 new-process > $(pid)'] : []),
-      '\t@exit 1',
+      ...(failure === 'phase-resume' ? [] : ['\t@exit 1']),
+      'scenarios-chat scenarios-check phase-resume:',
+      '\t@echo $@ >> calls',
+      '\t@test "$@" != phase-resume',
       'stop:',
       '\t@echo stop >> calls',
       '\t@rm $(pid)',
@@ -86,6 +89,19 @@ function fakeMake(failure: 'bootstrap' | 'scenarios' | 'replace') {
     ].join('\n'),
   );
 }
+
+it('restores timed mining after scenario checks and handles a failed resume', async () => {
+  fakeMake('phase-resume');
+  await expect(ensureChain({ ...options, timedMining: true })).rejects.toThrow('make phase-resume');
+  expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([
+    'bootstrap 8733 1',
+    'scenarios',
+    'scenarios-chat',
+    'scenarios-check',
+    'phase-resume',
+    'stop',
+  ]);
+});
 
 it.each(['bootstrap', 'scenarios'] as const)(
   'stops its incomplete %s attempt so the next start can retry',

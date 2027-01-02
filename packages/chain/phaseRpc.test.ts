@@ -92,6 +92,27 @@ it('blocks a cached role on the local dev chain before simulation or direct RPC'
   expect(writes).toEqual([]);
 });
 
+it('blocks ordinary wallet writes before signing when Anvil is paused', async () => {
+  const payload = { address, data: '0x12', memberId: 1n, check: vi.fn() } as const;
+  await expect(sendWrite(identity, payload, () => true, vi.fn())).rejects.toThrow('paused');
+  expect(wallet.mock.calls.some(([r]) => r.method === 'eth_sendTransaction')).toBe(false);
+  expect(writes).toEqual([]);
+});
+
+it.each([
+  { automatic: true, interval: null },
+  { automatic: false, interval: 9 },
+])('allows wallet signing with mining enabled %o', async ({ automatic, interval }) => {
+  request.mockImplementation(async ({ method }) => {
+    if (method === 'anvil_getIntervalMining') return interval;
+    if (method === 'anvil_getAutomine') return automatic;
+    throw Error(method);
+  });
+  const payload = { address, data: '0x12', memberId: 1n, check: vi.fn() } as const;
+  await expect(sendWrite(identity, payload, () => true, vi.fn())).rejects.toThrow('cancelled');
+  expect(wallet.mock.calls.filter(([r]) => r.method === 'eth_sendTransaction')).toHaveLength(1);
+});
+
 it.each(['sync', 'sample'] as const)(
   'requires the app session before %s changes mining',
   async (action) => {

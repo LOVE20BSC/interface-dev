@@ -51,7 +51,7 @@ export function options([command, ...args]) {
   }
   return {
     command,
-    chain: { root, anvilDir, port, pinned: values.pinned ?? false },
+    chain: { root, anvilDir, port, pinned: values.pinned ?? false, timedMining: !test },
     web: { port: webPort, rpc: url(port), dir: join(local, 'web-' + webPort) },
   };
 }

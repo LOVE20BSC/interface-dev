@@ -18,7 +18,6 @@ const transfer = (amount: bigint) =>
 for (const reason of ['repriced', 'replaced', 'cancelled'] as const) {
   test('同一 nonce 下的转账回执和钱包记录 · ' + reason, async ({ page }) => {
     await isolated(page, async () => {
-      await rpc('anvil_setAutomine', false);
       const nonce = await client.getTransactionCount({ address: member });
       const before = await read('LOVE20Token', 'balanceOf', [recipient]);
       const gasPrice = (await client.getGasPrice()) + 1_000_000_000n;
@@ -35,6 +34,8 @@ for (const reason of ['repriced', 'replaced', 'cancelled'] as const) {
             throw Error('Unexpected wallet request');
           const tx = params[0] as { from: Hex; to: Hex; data: Hex };
           expect(tx).toEqual({ from: member, to: token, data: transfer(unit) });
+          // Pause at broadcast so the reviewed transaction stays pending for replacement.
+          await rpc('anvil_setAutomine', false);
           original = await rpc<Hex>(method, { ...tx, ...fees, gasPrice: toHex(gasPrice) });
           return original;
         },

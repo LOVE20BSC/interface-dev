@@ -41,6 +41,7 @@ const reads = new Set([
   'eth_call',
   'anvil_metadata',
   'anvil_getIntervalMining',
+  'anvil_getAutomine',
   'eth_getBalance',
   'eth_getCode',
   'eth_getBlockByNumber',
