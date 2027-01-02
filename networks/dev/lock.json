@@ -1,6 +1,6 @@
 {
   "profile": "anvil31337_dev",
-  "manifestSha256": "d761783025f8726d9f37dcff782c89a3a300eea70cdb765e8409ffb7123a355e",
+  "manifestSha256": "3a5b94afdf074fc789a762d12245ba36b3f4c553d96a3210de42f59e3474a2fb",
   "runtimeKeccak256": {
     "WETH9": "0x7c4590f4497ccebf23aabd4a1afd1677f4d42e3552a56d4474faf8ac156642de",
     "UniswapV2Factory": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
@@ -9,7 +9,7 @@
     "Multicall3": "0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891",
     "AirdropDistributor": "0xb5a8fd8491f5a817363d5d0bc84d80e5fba45966013ae837cc43b7a326b36d33",
     "LOVE20Token": "0x8cbf65c7efd10fa024a462535b0152d2c745d8cfdfb149974cf6a0d567bc3e2c",
-    "Phase": "0xcf290667854ff478ad40894fff90acb46e30a34fce5561f4d3267bd072050fbc",
+    "Phase": "0x337b24f797c6452f564ad8d87788f2b77cb92b753df54b047725aec9860d9fb0",
     "Launch": "0xe0aca02d2252d8fa17ef457cfe8722b34b6403c1380a47d4639272279fd83675",
     "MemberNFT": "0x91e0872d4936c602de0a04e6c9a68e88dca991f23ea4fce945ac34312a43a1df",
     "Stake": "0x9dc6259754a7f27ce16f4479bfe92ea75914eeba3c69bacec3818e4409b83da4",

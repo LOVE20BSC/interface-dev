@@ -51,7 +51,13 @@ export function options([command, ...args]) {
   }
   return {
     command,
-    chain: { root, anvilDir, port, pinned: values.pinned ?? false, timedMining: !test },
+    chain: {
+      root,
+      anvilDir,
+      port,
+      pinned: values.pinned ?? false,
+      timedMining: command === 'start' || command === 'reset',
+    },
     web: { port: webPort, rpc: url(port), dir: join(local, 'web-' + webPort) },
   };
 }
@@ -77,9 +83,14 @@ async function exclusive(run) {
 }
 
 function describe(chain, web, node, client) {
+  const mining = node.interval
+    ? `每 ${node.interval} 秒出块`
+    : node.auto
+      ? '交易触发出块'
+      : '手动出块';
   const stats =
     node.state === 'ready'
-      ? ' · 区块 ' + node.height + ' · 第 ' + node.phase + ' 阶段 · 6 个身份和群聊已就绪'
+      ? ` · 区块 ${node.height} · 第 ${node.phase} 阶段 · ${mining} · 6 个身份和群聊已就绪`
       : '';
   console.log('Anvil ' + url(chain.port), node.state + stats, node.detail ?? '');
   console.log(

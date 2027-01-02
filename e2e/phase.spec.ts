@@ -96,6 +96,7 @@ test('阶段控制以真实出块、交易和同步观测核对下阶段长度',
     });
     await page.goto('/#/phase', { waitUntil: 'domcontentloaded', timeout: 12_000 });
     await expect(control('block')).toHaveText(/^\d+$/, { timeout: 12_000 });
+    await expect(control('seconds')).toHaveValue('3');
     await click('pause', '暂停出块');
     expect(await mining()).toEqual({ interval: null, auto: false });
     const paused = await inspect();

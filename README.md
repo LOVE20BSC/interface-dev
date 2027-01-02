@@ -24,11 +24,11 @@ pnpm local:start
 
 ### 在独立端口准备六种身份
 
-`pnpm local:start` 首次在 8571 部署合约，准备六种身份和群聊，核对导出后启动 5190。新建或重建体验链时，场景初始化完成后按 Anvil 配置定时出块，默认每 9 秒一块。再次执行会复用运行中的场景和当前出块模式。8545 留给人工链。[场景说明](https://github.com/LOVE20BSC/anvil/blob/main/README.md#链群行动与合伙分账)
+`pnpm local:start` 首次在 8571 部署合约，准备六种身份和群聊，核对导出后启动 5190。体验链默认每 3 秒自动出一块，空闲时也会推进阶段。每阶段初始为 99 块，约 4 分 57 秒。再次执行时会复用已有场景。若链已暂停或仅在交易时出块，会恢复 Anvil 配置的定时间隔。已有的定时间隔会保留。8545 留给人工链。[场景说明](https://github.com/LOVE20BSC/anvil/blob/main/README.md#链群行动与合伙分账)
 
 | 命令 | 用途 |
 | --- | --- |
-| `pnpm local:status` | 查看页面地址、节点、区块、阶段和部署状态 |
+| `pnpm local:status` | 查看页面地址、节点、区块、阶段、出块模式和部署状态 |
 | `pnpm local:sync` | 从当前链导出同步开发版配置和 ABI，重启已托管的前端。同步后用 `git diff -- networks` 检查变更 |
 | `pnpm local:stop` | 停止本工具启动的前端和链。链停止后内存中的交易记录会丢失 |
 | `pnpm local:reset --yes` | 重建体验链和六种身份，再启动前端 |
@@ -76,7 +76,7 @@ pnpm exec playwright install chromium
 pnpm local:test
 ```
 
-Playwright 在 5191 启动前端，串行运行用例。写入前创建快照，结束后恢复并核对交易池和出块模式。关闭定时出块时，还会核对区块和状态根。
+验收链默认收到交易时自动出块，空闲时区块高度固定。需要跨阶段时由测试脚本推进。Playwright 在 5191 启动前端，串行运行用例。写入前创建快照，结束后恢复并核对交易池和出块模式。关闭定时出块时，还会核对区块和状态根。
 
 每个用例的 `chain-and-ui.json` 和 `trace.zip` 保存在 `test-results/5191/<用例>/`。同端口重跑会刷新结果。自选端口可用 `pnpm local:test --test-port 8726 --e2e-port 5296`。
 

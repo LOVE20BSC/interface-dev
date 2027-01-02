@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { options } from './local.mjs';
 import { testEndpoints } from './testEndpoints';
 
-it('keeps manual and acceptance endpoints independent', () => {
+it('keeps timed development mining independent of acceptance and sync', () => {
   expect(options(['start'])).toMatchObject({
     chain: { port: 8571, pinned: false, timedMining: true },
     web: { port: 5190, rpc: 'http://127.0.0.1:8571' },
@@ -11,6 +11,7 @@ it('keeps manual and acceptance endpoints independent', () => {
     chain: { port: 8614, pinned: false, timedMining: false },
     web: { port: 5191, rpc: 'http://127.0.0.1:8614' },
   });
+  expect(options(['sync']).chain.timedMining).toBe(false);
   expect(
     options(['test', '--', '--test-port', '8726', '--e2e-port', '5296', '--pinned']),
   ).toMatchObject({

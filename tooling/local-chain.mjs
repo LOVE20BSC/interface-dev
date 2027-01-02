@@ -67,10 +67,12 @@ async function inspect(options, record) {
   const client = createPublicClient({
     transport: http(url, { retryCount: 0, timeout: 3000, fetchOptions: { redirect: 'error' } }),
   });
-  const [id, node, blockNumber] = await Promise.all([
+  const [id, node, blockNumber, interval, auto] = await Promise.all([
     client.getChainId(),
     client.request({ method: 'anvil_metadata', params: [] }),
     client.getBlockNumber(),
+    client.request({ method: 'anvil_getIntervalMining', params: [] }),
+    client.request({ method: 'anvil_getAutomine', params: [] }),
   ]);
   assert(
     id === 31337 &&
@@ -145,7 +147,7 @@ async function inspect(options, record) {
   )
     return { state: 'incomplete', ...snapshot, detail };
   assert(pidRecord(options) === record, '检查期间 Anvil 进程已变更');
-  return { state: 'ready', ...snapshot };
+  return { state: 'ready', ...snapshot, interval, auto };
 }
 
 export async function chainStatus(options) {
@@ -187,8 +189,16 @@ async function make(options, target, onLine) {
 }
 
 export async function ensureChain(options, onCreated) {
+  const existing = pidRecord(options);
   const status = await chainStatus(options);
-  if (status.state === 'ready') return status;
+  if (status.state === 'ready') {
+    if (!options.timedMining || status.interval) return status;
+    assert(existing && (await owner(options)) === existing, '恢复出块前 Anvil 进程已变更');
+    await make(options, 'phase-resume');
+    const resumed = await chainStatus(options);
+    assert(resumed.state === 'ready' && resumed.interval, resumed.detail ?? '未恢复定时出块');
+    return resumed;
+  }
   if (status.state !== 'stopped') throw Error(status.detail);
 
   let started;
